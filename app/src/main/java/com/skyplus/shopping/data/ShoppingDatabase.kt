@@ -7,7 +7,7 @@ import androidx.room.RoomDatabase
 
 @Database(
     entities = [ShoppingItem::class],
-    version = 1,
+    version = 2,
     exportSchema = false
 )
 abstract class ShoppingDatabase : RoomDatabase() {
@@ -26,7 +26,13 @@ abstract class ShoppingDatabase : RoomDatabase() {
                     context.applicationContext,
                     ShoppingDatabase::class.java,
                     DB_NAME
-                ).build().also { instance = it }
+                )
+                    // Version 1 shipped only as a test debug build, so there is no
+                    // user data worth a migration. From version 2 onwards every
+                    // schema change gets a real migration.
+                    .fallbackToDestructiveMigration()
+                    .build()
+                    .also { instance = it }
             }
     }
 }

@@ -1,28 +1,34 @@
 package com.skyplus.shopping.data
 
 import androidx.room.Dao
-import androidx.room.Delete
-import androidx.room.Insert
-import androidx.room.OnConflictStrategy
 import androidx.room.Query
-import androidx.room.Update
+import androidx.room.Upsert
 import kotlinx.coroutines.flow.Flow
 
 @Dao
 interface ShoppingItemDao {
 
-    @Query("SELECT * FROM shopping_items ORDER BY isPurchased ASC, createdAt DESC")
-    fun observeAll(): Flow<List<ShoppingItem>>
+    @Query(
+        "SELECT * FROM shopping_items WHERE isDeleted = 0 " +
+            "ORDER BY isPurchased ASC, createdAt DESC"
+    )
+    fun observeActive(): Flow<List<ShoppingItem>>
 
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
-    suspend fun insert(item: ShoppingItem): Long
+    @Query("SELECT * FROM shopping_items WHERE isDeleted = 0")
+    suspend fun getAllActive(): List<ShoppingItem>
 
-    @Update
-    suspend fun update(item: ShoppingItem)
+    @Query("SELECT * FROM shopping_items WHERE isSynced = 0")
+    suspend fun getPendingSync(): List<ShoppingItem>
 
-    @Delete
-    suspend fun delete(item: ShoppingItem)
+    @Upsert
+    suspend fun upsert(item: ShoppingItem)
+
+    @Upsert
+    suspend fun upsertAll(items: List<ShoppingItem>)
+
+    @Query("UPDATE shopping_items SET isSynced = 1 WHERE id = :id")
+    suspend fun markSynced(id: String)
 
     @Query("DELETE FROM shopping_items WHERE isPurchased = 1")
-    suspend fun deletePurchased()
+    suspend fun deleteChecked(): Int
 }

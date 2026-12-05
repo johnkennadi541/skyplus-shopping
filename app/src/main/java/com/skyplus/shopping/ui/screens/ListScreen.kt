@@ -1,32 +1,16 @@
 package com.skyplus.shopping.ui.screens
 
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.Checkbox
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -34,62 +18,150 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import com.skyplus.shopping.R
 import com.skyplus.shopping.data.ShoppingItem
+import com.skyplus.shopping.ui.ItemFilter
 import com.skyplus.shopping.ui.ShoppingUiState
+import com.skyplus.shopping.ui.SortOrder
 import com.skyplus.shopping.ui.asRupees
 import com.skyplus.shopping.ui.categoryLabelRes
+import com.skyplus.shopping.ui.formatQuantity
+import com.skyplus.shopping.ui.unitLabelRes
 import com.skyplus.shopping.ui.theme.SkySpacing
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun ListScreen(
     state: ShoppingUiState,
     onToggle: (ShoppingItem) -> Unit,
+    onEdit: (ShoppingItem) -> Unit,
     onDelete: (ShoppingItem) -> Unit,
-    onClearPurchased: () -> Unit,
-    onEditBudget: () -> Unit
+    onClearChecked: () -> Unit,
+    onFilter: (ItemFilter) -> Unit,
+    onQuery: (String) -> Unit,
+    onSort: (SortOrder) -> Unit,
+    onEditBudget: () -> Unit,
+    onQuickAdd: (String) -> Unit
 ) {
     var itemToDelete by remember { mutableStateOf<ShoppingItem?>(null) }
+    var confirmClear by remember { mutableStateOf(false) }
+    val visible = state.visibleItems()
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 96.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp)
+        contentPadding = PaddingValues(
+            start = SkySpacing.lg,
+            end = SkySpacing.lg,
+            top = SkySpacing.lg,
+            bottom = SkySpacing.fabClearance
+        ),
+        verticalArrangement = Arrangement.spacedBy(SkySpacing.sm)
     ) {
-        item { BudgetCard(state = state, onEditBudget = onEditBudget) }
-
-        if (state.items.isEmpty()) {
-            item { EmptyHint(stringResource(R.string.list_empty)) }
-        }
-
-        items(state.pendingItems, key = { it.id }) { item ->
-            ShoppingItemRow(
-                item = item,
-                onToggle = { onToggle(item) },
-                onDelete = { itemToDelete = item }
+        item {
+            OutlinedTextField(
+                value = state.query,
+                onValueChange = onQuery,
+                leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
+                placeholder = { Text(stringResource(R.string.search_hint)) },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth()
             )
         }
 
-        if (state.purchasedItems.isNotEmpty()) {
-            item {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(top = 16.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
+        item {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(SkySpacing.sm)
+            ) {
+                FilterChip(
+                    selected = state.filter == ItemFilter.ALL,
+                    onClick = { onFilter(ItemFilter.ALL) },
+                    label = {
+                        Text(
+                            stringResource(R.string.filter_all) + " (" + state.items.size + ")"
+                        )
+                    }
+                )
+                FilterChip(
+                    selected = state.filter == ItemFilter.TO_BUY,
+                    onClick = { onFilter(ItemFilter.TO_BUY) },
+                    label = {
+                        Text(
+                            stringResource(R.string.filter_to_buy) +
+                                " (" + state.toBuyCount + ")"
+                        )
+                    }
+                )
+                FilterChip(
+                    selected = state.filter == ItemFilter.IN_CART,
+                    onClick = { onFilter(ItemFilter.IN_CART) },
+                    label = {
+                        Text(
+                            stringResource(R.string.filter_in_cart) +
+                                " (" + state.inCartCount + ")"
+                        )
+                    }
+                )
+            }
+        }
+
+        item { BudgetCard(state = state, onEditBudget = onEditBudget) }
+
+        item {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                TextButton(onClick = { onSort(nextSort(state.sort)) }) {
                     Text(
-                        text = stringResource(R.string.purchased_section),
-                        style = MaterialTheme.typography.titleMedium,
-                        modifier = Modifier.weight(1f)
+                        stringResource(R.string.sort_prefix) + ": " +
+                            stringResource(sortLabelRes(state.sort))
                     )
-                    TextButton(onClick = onClearPurchased) {
-                        Text(stringResource(R.string.clear_purchased))
+                }
+                Spacer(Modifier.weight(1f))
+                if (state.inCartCount > 0) {
+                    TextButton(onClick = { confirmClear = true }) {
+                        Text(stringResource(R.string.clear_checked))
                     }
                 }
             }
-            items(state.purchasedItems, key = { it.id }) { item ->
+        }
+
+        if (state.quickAddNames.isNotEmpty()) {
+            item {
+                Column(verticalArrangement = Arrangement.spacedBy(SkySpacing.xs)) {
+                    Text(
+                        text = stringResource(R.string.quick_add),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(SkySpacing.sm)) {
+                        state.quickAddNames.forEach { frequent ->
+                            AssistChip(
+                                onClick = { onQuickAdd(frequent) },
+                                label = { Text(frequent) }
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        if (visible.isEmpty()) {
+            item {
+                val emptyText = when (state.filter) {
+                    ItemFilter.ALL -> stringResource(R.string.list_empty)
+                    ItemFilter.TO_BUY -> stringResource(R.string.list_empty_to_buy)
+                    ItemFilter.IN_CART -> stringResource(R.string.list_empty_in_cart)
+                }
+                EmptyHint(emptyText)
+            }
+        } else {
+            items(visible, key = { it.id }) { item ->
                 ShoppingItemRow(
                     item = item,
                     onToggle = { onToggle(item) },
+                    onEdit = { onEdit(item) },
                     onDelete = { itemToDelete = item }
                 )
             }
@@ -114,6 +186,41 @@ fun ListScreen(
             }
         )
     }
+
+    if (confirmClear) {
+        AlertDialog(
+            onDismissRequest = { confirmClear = false },
+            title = { Text(stringResource(R.string.clear_checked_title)) },
+            text = {
+                Text(
+                    stringResource(R.string.clear_checked_message, state.inCartCount)
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    onClearChecked()
+                    confirmClear = false
+                }) { Text(stringResource(R.string.delete)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmClear = false }) {
+                    Text(stringResource(R.string.cancel))
+                }
+            }
+        )
+    }
+}
+
+private fun nextSort(current: SortOrder): SortOrder = when (current) {
+    SortOrder.ADDED -> SortOrder.NAME
+    SortOrder.NAME -> SortOrder.CATEGORY
+    SortOrder.CATEGORY -> SortOrder.ADDED
+}
+
+private fun sortLabelRes(sort: SortOrder): Int = when (sort) {
+    SortOrder.ADDED -> R.string.sort_added
+    SortOrder.NAME -> R.string.sort_name
+    SortOrder.CATEGORY -> R.string.sort_category
 }
 
 @Composable
@@ -126,8 +233,8 @@ private fun BudgetCard(state: ShoppingUiState, onEditBudget: () -> Unit) {
         )
     ) {
         Column(
-            modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
+            modifier = Modifier.padding(SkySpacing.lg),
+            verticalArrangement = Arrangement.spacedBy(SkySpacing.sm)
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
@@ -143,7 +250,8 @@ private fun BudgetCard(state: ShoppingUiState, onEditBudget: () -> Unit) {
                 ) {
                     Text(
                         stringResource(
-                            if (state.budget <= 0.0) R.string.budget_set else R.string.budget_change
+                            if (state.budget <= 0.0) R.string.budget_set
+                            else R.string.budget_change
                         )
                     )
                 }
@@ -152,7 +260,7 @@ private fun BudgetCard(state: ShoppingUiState, onEditBudget: () -> Unit) {
             Text(text = state.spent.asRupees(), style = MaterialTheme.typography.headlineMedium)
 
             LinearProgressIndicator(
-                progress = { state.budgetProgress },
+                progress = { state.progress },
                 color = MaterialTheme.colorScheme.tertiary,
                 trackColor = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.24f),
                 modifier = Modifier.fillMaxWidth()
@@ -171,8 +279,16 @@ private fun BudgetCard(state: ShoppingUiState, onEditBudget: () -> Unit) {
                 )
                 StatColumn(
                     label = stringResource(R.string.budget_planned),
-                    value = state.plannedEstimate.asRupees(),
+                    value = state.planned.asRupees(),
                     modifier = Modifier.weight(1f)
+                )
+            }
+
+            if (state.isOverBudget) {
+                Text(
+                    text = stringResource(R.string.budget_over),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.tertiary
                 )
             }
         }
@@ -191,16 +307,25 @@ private fun StatColumn(label: String, value: String, modifier: Modifier = Modifi
 private fun ShoppingItemRow(
     item: ShoppingItem,
     onToggle: () -> Unit,
+    onEdit: () -> Unit,
     onDelete: () -> Unit
 ) {
-    val priceText = item.estimatedPrice.asRupees()
+    val quantityText = formatQuantity(item.quantity)
+    val unitText = stringResource(unitLabelRes(item.unit))
     val categoryText = stringResource(categoryLabelRes(item.category))
+    val activityText = when {
+        item.isPurchased && item.checkedBy.isNotBlank() ->
+            stringResource(R.string.checked_by, item.checkedBy)
+
+        item.addedBy.isNotBlank() -> stringResource(R.string.added_by, item.addedBy)
+        else -> ""
+    }
 
     Card(modifier = Modifier.fillMaxWidth()) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(start = 4.dp, end = 4.dp),
+                .padding(start = SkySpacing.xs, end = SkySpacing.xs),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Checkbox(checked = item.isPurchased, onCheckedChange = { onToggle() })
@@ -208,6 +333,7 @@ private fun ShoppingItemRow(
             Column(
                 modifier = Modifier
                     .weight(1f)
+                    .clickable { onEdit() }
                     .padding(vertical = SkySpacing.md)
             ) {
                 Text(
@@ -216,13 +342,32 @@ private fun ShoppingItemRow(
                     textDecoration = if (item.isPurchased) TextDecoration.LineThrough else null
                 )
                 Text(
-                    text = "${item.quantity} × $priceText · $categoryText",
+                    text = "$quantityText $unitText · $categoryText",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
+                if (item.note.isNotBlank()) {
+                    Text(
+                        text = item.note,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                if (activityText.isNotBlank()) {
+                    Text(
+                        text = activityText,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.secondary
+                    )
+                }
             }
 
-            Text(text = item.lineEstimate.asRupees(), style = MaterialTheme.typography.labelLarge)
+            if (item.lineEstimate > 0.0) {
+                Text(
+                    text = item.lineEstimate.asRupees(),
+                    style = MaterialTheme.typography.labelLarge
+                )
+            }
 
             IconButton(onClick = onDelete) {
                 Icon(Icons.Filled.Delete, contentDescription = stringResource(R.string.delete))

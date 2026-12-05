@@ -16,21 +16,29 @@ import java.io.IOException
 private val Context.settingsDataStore: DataStore<Preferences> by
     preferencesDataStore(name = "skyplus_settings")
 
-/** Small key-value store: monthly budget and the mobile number. */
+/** Small key-value store: household identity, member name, budget, mobile. */
 class SettingsStore(context: Context) {
 
     private val store = context.applicationContext.settingsDataStore
 
-    val budget: Flow<Double> = store.data
+    private val safeData: Flow<Preferences> = store.data
         .catch { error -> if (error is IOException) emit(emptyPreferences()) else throw error }
-        .map { prefs -> prefs[BUDGET_KEY] ?: 0.0 }
 
-    val mobileNumber: Flow<String> = store.data
-        .catch { error -> if (error is IOException) emit(emptyPreferences()) else throw error }
-        .map { prefs -> prefs[MOBILE_KEY] ?: "" }
+    val budget: Flow<Double> = safeData.map { prefs -> prefs[BUDGET_KEY] ?: 0.0 }
+    val memberName: Flow<String> = safeData.map { prefs -> prefs[MEMBER_KEY] ?: "" }
+    val householdCode: Flow<String> = safeData.map { prefs -> prefs[HOUSEHOLD_KEY] ?: "" }
+    val mobileNumber: Flow<String> = safeData.map { prefs -> prefs[MOBILE_KEY] ?: "" }
 
     suspend fun setBudget(value: Double) {
         store.edit { prefs -> prefs[BUDGET_KEY] = value }
+    }
+
+    suspend fun setMemberName(value: String) {
+        store.edit { prefs -> prefs[MEMBER_KEY] = value }
+    }
+
+    suspend fun setHouseholdCode(value: String) {
+        store.edit { prefs -> prefs[HOUSEHOLD_KEY] = value }
     }
 
     suspend fun setMobileNumber(value: String) {
@@ -39,6 +47,8 @@ class SettingsStore(context: Context) {
 
     private companion object {
         val BUDGET_KEY = doublePreferencesKey("monthly_budget")
+        val MEMBER_KEY = stringPreferencesKey("member_name")
+        val HOUSEHOLD_KEY = stringPreferencesKey("household_code")
         val MOBILE_KEY = stringPreferencesKey("mobile_number")
     }
 }

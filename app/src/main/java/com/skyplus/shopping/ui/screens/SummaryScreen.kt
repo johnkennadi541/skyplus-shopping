@@ -1,17 +1,9 @@
 package com.skyplus.shopping.ui.screens
 
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Card
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
+import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -21,6 +13,7 @@ import com.skyplus.shopping.R
 import com.skyplus.shopping.ui.ShoppingUiState
 import com.skyplus.shopping.ui.asRupees
 import com.skyplus.shopping.ui.categoryLabelRes
+import com.skyplus.shopping.ui.theme.SkySpacing
 
 @Composable
 fun SummaryScreen(state: ShoppingUiState) {
@@ -30,8 +23,8 @@ fun SummaryScreen(state: ShoppingUiState) {
         modifier = Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+            .padding(SkySpacing.lg),
+        verticalArrangement = Arrangement.spacedBy(SkySpacing.md)
     ) {
         Text(
             text = stringResource(R.string.summary_title),
@@ -40,16 +33,32 @@ fun SummaryScreen(state: ShoppingUiState) {
 
         Card(modifier = Modifier.fillMaxWidth()) {
             Column(
-                modifier = Modifier.padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
+                modifier = Modifier.padding(SkySpacing.lg),
+                verticalArrangement = Arrangement.spacedBy(SkySpacing.sm)
             ) {
                 MetricLine(stringResource(R.string.budget_title), state.budget.asRupees())
                 MetricLine(stringResource(R.string.budget_spent), state.spent.asRupees())
                 MetricLine(stringResource(R.string.budget_remaining), state.remaining.asRupees())
-                HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
+                MetricLine(stringResource(R.string.budget_planned), state.planned.asRupees())
+                HorizontalDivider(modifier = Modifier.padding(vertical = SkySpacing.xs))
                 MetricLine(stringResource(R.string.summary_items), state.items.size.toString())
-                MetricLine(stringResource(R.string.summary_purchased), state.purchasedItems.size.toString())
-                MetricLine(stringResource(R.string.summary_pending), state.pendingItems.size.toString())
+                MetricLine(stringResource(R.string.summary_purchased), state.inCartCount.toString())
+                MetricLine(stringResource(R.string.summary_pending), state.toBuyCount.toString())
+            }
+        }
+
+        if (state.isOverBudget) {
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                colors = CardDefaults.cardColors(
+                    containerColor = MaterialTheme.colorScheme.errorContainer
+                )
+            ) {
+                Text(
+                    text = stringResource(R.string.budget_over),
+                    style = MaterialTheme.typography.bodyMedium,
+                    modifier = Modifier.padding(SkySpacing.lg)
+                )
             }
         }
 
@@ -63,14 +72,17 @@ fun SummaryScreen(state: ShoppingUiState) {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 16.dp, vertical = 12.dp),
+                            .padding(horizontal = SkySpacing.lg, vertical = SkySpacing.md),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
                             text = stringResource(categoryLabelRes(category)),
                             modifier = Modifier.weight(1f)
                         )
-                        Text(text = total.asRupees(), style = MaterialTheme.typography.labelLarge)
+                        Text(
+                            text = total.asRupees(),
+                            style = MaterialTheme.typography.labelLarge
+                        )
                     }
                 }
             }

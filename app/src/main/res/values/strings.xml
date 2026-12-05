@@ -2,10 +2,37 @@
 <resources>
     <string name="app_name">SkyPlus Shopping</string>
 
+    <!-- Tabs -->
     <string name="tab_list">பட்டியல்</string>
     <string name="tab_summary">செலவு</string>
     <string name="tab_profile">சுயவிவரம்</string>
 
+    <!-- Setup -->
+    <string name="setup_title">SKYPLUS SHOPPING</string>
+    <string name="setup_subtitle">கணவன்–மனைவி இருவரும் ஒரே பட்டியலை பார்க்கலாம்.</string>
+    <string name="your_name">உங்கள் பெயர்</string>
+    <string name="name_hint">உதா: கார்த்திக்</string>
+    <string name="create_household">புது வீட்டு பட்டியல் உருவாக்கு</string>
+    <string name="join_household">கோடு வைத்து சேர்</string>
+    <string name="household_code">வீட்டு கோடு</string>
+    <string name="household_code_hint">6 எழுத்து கோடு</string>
+    <string name="join">சேர்</string>
+    <string name="back">பின்னால்</string>
+    <string name="setup_name_required">முதலில் உங்கள் பெயரை சேர்க்கவும்.</string>
+    <string name="setup_code_required">6 எழுத்து கோடு சரியில்ல.</string>
+    <string name="household_created">வீட்டு கோடு உருவானது. இதை உங்கள் துணைக்கு அனுப்புங்கள்.</string>
+
+    <!-- Filters -->
+    <string name="filter_all">எல்லாம்</string>
+    <string name="filter_to_buy">வாங்க வேண்டியது</string>
+    <string name="filter_in_cart">வண்டியில்</string>
+    <string name="search_hint">பொருள் தேடு</string>
+    <string name="sort_added">சேர்த்த வரிசை</string>
+    <string name="sort_name">பெயர்</string>
+    <string name="sort_category">வகை</string>
+    <string name="sort_prefix">வரிசை</string>
+
+    <!-- Budget -->
     <string name="budget_title">பட்ஜெட்</string>
     <string name="budget_set">பட்ஜெட் வை</string>
     <string name="budget_change">மாற்று</string>
@@ -13,39 +40,69 @@
     <string name="budget_spent">செலவு</string>
     <string name="budget_remaining">மீதம்</string>
     <string name="budget_planned">வாங்க வேண்டியது</string>
+    <string name="budget_over">பட்ஜெட்டை தாண்டிவிட்டது!</string>
 
+    <!-- Items -->
     <string name="add_item">பொருள் சேர்</string>
+    <string name="edit_item">பொருளை மாற்று</string>
+    <string name="quick_add">விரைவாக சேர்</string>
     <string name="item_name">பொருளின் பெயர்</string>
-    <string name="item_quantity">எண்ணிக்கை</string>
-    <string name="item_price">ஒரு பொருளின் விலை (₹)</string>
+    <string name="item_quantity">அளவு</string>
+    <string name="item_unit">அளவு அலகு</string>
+    <string name="item_price">விலை (₹ / ஒரு அலகு)</string>
     <string name="item_category">வகை</string>
+    <string name="item_note">குறிப்பு (விருப்பம்)</string>
+    <string name="voice_input">குரல் மூலம் சேர்</string>
     <string name="save">சேமி</string>
     <string name="cancel">ரத்து</string>
     <string name="delete">நீக்கு</string>
+    <string name="edit">மாற்று</string>
+    <string name="added_by">%1$s சேர்த்தது</string>
+    <string name="checked_by">%1$s எடுத்தது</string>
 
+    <!-- List states -->
     <string name="list_empty">இன்னும் பொருள் இல்ல. கீழே உள்ள + பொத்தானை தட்டி சேர்க்கவும்.</string>
-    <string name="purchased_section">வாங்கியவை</string>
-    <string name="clear_purchased">அழி</string>
+    <string name="list_empty_to_buy">வாங்க வேண்டியது எல்லாம் முடிந்தது.</string>
+    <string name="list_empty_in_cart">இன்னும் எதுவும் வண்டியில் இல்ல.</string>
+    <string name="clear_checked">வாங்கியவற்றை அழி</string>
+    <string name="clear_checked_title">வாங்கியவற்றை அழிக்கவா?</string>
+    <string name="clear_checked_message">%1$d பொருள் பட்டியலில் இருந்து நிரந்தரமாக நீங்கும்.</string>
     <string name="delete_item">பொருளை நீக்கவா?</string>
-    <string name="delete_item_message">%1$s — இது நிரந்தரமாக நீங்கும்.</string>
+    <string name="delete_item_message">%1$s — இது நீங்கும்.</string>
 
+    <!-- Summary -->
     <string name="summary_title">இந்த மாத செலவு</string>
     <string name="summary_items">மொத்த பொருள்</string>
     <string name="summary_purchased">வாங்கியது</string>
     <string name="summary_pending">வாங்க வேண்டியது</string>
     <string name="summary_by_category">வகை வாரியாக</string>
 
+    <!-- Profile -->
     <string name="profile_title">சுயவிவரம்</string>
     <string name="mobile_number">மொபைல் எண்</string>
     <string name="mobile_hint">10 இலக்க எண்</string>
     <string name="profile_saved">சேமிக்கப்பட்டது</string>
-    <string name="google_signin_soon">Google கணக்கு login அடுத்த version-ல வரும்.</string>
+    <string name="share_list">பட்டியலை share பண்ணு</string>
+    <string name="share_sheet_title">பட்டியலை பகிர்</string>
+    <string name="cloud_off">Cloud sync இன்னும் இல்ல</string>
+    <string name="cloud_off_hint">AWS AppSync backend அமைந்ததும் இருவர் போனிலும் seconds-ல update ஆகும். அது வரை பட்டியல் இந்த போனில் மட்டும் சேமிக்கும்.</string>
     <string name="about_version">Version %1$s</string>
+    <string name="member_label">உங்கள் பெயர்</string>
 
-    <string name="category_general">பொது</string>
-    <string name="category_grocery">மளிகை</string>
+    <!-- Units -->
+    <string name="unit_pcs">எண்ணிக்கை</string>
+    <string name="unit_kg">கிலோ</string>
+    <string name="unit_g">கிராம்</string>
+    <string name="unit_l">லிட்டர்</string>
+    <string name="unit_ml">மி.லி</string>
+    <string name="unit_pack">பாக்கெட்</string>
+    <string name="unit_dozen">டஜன்</string>
+
+    <!-- Categories -->
     <string name="category_vegetables">காய்கறி</string>
+    <string name="category_fruits">பழம்</string>
     <string name="category_dairy">பால் பொருள்</string>
+    <string name="category_pantry">மளிகை</string>
     <string name="category_household">வீட்டு உபயோகம்</string>
     <string name="category_other">மற்றவை</string>
 </resources>
