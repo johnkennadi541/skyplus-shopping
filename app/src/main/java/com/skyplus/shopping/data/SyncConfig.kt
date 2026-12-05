@@ -1,19 +1,40 @@
 package com.skyplus.shopping.data
 
+import com.skyplus.shopping.BuildConfig
+
 /**
- * Cloud sync switch.
+ * The one place cloud sync is configured. Nothing else in the app reads an
+ * endpoint, a region or a key directly.
  *
- * The real-time layer is AWS AppSync + DynamoDB. Until that backend exists the
- * app runs offline-first: every change is written to Room and left marked
- * unsynced, ready to be pushed the moment an endpoint is configured here.
+ * How to fill it in (no rebuild of this file needed):
+ *   1. Create the AWS AppSync API + DynamoDB tables.
+ *   2. Put the values in `gradle.properties` locally, or as CI secrets:
+ *        skyplus.sync.endpoint=https://xxxx.appsync-api.ap-south-1.amazonaws.com/graphql
+ *        skyplus.sync.apiKey=da2-xxxxxxxxxxxxxxxx
+ *   3. They reach the app as BuildConfig fields. Nothing is committed.
+ *
+ * While [isCloudEnabled] is false the app is fully offline: every row is written
+ * to Room with isSynced = false and the UI says cloud sync is not on yet.
  */
 object SyncConfig {
 
-    /** Fill in with the AppSync endpoint when the AWS backend is created. */
-    val APPSYNC_ENDPOINT: String? = null
+    val endpoint: String = BuildConfig.APPSYNC_ENDPOINT
 
-    const val REGION = "ap-south-1"
+    val apiKey: String = BuildConfig.APPSYNC_API_KEY
+
+    val region: String = BuildConfig.APPSYNC_REGION
 
     val isCloudEnabled: Boolean
-        get() = !APPSYNC_ENDPOINT.isNullOrBlank()
+        get() = endpoint.isNotBlank()
+
+    /** GraphQL operations the backend must expose once it exists. */
+    val requiredOperations: List<String> = listOf(
+        "listShoppingItems(householdId)",
+        "onCreateShoppingItem(householdId)",
+        "onUpdateShoppingItem(householdId)",
+        "onDeleteShoppingItem(householdId)",
+        "listChatMessages(householdId)",
+        "onCreateChatMessage(householdId)",
+        "listStapleItems(householdId)"
+    )
 }

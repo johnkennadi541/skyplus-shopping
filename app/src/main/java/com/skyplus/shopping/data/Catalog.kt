@@ -28,3 +28,15 @@ enum class ShoppingCategory(val key: String) {
         fun fromKey(key: String): ShoppingCategory = entries.firstOrNull { it.key == key } ?: OTHER
     }
 }
+
+/** When the household needs the item. A subtle badge, never a hard rule. */
+enum class ShoppingPriority(val key: String) {
+    ANYTIME("anytime"),
+    TODAY("today"),
+    THIS_WEEK("this_week");
+
+    companion object {
+        fun fromKey(key: String): ShoppingPriority =
+            entries.firstOrNull { it.key == key } ?: ANYTIME
+    }
+}

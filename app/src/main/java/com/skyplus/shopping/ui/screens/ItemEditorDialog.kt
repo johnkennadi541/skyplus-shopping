@@ -23,9 +23,11 @@ import androidx.compose.ui.unit.dp
 import com.skyplus.shopping.R
 import com.skyplus.shopping.data.ShoppingCategory
 import com.skyplus.shopping.data.ShoppingItem
+import com.skyplus.shopping.data.ShoppingPriority
 import com.skyplus.shopping.data.ShoppingUnit
 import com.skyplus.shopping.ui.categoryLabelRes
 import com.skyplus.shopping.ui.formatQuantity
+import com.skyplus.shopping.ui.priorityLabelRes
 import com.skyplus.shopping.ui.unitLabelRes
 import com.skyplus.shopping.ui.theme.SkySpacing
 
@@ -40,8 +42,10 @@ fun ItemEditorDialog(
         unit: String,
         category: String,
         note: String,
-        price: Double
-    ) -> Unit
+        price: Double,
+        priority: String
+    ) -> Unit,
+    onSaveAsStaple: (name: String, quantity: Double, unit: String, category: String) -> Unit
 ) {
     var name by rememberSaveable { mutableStateOf(initial?.name ?: "") }
     var quantity by rememberSaveable {
@@ -50,6 +54,9 @@ fun ItemEditorDialog(
     var unit by rememberSaveable { mutableStateOf(initial?.unit ?: ShoppingUnit.PCS.key) }
     var category by rememberSaveable {
         mutableStateOf(initial?.category ?: ShoppingCategory.PANTRY.key)
+    }
+    var priority by rememberSaveable {
+        mutableStateOf(initial?.priority ?: ShoppingPriority.ANYTIME.key)
     }
     var note by rememberSaveable { mutableStateOf(initial?.note ?: "") }
     var price by rememberSaveable {
@@ -166,6 +173,32 @@ fun ItemEditorDialog(
                     }
                 }
 
+                Text(
+                    text = stringResource(R.string.priority_label),
+                    style = MaterialTheme.typography.labelLarge
+                )
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(SkySpacing.sm)) {
+                    ShoppingPriority.entries.forEach { option ->
+                        FilterChip(
+                            selected = priority == option.key,
+                            onClick = { priority = option.key },
+                            label = { Text(stringResource(priorityLabelRes(option.key))) }
+                        )
+                    }
+                }
+
+                TextButton(
+                    enabled = name.isNotBlank(),
+                    onClick = {
+                        onSaveAsStaple(
+                            name,
+                            quantity.toDoubleOrNull() ?: 1.0,
+                            unit,
+                            category
+                        )
+                    }
+                ) { Text(stringResource(R.string.staple_save)) }
+
                 OutlinedTextField(
                     value = note,
                     onValueChange = { note = it.take(120) },
@@ -186,7 +219,8 @@ fun ItemEditorDialog(
                         unit,
                         category,
                         note,
-                        price.toDoubleOrNull() ?: 0.0
+                        price.toDoubleOrNull() ?: 0.0,
+                        priority
                     )
                 }
             ) { Text(stringResource(R.string.save)) }

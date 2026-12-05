@@ -3,16 +3,29 @@ package com.skyplus.shopping.ui
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.skyplus.shopping.R
+import com.skyplus.shopping.data.ChatMessage
+import com.skyplus.shopping.data.ChatRepository
 import com.skyplus.shopping.data.HouseholdCodes
 import com.skyplus.shopping.data.SettingsStore
+import com.skyplus.shopping.data.ShoppingCategory
 import com.skyplus.shopping.data.ShoppingDatabase
 import com.skyplus.shopping.data.ShoppingItem
+import com.skyplus.shopping.data.ShoppingPriority
 import com.skyplus.shopping.data.ShoppingRepository
+import com.skyplus.shopping.data.ShoppingUnit
+import com.skyplus.shopping.data.StapleItem
+import com.skyplus.shopping.data.StapleRepository
 import com.skyplus.shopping.data.SyncConfig
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -21,8 +34,25 @@ enum class ItemFilter { ALL, TO_BUY, IN_CART }
 
 enum class SortOrder { ADDED, NAME, CATEGORY }
 
+/** What the last write did, so the snackbar can offer a real Undo. */
+sealed interface UndoAction {
+    val messageRes: Int
+
+    data class RestoreItems(
+        val items: List<ShoppingItem>,
+        override val messageRes: Int = R.string.undo_deleted
+    ) : UndoAction
+
+    data class UncheckItem(
+        val item: ShoppingItem,
+        override val messageRes: Int = R.string.undo_checked
+    ) : UndoAction
+}
+
 data class ShoppingUiState(
     val items: List<ShoppingItem> = emptyList(),
+    val chatMessages: List<ChatMessage> = emptyList(),
+    val staples: List<StapleItem> = emptyList(),
     val budget: Double = 0.0,
     val memberName: String = "",
     val householdCode: String = "",
@@ -30,6 +60,7 @@ data class ShoppingUiState(
     val filter: ItemFilter = ItemFilter.TO_BUY,
     val query: String = "",
     val sort: SortOrder = SortOrder.ADDED,
+    val pendingSyncCount: Int = 0,
     val cloudEnabled: Boolean = SyncConfig.isCloudEnabled,
     val isLoading: Boolean = true
 ) {
@@ -47,7 +78,21 @@ data class ShoppingUiState(
     val progress: Float
         get() = if (budget <= 0.0) 0f else (spent / budget).toFloat().coerceIn(0f, 1f)
 
-    /** Names already used, for the one-tap quick-add row. */
+    /**
+     * Rough in-store time: about two minutes per item plus three minutes for
+     * every separate aisle. Deliberately a label, not a promise.
+     */
+    val estimateMinutes: Int
+        get() {
+            val pending = items.filter { !it.isPurchased }
+            if (pending.isEmpty()) return 0
+            val aisles = pending.map { it.category }.distinct().size
+            return pending.size * 2 + aisles * 3
+        }
+
+    val estimateAisles: Int
+        get() = items.filter { !it.isPurchased }.map { it.category }.distinct().size
+
     val quickAddNames: List<String>
         get() = items.map { it.name }.distinct().take(8)
 
@@ -95,12 +140,26 @@ class ShoppingViewModel(application: Application) : AndroidViewModel(application
         val mobile: String
     )
 
-    private val repository = ShoppingRepository(
-        ShoppingDatabase.get(application).shoppingItemDao()
+    private data class Extras(
+        val pendingSync: Int,
+        val chat: List<ChatMessage>,
+        val staples: List<StapleItem>
     )
+
+    private val database = ShoppingDatabase.get(application)
+    private val itemDao = database.shoppingItemDao()
+    private val chatDao = database.chatMessageDao()
+    private val stapleDao = database.stapleItemDao()
+
+    private val repository = ShoppingRepository(itemDao)
+    private val chatRepository = ChatRepository(chatDao)
+    private val stapleRepository = StapleRepository(stapleDao)
     private val settings = SettingsStore(application)
 
     private val controls = MutableStateFlow(Controls())
+
+    private val undoState = MutableStateFlow<UndoAction?>(null)
+    val undo: StateFlow<UndoAction?> = undoState.asStateFlow()
 
     private val profileFlow = combine(
         settings.budget,
@@ -109,13 +168,41 @@ class ShoppingViewModel(application: Application) : AndroidViewModel(application
         settings.mobileNumber
     ) { budget, member, code, mobile -> Profile(budget, member, code, mobile) }
 
+    @OptIn(ExperimentalCoroutinesApi::class)
+    private val chatFlow: Flow<List<ChatMessage>> =
+        settings.householdCode.flatMapLatest { code ->
+            if (code.isBlank()) flowOf(emptyList<ChatMessage>())
+            else chatRepository.observe(code)
+        }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    private val stapleFlow: Flow<List<StapleItem>> =
+        settings.householdCode.flatMapLatest { code ->
+            if (code.isBlank()) flowOf(emptyList<StapleItem>())
+            else stapleRepository.observe(code)
+        }
+
+    private val pendingSyncFlow: Flow<Int> =
+        combine(itemDao.observePendingCount(), chatDao.observePendingCount()) { items, chat ->
+            items + chat
+        }
+
+    private val extrasFlow = combine(
+        pendingSyncFlow,
+        chatFlow,
+        stapleFlow
+    ) { pending, chat, staples -> Extras(pending, chat, staples) }
+
     val uiState: StateFlow<ShoppingUiState> = combine(
         repository.observeItems(),
         profileFlow,
-        controls
-    ) { items, profile, control ->
+        controls,
+        extrasFlow
+    ) { items, profile, control, extras ->
         ShoppingUiState(
             items = items,
+            chatMessages = extras.chat,
+            staples = extras.staples,
             budget = profile.budget,
             memberName = profile.member,
             householdCode = profile.code,
@@ -123,6 +210,7 @@ class ShoppingViewModel(application: Application) : AndroidViewModel(application
             filter = control.filter,
             query = control.query,
             sort = control.sort,
+            pendingSyncCount = extras.pendingSync,
             isLoading = false
         )
     }.stateIn(
@@ -131,13 +219,16 @@ class ShoppingViewModel(application: Application) : AndroidViewModel(application
         initialValue = ShoppingUiState()
     )
 
+    // ---- list ----
+
     fun addItem(
         name: String,
         quantity: Double,
         unit: String,
         category: String,
         note: String,
-        price: Double
+        price: Double,
+        priority: String = ShoppingPriority.ANYTIME.key
     ) {
         val cleanName = name.trim()
         if (cleanName.isEmpty()) return
@@ -150,6 +241,7 @@ class ShoppingViewModel(application: Application) : AndroidViewModel(application
                     unit = unit,
                     category = category,
                     note = note.trim(),
+                    priority = priority,
                     estimatedPrice = if (price > 0.0) price else 0.0,
                     addedBy = current.memberName,
                     householdId = current.householdCode
@@ -171,8 +263,8 @@ class ShoppingViewModel(application: Application) : AndroidViewModel(application
         addItem(
             name = name,
             quantity = 1.0,
-            unit = com.skyplus.shopping.data.ShoppingUnit.PCS.key,
-            category = com.skyplus.shopping.data.ShoppingCategory.PANTRY.key,
+            unit = ShoppingUnit.PCS.key,
+            category = ShoppingCategory.PANTRY.key,
             note = "",
             price = 0.0
         )
@@ -184,22 +276,53 @@ class ShoppingViewModel(application: Application) : AndroidViewModel(application
 
     fun togglePurchased(item: ShoppingItem) {
         val member = uiState.value.memberName
+        val becomingPurchased = !item.isPurchased
         viewModelScope.launch {
             repository.update(
                 item.copy(
-                    isPurchased = !item.isPurchased,
-                    checkedBy = if (item.isPurchased) "" else member
+                    isPurchased = becomingPurchased,
+                    checkedBy = if (becomingPurchased) member else ""
                 )
             )
+            if (becomingPurchased) {
+                undoState.value = UndoAction.UncheckItem(item)
+            }
         }
     }
 
     fun deleteItem(item: ShoppingItem) {
-        viewModelScope.launch { repository.delete(item) }
+        viewModelScope.launch {
+            repository.delete(item)
+            undoState.value = UndoAction.RestoreItems(listOf(item))
+        }
     }
 
     fun clearChecked() {
-        viewModelScope.launch { repository.clearChecked() }
+        val checked = uiState.value.items.filter { it.isPurchased }
+        viewModelScope.launch {
+            repository.clearChecked()
+            if (checked.isNotEmpty()) {
+                undoState.value = UndoAction.RestoreItems(checked, R.string.undo_cleared)
+            }
+        }
+    }
+
+    fun undoLast() {
+        val action = undoState.value ?: return
+        viewModelScope.launch {
+            when (action) {
+                is UndoAction.RestoreItems ->
+                    action.items.forEach { repository.update(it.copy(isDeleted = false)) }
+
+                is UndoAction.UncheckItem ->
+                    repository.update(action.item.copy(isPurchased = false, checkedBy = ""))
+            }
+            undoState.value = null
+        }
+    }
+
+    fun dismissUndo() {
+        undoState.value = null
     }
 
     fun setFilter(filter: ItemFilter) = controls.update { it.copy(filter = filter) }
@@ -207,6 +330,82 @@ class ShoppingViewModel(application: Application) : AndroidViewModel(application
     fun setQuery(query: String) = controls.update { it.copy(query = query) }
 
     fun setSort(sort: SortOrder) = controls.update { it.copy(sort = sort) }
+
+    // ---- staples ----
+
+    fun saveAsStaple(name: String, quantity: Double, unit: String, category: String) {
+        val clean = name.trim()
+        if (clean.isEmpty()) return
+        val code = uiState.value.householdCode
+        viewModelScope.launch {
+            stapleRepository.save(
+                StapleItem(
+                    householdId = code,
+                    name = clean,
+                    quantity = if (quantity > 0.0) quantity else 1.0,
+                    unit = unit,
+                    category = category
+                )
+            )
+        }
+    }
+
+    fun addStapleToList(staple: StapleItem) {
+        val current = uiState.value
+        viewModelScope.launch {
+            repository.add(
+                ShoppingItem(
+                    name = staple.name,
+                    quantity = staple.quantity,
+                    unit = staple.unit,
+                    category = staple.category,
+                    addedBy = current.memberName,
+                    householdId = current.householdCode
+                )
+            )
+        }
+    }
+
+    fun removeStaple(staple: StapleItem) {
+        viewModelScope.launch { stapleRepository.remove(staple.id) }
+    }
+
+    // ---- chat ----
+
+    fun sendMessage(text: String, linkedItem: ShoppingItem? = null, isStatus: Boolean = false) {
+        val clean = text.trim()
+        if (clean.isEmpty()) return
+        val current = uiState.value
+        viewModelScope.launch {
+            chatRepository.send(
+                ChatMessage(
+                    householdId = current.householdCode,
+                    senderName = current.memberName,
+                    text = clean,
+                    linkedItemId = linkedItem?.id ?: "",
+                    linkedItemName = linkedItem?.name ?: "",
+                    isStatus = isStatus
+                )
+            )
+        }
+    }
+
+    fun deleteMessage(message: ChatMessage) {
+        viewModelScope.launch { chatRepository.delete(message) }
+    }
+
+    fun convertMessageToItem(message: ChatMessage) {
+        addItem(
+            name = message.text.take(60),
+            quantity = 1.0,
+            unit = ShoppingUnit.PCS.key,
+            category = ShoppingCategory.PANTRY.key,
+            note = "",
+            price = 0.0
+        )
+    }
+
+    // ---- settings ----
 
     fun setBudget(value: Double) {
         viewModelScope.launch { settings.setBudget(value.coerceAtLeast(0.0)) }

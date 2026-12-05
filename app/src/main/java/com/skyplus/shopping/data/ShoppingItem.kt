@@ -24,6 +24,7 @@ data class ShoppingItem(
     val unit: String = ShoppingUnit.PCS.key,
     val category: String = ShoppingCategory.PANTRY.key,
     val note: String = "",
+    val priority: String = ShoppingPriority.ANYTIME.key,
     val estimatedPrice: Double = 0.0,
     val isPurchased: Boolean = false,
     val addedBy: String = "",

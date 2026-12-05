@@ -1,0 +1,31 @@
+package com.skyplus.shopping.data
+
+import androidx.room.Dao
+import androidx.room.Query
+import androidx.room.Upsert
+import kotlinx.coroutines.flow.Flow
+
+@Dao
+interface ChatMessageDao {
+
+    @Query(
+        "SELECT * FROM chat_messages WHERE householdId = :householdId AND isDeleted = 0 " +
+            "ORDER BY createdAt ASC"
+    )
+    fun observe(householdId: String): Flow<List<ChatMessage>>
+
+    @Query("SELECT COUNT(*) FROM chat_messages WHERE isSynced = 0")
+    fun observePendingCount(): Flow<Int>
+
+    @Query("SELECT * FROM chat_messages WHERE isSynced = 0")
+    suspend fun getPending(): List<ChatMessage>
+
+    @Upsert
+    suspend fun upsert(message: ChatMessage)
+
+    @Upsert
+    suspend fun upsertAll(messages: List<ChatMessage>)
+
+    @Query("UPDATE chat_messages SET isDeleted = 1, isSynced = 0 WHERE id = :id")
+    suspend fun softDelete(id: String)
+}

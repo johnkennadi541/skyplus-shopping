@@ -5,6 +5,10 @@ plugins {
     alias(libs.plugins.ksp)
 }
 
+val appSyncEndpoint: String = (project.findProperty("skyplus.sync.endpoint") as String?) ?: ""
+val appSyncApiKey: String = (project.findProperty("skyplus.sync.apiKey") as String?) ?: ""
+val appSyncRegion: String = (project.findProperty("skyplus.sync.region") as String?) ?: "ap-south-1"
+
 android {
     namespace = "com.skyplus.shopping"
     compileSdk = 35
@@ -13,9 +17,14 @@ android {
         applicationId = "com.skyplus.shopping"
         minSdk = 24
         targetSdk = 35
-        versionCode = 2
-        versionName = "1.1.0"
+        versionCode = 3
+        versionName = "1.2.0"
         vectorDrawables { useSupportLibrary = true }
+
+        // Cloud sync values arrive from gradle.properties or CI secrets, never from git.
+        buildConfigField("String", "APPSYNC_ENDPOINT", "\"$appSyncEndpoint\"")
+        buildConfigField("String", "APPSYNC_API_KEY", "\"$appSyncApiKey\"")
+        buildConfigField("String", "APPSYNC_REGION", "\"$appSyncRegion\"")
     }
 
     buildTypes {

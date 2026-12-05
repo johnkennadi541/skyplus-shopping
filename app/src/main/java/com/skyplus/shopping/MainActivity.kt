@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Chat
 import androidx.compose.material.icons.filled.List
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.ShoppingCart
@@ -17,8 +18,13 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -27,12 +33,15 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.skyplus.shopping.data.ShoppingItem
 import com.skyplus.shopping.ui.ShoppingViewModel
+import com.skyplus.shopping.ui.UndoAction
 import com.skyplus.shopping.ui.screens.BudgetDialog
+import com.skyplus.shopping.ui.screens.ChatScreen
 import com.skyplus.shopping.ui.screens.ItemEditorDialog
 import com.skyplus.shopping.ui.screens.ListScreen
 import com.skyplus.shopping.ui.screens.ProfileScreen
@@ -54,11 +63,32 @@ class MainActivity : ComponentActivity() {
 @Composable
 private fun ShoppingRoot(viewModel: ShoppingViewModel = viewModel()) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val undoAction by viewModel.undo.collectAsStateWithLifecycle()
+
+    val snackbarHostState = remember { SnackbarHostState() }
+    val context = LocalContext.current
 
     var selectedTab by rememberSaveable { mutableIntStateOf(0) }
     var showEditor by rememberSaveable { mutableStateOf(false) }
     var showBudgetDialog by rememberSaveable { mutableStateOf(false) }
     var editingItem by remember { mutableStateOf<ShoppingItem?>(null) }
+
+    LaunchedEffect(undoAction) {
+        val action = undoAction
+        if (action != null) {
+            val count = if (action is UndoAction.RestoreItems) action.items.size else 0
+            val result = snackbarHostState.showSnackbar(
+                message = context.getString(action.messageRes, count),
+                actionLabel = context.getString(R.string.undo),
+                duration = SnackbarDuration.Short
+            )
+            if (result == SnackbarResult.ActionPerformed) {
+                viewModel.undoLast()
+            } else {
+                viewModel.dismissUndo()
+            }
+        }
+    }
 
     if (state.isLoading) {
         Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -77,6 +107,7 @@ private fun ShoppingRoot(viewModel: ShoppingViewModel = viewModel()) {
     }
 
     Scaffold(
+        snackbarHost = { SnackbarHost(snackbarHostState) },
         bottomBar = {
             NavigationBar {
                 NavigationBarItem(
@@ -88,12 +119,18 @@ private fun ShoppingRoot(viewModel: ShoppingViewModel = viewModel()) {
                 NavigationBarItem(
                     selected = selectedTab == 1,
                     onClick = { selectedTab = 1 },
-                    icon = { Icon(Icons.Filled.List, contentDescription = null) },
-                    label = { Text(stringResource(R.string.tab_summary)) }
+                    icon = { Icon(Icons.Filled.Chat, contentDescription = null) },
+                    label = { Text(stringResource(R.string.tab_chat)) }
                 )
                 NavigationBarItem(
                     selected = selectedTab == 2,
                     onClick = { selectedTab = 2 },
+                    icon = { Icon(Icons.Filled.List, contentDescription = null) },
+                    label = { Text(stringResource(R.string.tab_summary)) }
+                )
+                NavigationBarItem(
+                    selected = selectedTab == 3,
+                    onClick = { selectedTab = 3 },
                     icon = { Icon(Icons.Filled.Person, contentDescription = null) },
                     label = { Text(stringResource(R.string.tab_profile)) }
                 )
@@ -131,10 +168,18 @@ private fun ShoppingRoot(viewModel: ShoppingViewModel = viewModel()) {
                     onQuery = viewModel::setQuery,
                     onSort = viewModel::setSort,
                     onEditBudget = { showBudgetDialog = true },
-                    onQuickAdd = viewModel::quickAdd
+                    onQuickAdd = viewModel::quickAdd,
+                    onAddStaple = viewModel::addStapleToList
                 )
 
-                1 -> SummaryScreen(state = state)
+                1 -> ChatScreen(
+                    state = state,
+                    onSend = viewModel::sendMessage,
+                    onDelete = viewModel::deleteMessage,
+                    onConvert = viewModel::convertMessageToItem
+                )
+
+                2 -> SummaryScreen(state = state)
 
                 else -> ProfileScreen(
                     state = state,
@@ -154,9 +199,17 @@ private fun ShoppingRoot(viewModel: ShoppingViewModel = viewModel()) {
                 showEditor = false
                 editingItem = null
             },
-            onConfirm = { name, quantity, unit, category, note, price ->
+            onConfirm = { name, quantity, unit, category, note, price, priority ->
                 if (target == null) {
-                    viewModel.addItem(name, quantity, unit, category, note, price)
+                    viewModel.addItem(
+                        name = name,
+                        quantity = quantity,
+                        unit = unit,
+                        category = category,
+                        note = note,
+                        price = price,
+                        priority = priority
+                    )
                 } else {
                     viewModel.updateItem(
                         target.copy(
@@ -165,13 +218,15 @@ private fun ShoppingRoot(viewModel: ShoppingViewModel = viewModel()) {
                             unit = unit,
                             category = category,
                             note = note.trim(),
+                            priority = priority,
                             estimatedPrice = if (price > 0.0) price else 0.0
                         )
                     )
                 }
                 showEditor = false
                 editingItem = null
-            }
+            },
+            onSaveAsStaple = viewModel::saveAsStaple
         )
     }
 

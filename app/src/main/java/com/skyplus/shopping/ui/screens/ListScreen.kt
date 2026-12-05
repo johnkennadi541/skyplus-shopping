@@ -18,12 +18,15 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import com.skyplus.shopping.R
 import com.skyplus.shopping.data.ShoppingItem
+import com.skyplus.shopping.data.ShoppingPriority
+import com.skyplus.shopping.data.StapleItem
 import com.skyplus.shopping.ui.ItemFilter
 import com.skyplus.shopping.ui.ShoppingUiState
 import com.skyplus.shopping.ui.SortOrder
 import com.skyplus.shopping.ui.asRupees
 import com.skyplus.shopping.ui.categoryLabelRes
 import com.skyplus.shopping.ui.formatQuantity
+import com.skyplus.shopping.ui.priorityLabelRes
 import com.skyplus.shopping.ui.unitLabelRes
 import com.skyplus.shopping.ui.theme.SkySpacing
 
@@ -39,7 +42,8 @@ fun ListScreen(
     onQuery: (String) -> Unit,
     onSort: (SortOrder) -> Unit,
     onEditBudget: () -> Unit,
-    onQuickAdd: (String) -> Unit
+    onQuickAdd: (String) -> Unit,
+    onAddStaple: (StapleItem) -> Unit
 ) {
     var itemToDelete by remember { mutableStateOf<ShoppingItem?>(null) }
     var confirmClear by remember { mutableStateOf(false) }
@@ -107,6 +111,8 @@ fun ListScreen(
 
         item { BudgetCard(state = state, onEditBudget = onEditBudget) }
 
+        item { StatusRow(state = state) }
+
         item {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -122,6 +128,26 @@ fun ListScreen(
                 if (state.inCartCount > 0) {
                     TextButton(onClick = { confirmClear = true }) {
                         Text(stringResource(R.string.clear_checked))
+                    }
+                }
+            }
+        }
+
+        if (state.staples.isNotEmpty()) {
+            item {
+                Column(verticalArrangement = Arrangement.spacedBy(SkySpacing.xs)) {
+                    Text(
+                        text = stringResource(R.string.staples_title),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(SkySpacing.sm)) {
+                        state.staples.forEach { staple ->
+                            AssistChip(
+                                onClick = { onAddStaple(staple) },
+                                label = { Text(staple.name) }
+                            )
+                        }
                     }
                 }
             }
@@ -360,6 +386,13 @@ private fun ShoppingItemRow(
                         color = MaterialTheme.colorScheme.secondary
                     )
                 }
+                if (item.priority != ShoppingPriority.ANYTIME.key) {
+                    Text(
+                        text = stringResource(priorityLabelRes(item.priority)),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.secondary
+                    )
+                }
             }
 
             if (item.lineEstimate > 0.0) {
@@ -384,5 +417,57 @@ private fun EmptyHint(text: String) {
             style = MaterialTheme.typography.bodyMedium,
             modifier = Modifier.padding(SkySpacing.xl)
         )
+    }
+}
+
+@Composable
+private fun StatusRow(state: ShoppingUiState) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(SkySpacing.sm),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        if (state.estimateMinutes > 0) {
+            Card(modifier = Modifier.weight(1f)) {
+                Column(modifier = Modifier.padding(SkySpacing.md)) {
+                    Text(
+                        text = stringResource(R.string.estimate_title),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Text(
+                        text = stringResource(R.string.estimate_value, state.estimateMinutes),
+                        style = MaterialTheme.typography.titleSmall
+                    )
+                    Text(
+                        text = stringResource(
+                            R.string.estimate_hint,
+                            state.toBuyCount,
+                            state.estimateAisles
+                        ),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+        }
+
+        Card(modifier = Modifier.weight(1f)) {
+            Column(modifier = Modifier.padding(SkySpacing.md)) {
+                Text(
+                    text = stringResource(
+                        if (state.cloudEnabled) R.string.sync_ready else R.string.sync_local_only
+                    ),
+                    style = MaterialTheme.typography.titleSmall
+                )
+                if (state.pendingSyncCount > 0) {
+                    Text(
+                        text = stringResource(R.string.sync_pending, state.pendingSyncCount),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+        }
     }
 }

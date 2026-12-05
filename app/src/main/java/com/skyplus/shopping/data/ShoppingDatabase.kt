@@ -6,13 +6,17 @@ import androidx.room.Room
 import androidx.room.RoomDatabase
 
 @Database(
-    entities = [ShoppingItem::class],
-    version = 2,
+    entities = [ShoppingItem::class, ChatMessage::class, StapleItem::class],
+    version = 3,
     exportSchema = false
 )
 abstract class ShoppingDatabase : RoomDatabase() {
 
     abstract fun shoppingItemDao(): ShoppingItemDao
+
+    abstract fun chatMessageDao(): ChatMessageDao
+
+    abstract fun stapleItemDao(): StapleItemDao
 
     companion object {
         private const val DB_NAME = "skyplus-shopping.db"
@@ -27,9 +31,9 @@ abstract class ShoppingDatabase : RoomDatabase() {
                     ShoppingDatabase::class.java,
                     DB_NAME
                 )
-                    // Version 1 shipped only as a test debug build, so there is no
-                    // user data worth a migration. From version 2 onwards every
-                    // schema change gets a real migration.
+                    // Pre-release only: no real user data exists yet, so a schema
+                    // change wipes and rebuilds. The first Play Store release must
+                    // replace this with written migrations.
                     .fallbackToDestructiveMigration()
                     .build()
                     .also { instance = it }

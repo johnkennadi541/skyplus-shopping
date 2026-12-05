@@ -5,7 +5,7 @@ supermarket, one tap per item. Offline first: everything is written to the phone
 database and stays usable without internet.
 
 - applicationId: `com.skyplus.shopping` (permanent — do not change)
-- versionCode 2 · versionName 1.1.0
+- versionCode 3 · versionName 1.2.0
 - minSdk 24 · targetSdk 35 · Kotlin 2.0 + Jetpack Compose (Material 3) + Room + DataStore
 
 ## What version 1.1 has
@@ -21,11 +21,25 @@ database and stays usable without internet.
 - Voice quick entry (Android speech recogniser, Tamil `ta-IN`) and share the list as text
 - SKYPLUS design system: indigo `#1E3A8A`, teal `#0D9488`, yellow `#FACC15` accent only, Poppins type scale
 
+## What version 1.2 adds
+
+- Couple chat inside the app, scoped to the household code: text, quick status chips
+  (heading to store / at checkout / out of stock), attach a shopping item to a message,
+  and convert any message into a list item with one tap. Long-press a message for those actions.
+- Quick Staples: save an item's name, quantity, unit and category once, then re-add it with
+  one tap from the chips on the list screen.
+- Priority tag per item (Anytime / Today / This Week) with a badge on the row.
+- Shopping time estimate card: about 2 minutes per pending item plus 3 minutes per aisle.
+- Undo snackbar for check, delete and clear-checked.
+- Sync status card: cloud on/off and how many local changes are waiting to be pushed.
+
 ## Not in this version
 
-- Real-time sync between the two phones. The seam is `data/SyncConfig.kt`: set
-  `APPSYNC_ENDPOINT` once the AWS AppSync + DynamoDB backend exists. Until then every
-  row is stored with `isSynced = false`, ready to be pushed.
+- Real-time sync between the two phones, for both the list and the chat. `data/SyncConfig.kt`
+  is the single configuration point: put `skyplus.sync.endpoint` and `skyplus.sync.apiKey`
+  in `gradle.properties` (or CI secrets) and they arrive as BuildConfig fields — nothing is
+  committed. The GraphQL operations the backend must expose are listed in
+  `SyncConfig.requiredOperations`. Until an endpoint exists the app is offline-only and says so.
 - Nearby supermarkets, maps, travel time and shopping-time estimate — Phase 2, needs a
   Google Maps API key.
 - Google Sign-In, Play Store release (signed AAB).
@@ -43,9 +57,10 @@ uploads it as the artifact `skyplus-shopping-debug-apk`.
 
 ## Database
 
-Room schema version 2. Version 1 shipped only as an internal test build, so the app
-uses `fallbackToDestructiveMigration()` once. From version 3 onwards every schema
-change needs a written migration and a test.
+Room schema version 3 (`shopping_items`, `chat_messages`, `staple_items`). No Play Store
+release has shipped yet, so the app still uses `fallbackToDestructiveMigration()`: a schema
+change wipes local data. The first Play Store release must replace it with written
+migrations and a migration test.
 
 ## Release rules
 

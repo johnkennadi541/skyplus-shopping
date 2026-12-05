@@ -20,6 +20,9 @@ interface ShoppingItemDao {
     @Query("SELECT * FROM shopping_items WHERE isSynced = 0")
     suspend fun getPendingSync(): List<ShoppingItem>
 
+    @Query("SELECT COUNT(*) FROM shopping_items WHERE isSynced = 0")
+    fun observePendingCount(): Flow<Int>
+
     @Upsert
     suspend fun upsert(item: ShoppingItem)
 

@@ -3,6 +3,7 @@ package com.skyplus.shopping.ui
 import androidx.annotation.StringRes
 import com.skyplus.shopping.R
 import com.skyplus.shopping.data.ShoppingCategory
+import com.skyplus.shopping.data.ShoppingPriority
 import com.skyplus.shopping.data.ShoppingUnit
 import java.text.NumberFormat
 import java.util.Locale
@@ -29,6 +30,13 @@ fun categoryLabelRes(key: String): Int = when (ShoppingCategory.fromKey(key)) {
     ShoppingCategory.PANTRY -> R.string.category_pantry
     ShoppingCategory.HOUSEHOLD -> R.string.category_household
     ShoppingCategory.OTHER -> R.string.category_other
+}
+
+@StringRes
+fun priorityLabelRes(key: String): Int = when (ShoppingPriority.fromKey(key)) {
+    ShoppingPriority.ANYTIME -> R.string.priority_anytime
+    ShoppingPriority.TODAY -> R.string.priority_today
+    ShoppingPriority.THIS_WEEK -> R.string.priority_this_week
 }
 
 @StringRes
