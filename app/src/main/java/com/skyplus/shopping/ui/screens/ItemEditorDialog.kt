@@ -25,6 +25,7 @@ import com.skyplus.shopping.data.ShoppingCategory
 import com.skyplus.shopping.data.ShoppingItem
 import com.skyplus.shopping.data.ShoppingPriority
 import com.skyplus.shopping.data.ShoppingUnit
+import com.skyplus.shopping.ui.asRupees
 import com.skyplus.shopping.ui.categoryLabelRes
 import com.skyplus.shopping.ui.formatQuantity
 import com.skyplus.shopping.ui.priorityLabelRes
@@ -45,7 +46,8 @@ fun ItemEditorDialog(
         price: Double,
         priority: String
     ) -> Unit,
-    onSaveAsStaple: (name: String, quantity: Double, unit: String, category: String) -> Unit
+    onSaveAsStaple: (name: String, quantity: Double, unit: String, category: String) -> Unit,
+    onSuggest: (String) -> ShoppingItem?
 ) {
     var name by rememberSaveable { mutableStateOf(initial?.name ?: "") }
     var quantity by rememberSaveable {
@@ -121,6 +123,30 @@ fun ItemEditorDialog(
                     },
                     modifier = Modifier.fillMaxWidth()
                 )
+
+                val suggestion = if (initial == null) onSuggest(name) else null
+                if (suggestion != null) {
+                    val suggestedQuantity = formatQuantity(suggestion.quantity)
+                    val suggestedUnit = stringResource(unitLabelRes(suggestion.unit))
+                    val suggestedPrice =
+                        if (suggestion.estimatedPrice > 0.0) " · " + suggestion.estimatedPrice.asRupees()
+                        else ""
+                    AssistChip(
+                        onClick = {
+                            quantity = suggestedQuantity
+                            unit = suggestion.unit
+                            if (suggestion.estimatedPrice > 0.0) {
+                                price = formatQuantity(suggestion.estimatedPrice)
+                            }
+                        },
+                        label = {
+                            Text(
+                                stringResource(R.string.suggestion_use) + ": " +
+                                    suggestedQuantity + " " + suggestedUnit + suggestedPrice
+                            )
+                        }
+                    )
+                }
 
                 Row(horizontalArrangement = Arrangement.spacedBy(SkySpacing.md)) {
                     OutlinedTextField(

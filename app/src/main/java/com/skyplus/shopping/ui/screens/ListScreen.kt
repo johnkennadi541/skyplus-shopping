@@ -3,6 +3,7 @@ package com.skyplus.shopping.ui.screens
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
@@ -13,6 +14,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
@@ -386,11 +388,11 @@ private fun ShoppingItemRow(
                         color = MaterialTheme.colorScheme.secondary
                     )
                 }
-                if (item.priority != ShoppingPriority.ANYTIME.key) {
-                    Text(
-                        text = stringResource(priorityLabelRes(item.priority)),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.secondary
+                if (item.priority == ShoppingPriority.TODAY.key) {
+                    CompactPill(
+                        text = stringResource(R.string.priority_today),
+                        container = MaterialTheme.colorScheme.tertiary,
+                        content = MaterialTheme.colorScheme.onTertiary
                     )
                 }
             }
@@ -428,46 +430,38 @@ private fun StatusRow(state: ShoppingUiState) {
         verticalAlignment = Alignment.CenterVertically
     ) {
         if (state.estimateMinutes > 0) {
-            Card(modifier = Modifier.weight(1f)) {
-                Column(modifier = Modifier.padding(SkySpacing.md)) {
-                    Text(
-                        text = stringResource(R.string.estimate_title),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    Text(
-                        text = stringResource(R.string.estimate_value, state.estimateMinutes),
-                        style = MaterialTheme.typography.titleSmall
-                    )
-                    Text(
-                        text = stringResource(
-                            R.string.estimate_hint,
-                            state.toBuyCount,
-                            state.estimateAisles
-                        ),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-            }
+            CompactPill(
+                text = stringResource(R.string.estimate_value, state.estimateMinutes),
+                container = MaterialTheme.colorScheme.secondaryContainer,
+                content = MaterialTheme.colorScheme.onSecondaryContainer
+            )
         }
 
-        Card(modifier = Modifier.weight(1f)) {
-            Column(modifier = Modifier.padding(SkySpacing.md)) {
-                Text(
-                    text = stringResource(
-                        if (state.cloudEnabled) R.string.sync_ready else R.string.sync_local_only
-                    ),
-                    style = MaterialTheme.typography.titleSmall
-                )
-                if (state.pendingSyncCount > 0) {
-                    Text(
-                        text = stringResource(R.string.sync_pending, state.pendingSyncCount),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-            }
+        CompactPill(
+            text = stringResource(
+                if (state.cloudEnabled) R.string.sync_ready else R.string.sync_local_only
+            ),
+            container = MaterialTheme.colorScheme.surfaceVariant,
+            content = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+
+        if (state.pendingSyncCount > 0) {
+            CompactPill(
+                text = stringResource(R.string.sync_pending, state.pendingSyncCount),
+                container = MaterialTheme.colorScheme.tertiary,
+                content = MaterialTheme.colorScheme.onTertiary
+            )
         }
+    }
+}
+
+@Composable
+private fun CompactPill(text: String, container: Color, content: Color) {
+    Surface(color = container, contentColor = content, shape = RoundedCornerShape(50)) {
+        Text(
+            text = text,
+            style = MaterialTheme.typography.labelMedium,
+            modifier = Modifier.padding(horizontal = SkySpacing.md, vertical = SkySpacing.xs)
+        )
     }
 }

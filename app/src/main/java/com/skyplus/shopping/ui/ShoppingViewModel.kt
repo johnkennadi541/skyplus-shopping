@@ -27,25 +27,45 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.stateIn
-import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
-enum class ItemFilter { ALL, TO_BUY, IN_CART }
+enum class ItemFilter(val key: String) {
+    ALL("all"),
+    TO_BUY("to_buy"),
+    IN_CART("in_cart");
 
-enum class SortOrder { ADDED, NAME, CATEGORY }
+    companion object {
+        fun fromKey(key: String): ItemFilter = entries.firstOrNull { it.key == key } ?: TO_BUY
+    }
+}
+
+enum class SortOrder(val key: String) {
+    ADDED("added"),
+    NAME("name"),
+    CATEGORY("category");
+
+    companion object {
+        fun fromKey(key: String): SortOrder = entries.firstOrNull { it.key == key } ?: ADDED
+    }
+}
 
 /** What the last write did, so the snackbar can offer a real Undo. */
 sealed interface UndoAction {
     val messageRes: Int
 
+    /** Passed to getString: an item name, or a count. */
+    val messageArg: Any?
+
     data class RestoreItems(
         val items: List<ShoppingItem>,
-        override val messageRes: Int = R.string.undo_deleted
+        override val messageRes: Int = R.string.undo_deleted,
+        override val messageArg: Any? = items.size
     ) : UndoAction
 
     data class UncheckItem(
         val item: ShoppingItem,
-        override val messageRes: Int = R.string.undo_checked
+        override val messageRes: Int = R.string.undo_checked,
+        override val messageArg: Any? = item.name
     ) : UndoAction
 }
 
@@ -127,17 +147,20 @@ data class ShoppingUiState(
 
 class ShoppingViewModel(application: Application) : AndroidViewModel(application) {
 
-    private data class Controls(
-        val filter: ItemFilter = ItemFilter.TO_BUY,
-        val query: String = "",
-        val sort: SortOrder = SortOrder.ADDED
+    private data class Base(
+        val budget: Double,
+        val member: String,
+        val code: String,
+        val mobile: String
     )
 
     private data class Profile(
         val budget: Double,
         val member: String,
         val code: String,
-        val mobile: String
+        val mobile: String,
+        val filterKey: String,
+        val sortKey: String
     )
 
     private data class Extras(
@@ -156,17 +179,32 @@ class ShoppingViewModel(application: Application) : AndroidViewModel(application
     private val stapleRepository = StapleRepository(stapleDao)
     private val settings = SettingsStore(application)
 
-    private val controls = MutableStateFlow(Controls())
+    private val queryFlow = MutableStateFlow("")
 
     private val undoState = MutableStateFlow<UndoAction?>(null)
     val undo: StateFlow<UndoAction?> = undoState.asStateFlow()
 
-    private val profileFlow = combine(
+    private val baseFlow = combine(
         settings.budget,
         settings.memberName,
         settings.householdCode,
         settings.mobileNumber
-    ) { budget, member, code, mobile -> Profile(budget, member, code, mobile) }
+    ) { budget, member, code, mobile -> Base(budget, member, code, mobile) }
+
+    private val viewPrefsFlow = combine(settings.filter, settings.sort) { filter, sort ->
+        filter to sort
+    }
+
+    private val profileFlow = combine(baseFlow, viewPrefsFlow) { base, prefs ->
+        Profile(
+            budget = base.budget,
+            member = base.member,
+            code = base.code,
+            mobile = base.mobile,
+            filterKey = prefs.first,
+            sortKey = prefs.second
+        )
+    }
 
     @OptIn(ExperimentalCoroutinesApi::class)
     private val chatFlow: Flow<List<ChatMessage>> =
@@ -196,9 +234,9 @@ class ShoppingViewModel(application: Application) : AndroidViewModel(application
     val uiState: StateFlow<ShoppingUiState> = combine(
         repository.observeItems(),
         profileFlow,
-        controls,
+        queryFlow,
         extrasFlow
-    ) { items, profile, control, extras ->
+    ) { items, profile, query, extras ->
         ShoppingUiState(
             items = items,
             chatMessages = extras.chat,
@@ -207,9 +245,9 @@ class ShoppingViewModel(application: Application) : AndroidViewModel(application
             memberName = profile.member,
             householdCode = profile.code,
             mobileNumber = profile.mobile,
-            filter = control.filter,
-            query = control.query,
-            sort = control.sort,
+            filter = ItemFilter.fromKey(profile.filterKey),
+            query = query,
+            sort = SortOrder.fromKey(profile.sortKey),
             pendingSyncCount = extras.pendingSync,
             isLoading = false
         )
@@ -325,11 +363,25 @@ class ShoppingViewModel(application: Application) : AndroidViewModel(application
         undoState.value = null
     }
 
-    fun setFilter(filter: ItemFilter) = controls.update { it.copy(filter = filter) }
+    fun setFilter(filter: ItemFilter) {
+        viewModelScope.launch { settings.setFilter(filter.key) }
+    }
 
-    fun setQuery(query: String) = controls.update { it.copy(query = query) }
+    fun setQuery(query: String) {
+        queryFlow.value = query
+    }
 
-    fun setSort(sort: SortOrder) = controls.update { it.copy(sort = sort) }
+    fun setSort(sort: SortOrder) {
+        viewModelScope.launch { settings.setSort(sort.key) }
+    }
+
+    /** Last time this name was on the list: quantity, unit and price to suggest. */
+    fun findLastUsed(name: String): ShoppingItem? {
+        val clean = name.trim()
+        if (clean.length < 2) return null
+        val matches = uiState.value.items.filter { it.name.equals(clean, ignoreCase = true) }
+        return matches.firstOrNull { it.isPurchased } ?: matches.firstOrNull()
+    }
 
     // ---- staples ----
 

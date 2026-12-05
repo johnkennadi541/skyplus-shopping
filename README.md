@@ -5,7 +5,7 @@ supermarket, one tap per item. Offline first: everything is written to the phone
 database and stays usable without internet.
 
 - applicationId: `com.skyplus.shopping` (permanent — do not change)
-- versionCode 3 · versionName 1.2.0
+- versionCode 4 · versionName 1.3.0
 - minSdk 24 · targetSdk 35 · Kotlin 2.0 + Jetpack Compose (Material 3) + Room + DataStore
 
 ## What version 1.1 has
@@ -32,6 +32,15 @@ database and stays usable without internet.
 - Shopping time estimate card: about 2 minutes per pending item plus 3 minutes per aisle.
 - Undo snackbar for check, delete and clear-checked.
 - Sync status card: cloud on/off and how many local changes are waiting to be pushed.
+
+## What version 1.3 refines
+
+- The checklist filter and the sort order are remembered across app restarts.
+- Typing a name that was bought before offers its last quantity, unit and price as one chip.
+- Undo snackbars now name what changed ("Milk — checked", "3 items cleared").
+- Chat has quick reply chips beside the status chips: Okay / Not needed / Buy another.
+- The row badge is kept for Today only, so the list stays scannable inside a store; the
+  time estimate and sync state are compact pills above the list instead of two cards.
 
 ## Not in this version
 
@@ -61,6 +70,14 @@ Room schema version 3 (`shopping_items`, `chat_messages`, `staple_items`). No Pl
 release has shipped yet, so the app still uses `fallbackToDestructiveMigration()`: a schema
 change wipes local data. The first Play Store release must replace it with written
 migrations and a migration test.
+
+## Signing
+
+Each GitHub Actions run generates a fresh debug keystore, so a new debug APK cannot be
+installed over an older one — Android rejects it as a signature mismatch. For testing,
+uninstall the old build first. Before the first Play Store release a permanent upload
+key must be created, stored as repository secrets (`KEYSTORE_BASE64`, `KEYSTORE_PASSWORD`,
+`KEY_ALIAS`, `KEY_PASSWORD`) and used only in an environment-protected release job.
 
 ## Release rules
 

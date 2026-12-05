@@ -82,6 +82,29 @@ fun ChatScreen(
                     label = { Text(statusOutOfStock) }
                 )
             }
+
+            Text(
+                text = stringResource(R.string.reply_heading),
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            val replyOkay = stringResource(R.string.reply_okay)
+            val replySkip = stringResource(R.string.reply_skip)
+            val replySwap = stringResource(R.string.reply_swap)
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(SkySpacing.sm)) {
+                SuggestionChip(
+                    onClick = { onSend(replyOkay, attached, false) },
+                    label = { Text(replyOkay) }
+                )
+                SuggestionChip(
+                    onClick = { onSend(replySkip, attached, false) },
+                    label = { Text(replySkip) }
+                )
+                SuggestionChip(
+                    onClick = { onSend(replySwap, attached, false) },
+                    label = { Text(replySwap) }
+                )
+            }
         }
 
         HorizontalDivider()

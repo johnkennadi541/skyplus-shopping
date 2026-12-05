@@ -143,7 +143,14 @@
     <string name="sync_pending">%1$d மாற்றம் sync ஆகவில்லை</string>
     <string name="sync_ready">Sync தயார்</string>
     <string name="undo">Undo</string>
-    <string name="undo_checked">பொருள் tick ஆனது</string>
-    <string name="undo_deleted">பொருள் நீக்கப்பட்டது</string>
+    <string name="undo_checked">%1$s — tick ஆனது</string>
+    <string name="undo_deleted">%1$s — நீக்கப்பட்டது</string>
     <string name="undo_cleared">%1$d பொருள் அழிக்கப்பட்டது</string>
+
+    <!-- v1.3 -->
+    <string name="suggestion_use">கடைசி முறை</string>
+    <string name="reply_okay">சரி</string>
+    <string name="reply_skip">வேண்டாம்</string>
+    <string name="reply_swap">வேறது வாங்கு</string>
+    <string name="reply_heading">விரைவு பதில்</string>
 </resources>

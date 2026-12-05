@@ -39,7 +39,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.skyplus.shopping.data.ShoppingItem
 import com.skyplus.shopping.ui.ShoppingViewModel
-import com.skyplus.shopping.ui.UndoAction
 import com.skyplus.shopping.ui.screens.BudgetDialog
 import com.skyplus.shopping.ui.screens.ChatScreen
 import com.skyplus.shopping.ui.screens.ItemEditorDialog
@@ -76,9 +75,11 @@ private fun ShoppingRoot(viewModel: ShoppingViewModel = viewModel()) {
     LaunchedEffect(undoAction) {
         val action = undoAction
         if (action != null) {
-            val count = if (action is UndoAction.RestoreItems) action.items.size else 0
+            val message = action.messageArg
+                ?.let { context.getString(action.messageRes, it) }
+                ?: context.getString(action.messageRes)
             val result = snackbarHostState.showSnackbar(
-                message = context.getString(action.messageRes, count),
+                message = message,
                 actionLabel = context.getString(R.string.undo),
                 duration = SnackbarDuration.Short
             )
@@ -226,7 +227,8 @@ private fun ShoppingRoot(viewModel: ShoppingViewModel = viewModel()) {
                 showEditor = false
                 editingItem = null
             },
-            onSaveAsStaple = viewModel::saveAsStaple
+            onSaveAsStaple = viewModel::saveAsStaple,
+            onSuggest = viewModel::findLastUsed
         )
     }
 

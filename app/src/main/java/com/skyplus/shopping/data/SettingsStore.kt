@@ -28,6 +28,8 @@ class SettingsStore(context: Context) {
     val memberName: Flow<String> = safeData.map { prefs -> prefs[MEMBER_KEY] ?: "" }
     val householdCode: Flow<String> = safeData.map { prefs -> prefs[HOUSEHOLD_KEY] ?: "" }
     val mobileNumber: Flow<String> = safeData.map { prefs -> prefs[MOBILE_KEY] ?: "" }
+    val filter: Flow<String> = safeData.map { prefs -> prefs[FILTER_KEY] ?: "to_buy" }
+    val sort: Flow<String> = safeData.map { prefs -> prefs[SORT_KEY] ?: "added" }
 
     suspend fun setBudget(value: Double) {
         store.edit { prefs -> prefs[BUDGET_KEY] = value }
@@ -45,10 +47,20 @@ class SettingsStore(context: Context) {
         store.edit { prefs -> prefs[MOBILE_KEY] = value }
     }
 
+    suspend fun setFilter(value: String) {
+        store.edit { prefs -> prefs[FILTER_KEY] = value }
+    }
+
+    suspend fun setSort(value: String) {
+        store.edit { prefs -> prefs[SORT_KEY] = value }
+    }
+
     private companion object {
         val BUDGET_KEY = doublePreferencesKey("monthly_budget")
         val MEMBER_KEY = stringPreferencesKey("member_name")
         val HOUSEHOLD_KEY = stringPreferencesKey("household_code")
         val MOBILE_KEY = stringPreferencesKey("mobile_number")
+        val FILTER_KEY = stringPreferencesKey("item_filter")
+        val SORT_KEY = stringPreferencesKey("item_sort")
     }
 }
