@@ -5,7 +5,7 @@ supermarket, one tap per item. Offline first: everything is written to the phone
 database and stays usable without internet.
 
 - applicationId: `com.skyplus.shopping` (permanent — do not change)
-- versionCode 4 · versionName 1.3.0
+- versionCode 5 · versionName 1.4.0
 - minSdk 24 · targetSdk 35 · Kotlin 2.0 + Jetpack Compose (Material 3) + Room + DataStore
 
 ## What version 1.1 has
@@ -41,6 +41,14 @@ database and stays usable without internet.
 - Chat has quick reply chips beside the status chips: Okay / Not needed / Buy another.
 - The row badge is kept for Today only, so the list stays scannable inside a store; the
   time estimate and sync state are compact pills above the list instead of two cards.
+
+## What version 1.4 adds
+
+Motion, kept short (150–220 ms) and skippable: list rows animate when they are filtered,
+sorted or checked; the budget bar animates its progress; the compact pills resize smoothly
+as their text changes; a checked row fades back; chat messages animate in and a conversion
+to a list item shows a short confirmation. All durations collapse to zero when the system
+"remove animations" setting is on (`ui/Motion.kt`).
 
 ## Not in this version
 

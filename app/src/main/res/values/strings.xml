@@ -153,4 +153,5 @@
     <string name="reply_skip">வேண்டாம்</string>
     <string name="reply_swap">வேறது வாங்கு</string>
     <string name="reply_heading">விரைவு பதில்</string>
+    <string name="chat_converted">%1$s — பட்டியலில் சேர்க்கப்பட்டது</string>
 </resources>

@@ -1,5 +1,9 @@
 package com.skyplus.shopping.ui.screens
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
@@ -22,8 +26,11 @@ import androidx.compose.ui.unit.dp
 import com.skyplus.shopping.R
 import com.skyplus.shopping.data.ChatMessage
 import com.skyplus.shopping.data.ShoppingItem
+import com.skyplus.shopping.ui.Motion
 import com.skyplus.shopping.ui.ShoppingUiState
+import com.skyplus.shopping.ui.motionDuration
 import com.skyplus.shopping.ui.theme.SkySpacing
+import kotlinx.coroutines.delay
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -42,7 +49,16 @@ fun ChatScreen(
     var attached by remember { mutableStateOf<ShoppingItem?>(null) }
     var showAttachDialog by remember { mutableStateOf(false) }
     var actionTarget by remember { mutableStateOf<ChatMessage?>(null) }
+    var convertedNotice by remember { mutableStateOf<String?>(null) }
     val listState = rememberLazyListState()
+    val motion = motionDuration(Motion.NORMAL)
+
+    LaunchedEffect(convertedNotice) {
+        if (convertedNotice != null) {
+            delay(1800)
+            convertedNotice = null
+        }
+    }
 
     LaunchedEffect(state.chatMessages.size) {
         if (state.chatMessages.isNotEmpty()) {
@@ -132,6 +148,7 @@ fun ChatScreen(
                     MessageBubble(
                         message = message,
                         isMine = message.senderName == state.memberName,
+                        modifier = Modifier.animateItem(),
                         onLongPress = { actionTarget = message }
                     )
                 }
@@ -141,6 +158,19 @@ fun ChatScreen(
         HorizontalDivider()
 
         Column(modifier = Modifier.padding(SkySpacing.sm)) {
+            AnimatedVisibility(
+                visible = convertedNotice != null,
+                enter = fadeIn(tween(motion)),
+                exit = fadeOut(tween(motion))
+            ) {
+                Text(
+                    text = stringResource(R.string.chat_converted, convertedNotice.orEmpty()),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.secondary,
+                    modifier = Modifier.padding(horizontal = SkySpacing.sm, vertical = SkySpacing.xs)
+                )
+            }
+
             attached?.let { item ->
                 Row(
                     modifier = Modifier
@@ -229,6 +259,7 @@ fun ChatScreen(
             confirmButton = {
                 TextButton(onClick = {
                     onConvert(message)
+                    convertedNotice = message.text
                     actionTarget = null
                 }) { Text(stringResource(R.string.chat_convert_item)) }
             },
@@ -247,6 +278,7 @@ fun ChatScreen(
 private fun MessageBubble(
     message: ChatMessage,
     isMine: Boolean,
+    modifier: Modifier = Modifier,
     onLongPress: () -> Unit
 ) {
     Row(
@@ -254,7 +286,7 @@ private fun MessageBubble(
         horizontalArrangement = if (isMine) Arrangement.End else Arrangement.Start
     ) {
         Card(
-            modifier = Modifier
+            modifier = modifier
                 .widthIn(max = 300.dp)
                 .combinedClickable(onClick = {}, onLongClick = onLongPress),
             colors = CardDefaults.cardColors(

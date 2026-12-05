@@ -17,8 +17,8 @@ android {
         applicationId = "com.skyplus.shopping"
         minSdk = 24
         targetSdk = 35
-        versionCode = 4
-        versionName = "1.3.0"
+        versionCode = 5
+        versionName = "1.4.0"
         vectorDrawables { useSupportLibrary = true }
 
         // Cloud sync values arrive from gradle.properties or CI secrets, never from git.

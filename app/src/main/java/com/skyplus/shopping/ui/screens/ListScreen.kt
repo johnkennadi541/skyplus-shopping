@@ -1,5 +1,8 @@
 package com.skyplus.shopping.ui.screens
 
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
@@ -14,6 +17,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextDecoration
@@ -26,7 +30,9 @@ import com.skyplus.shopping.ui.ItemFilter
 import com.skyplus.shopping.ui.ShoppingUiState
 import com.skyplus.shopping.ui.SortOrder
 import com.skyplus.shopping.ui.asRupees
+import com.skyplus.shopping.ui.Motion
 import com.skyplus.shopping.ui.categoryLabelRes
+import com.skyplus.shopping.ui.motionDuration
 import com.skyplus.shopping.ui.formatQuantity
 import com.skyplus.shopping.ui.priorityLabelRes
 import com.skyplus.shopping.ui.unitLabelRes
@@ -188,6 +194,7 @@ fun ListScreen(
             items(visible, key = { it.id }) { item ->
                 ShoppingItemRow(
                     item = item,
+                    modifier = Modifier.animateItem(),
                     onToggle = { onToggle(item) },
                     onEdit = { onEdit(item) },
                     onDelete = { itemToDelete = item }
@@ -253,6 +260,12 @@ private fun sortLabelRes(sort: SortOrder): Int = when (sort) {
 
 @Composable
 private fun BudgetCard(state: ShoppingUiState, onEditBudget: () -> Unit) {
+    val motion = motionDuration(Motion.NORMAL)
+    val animatedProgress by animateFloatAsState(
+        targetValue = state.progress,
+        animationSpec = tween(motion),
+        label = "budgetProgress"
+    )
     Card(
         modifier = Modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(
@@ -288,7 +301,7 @@ private fun BudgetCard(state: ShoppingUiState, onEditBudget: () -> Unit) {
             Text(text = state.spent.asRupees(), style = MaterialTheme.typography.headlineMedium)
 
             LinearProgressIndicator(
-                progress = { state.progress },
+                progress = { animatedProgress },
                 color = MaterialTheme.colorScheme.tertiary,
                 trackColor = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.24f),
                 modifier = Modifier.fillMaxWidth()
@@ -334,10 +347,17 @@ private fun StatColumn(label: String, value: String, modifier: Modifier = Modifi
 @Composable
 private fun ShoppingItemRow(
     item: ShoppingItem,
+    modifier: Modifier = Modifier,
     onToggle: () -> Unit,
     onEdit: () -> Unit,
     onDelete: () -> Unit
 ) {
+    val motion = motionDuration(Motion.FAST)
+    val contentAlpha by animateFloatAsState(
+        targetValue = if (item.isPurchased) 0.55f else 1f,
+        animationSpec = tween(motion),
+        label = "rowAlpha"
+    )
     val quantityText = formatQuantity(item.quantity)
     val unitText = stringResource(unitLabelRes(item.unit))
     val categoryText = stringResource(categoryLabelRes(item.category))
@@ -349,7 +369,7 @@ private fun ShoppingItemRow(
         else -> ""
     }
 
-    Card(modifier = Modifier.fillMaxWidth()) {
+    Card(modifier = modifier.fillMaxWidth()) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -361,6 +381,7 @@ private fun ShoppingItemRow(
             Column(
                 modifier = Modifier
                     .weight(1f)
+                    .alpha(contentAlpha)
                     .clickable { onEdit() }
                     .padding(vertical = SkySpacing.md)
             ) {
@@ -457,7 +478,12 @@ private fun StatusRow(state: ShoppingUiState) {
 
 @Composable
 private fun CompactPill(text: String, container: Color, content: Color) {
-    Surface(color = container, contentColor = content, shape = RoundedCornerShape(50)) {
+    Surface(
+        color = container,
+        contentColor = content,
+        shape = RoundedCornerShape(50),
+        modifier = Modifier.animateContentSize()
+    ) {
         Text(
             text = text,
             style = MaterialTheme.typography.labelMedium,

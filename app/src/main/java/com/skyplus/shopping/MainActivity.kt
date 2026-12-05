@@ -3,6 +3,8 @@ package com.skyplus.shopping
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -38,7 +40,9 @@ import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.skyplus.shopping.data.ShoppingItem
+import com.skyplus.shopping.ui.Motion
 import com.skyplus.shopping.ui.ShoppingViewModel
+import com.skyplus.shopping.ui.motionDuration
 import com.skyplus.shopping.ui.screens.BudgetDialog
 import com.skyplus.shopping.ui.screens.ChatScreen
 import com.skyplus.shopping.ui.screens.ItemEditorDialog
@@ -71,6 +75,7 @@ private fun ShoppingRoot(viewModel: ShoppingViewModel = viewModel()) {
     var showEditor by rememberSaveable { mutableStateOf(false) }
     var showBudgetDialog by rememberSaveable { mutableStateOf(false) }
     var editingItem by remember { mutableStateOf<ShoppingItem?>(null) }
+    val tabMotion = motionDuration(Motion.FAST)
 
     LaunchedEffect(undoAction) {
         val action = undoAction
@@ -155,7 +160,12 @@ private fun ShoppingRoot(viewModel: ShoppingViewModel = viewModel()) {
                 .fillMaxSize()
                 .padding(innerPadding)
         ) {
-            when (selectedTab) {
+            Crossfade(
+                targetState = selectedTab,
+                animationSpec = tween(tabMotion),
+                label = "tab"
+            ) { tab ->
+            when (tab) {
                 0 -> ListScreen(
                     state = state,
                     onToggle = viewModel::togglePurchased,
@@ -188,6 +198,7 @@ private fun ShoppingRoot(viewModel: ShoppingViewModel = viewModel()) {
                     onSaveMobile = viewModel::setMobileNumber,
                     buildShareText = viewModel::buildShareText
                 )
+            }
             }
         }
     }
