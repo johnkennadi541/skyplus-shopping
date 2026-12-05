@@ -1,3 +1,5 @@
+import java.io.File
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.android)
@@ -16,8 +18,8 @@ val stableKeystorePath: String = System.getenv("SKYPLUS_KEYSTORE_PATH") ?: ""
 val stableKeystorePassword: String = System.getenv("SKYPLUS_KEYSTORE_PASSWORD") ?: ""
 val stableKeyAlias: String = System.getenv("SKYPLUS_KEY_ALIAS") ?: "skyplus"
 val stableKeyPassword: String = System.getenv("SKYPLUS_KEY_PASSWORD") ?: stableKeystorePassword
-val stableKeystoreFile: java.io.File? =
-    if (stableKeystorePath.isNotBlank()) java.io.File(stableKeystorePath) else null
+val stableKeystoreFile: File? =
+    if (stableKeystorePath.isNotBlank()) File(stableKeystorePath) else null
 val hasStableSigning: Boolean = stableKeystoreFile != null &&
     stableKeystoreFile.exists() &&
     stableKeystorePassword.isNotBlank()
