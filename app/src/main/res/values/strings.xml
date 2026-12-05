@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">SkyPlus Shopping</string>
+
+    <string name="tab_list">பட்டியல்</string>
+    <string name="tab_summary">செலவு</string>
+    <string name="tab_profile">சுயவிவரம்</string>
+
+    <string name="budget_title">பட்ஜெட்</string>
+    <string name="budget_set">பட்ஜெட் வை</string>
+    <string name="budget_change">மாற்று</string>
+    <string name="budget_amount">பட்ஜெட் தொகை (₹)</string>
+    <string name="budget_spent">செலவு</string>
+    <string name="budget_remaining">மீதம்</string>
+    <string name="budget_planned">வாங்க வேண்டியது</string>
+
+    <string name="add_item">பொருள் சேர்</string>
+    <string name="item_name">பொருளின் பெயர்</string>
+    <string name="item_quantity">எண்ணிக்கை</string>
+    <string name="item_price">ஒரு பொருளின் விலை (₹)</string>
+    <string name="item_category">வகை</string>
+    <string name="save">சேமி</string>
+    <string name="cancel">ரத்து</string>
+    <string name="delete">நீக்கு</string>
+
+    <string name="list_empty">இன்னும் பொருள் இல்ல. கீழே உள்ள + பொத்தானை தட்டி சேர்க்கவும்.</string>
+    <string name="purchased_section">வாங்கியவை</string>
+    <string name="clear_purchased">அழி</string>
+    <string name="delete_item">பொருளை நீக்கவா?</string>
+    <string name="delete_item_message">%1$s — இது நிரந்தரமாக நீங்கும்.</string>
+
+    <string name="summary_title">இந்த மாத செலவு</string>
+    <string name="summary_items">மொத்த பொருள்</string>
+    <string name="summary_purchased">வாங்கியது</string>
+    <string name="summary_pending">வாங்க வேண்டியது</string>
+    <string name="summary_by_category">வகை வாரியாக</string>
+
+    <string name="profile_title">சுயவிவரம்</string>
+    <string name="mobile_number">மொபைல் எண்</string>
+    <string name="mobile_hint">10 இலக்க எண்</string>
+    <string name="profile_saved">சேமிக்கப்பட்டது</string>
+    <string name="google_signin_soon">Google கணக்கு login அடுத்த version-ல வரும்.</string>
+    <string name="about_version">Version %1$s</string>
+
+    <string name="category_general">பொது</string>
+    <string name="category_grocery">மளிகை</string>
+    <string name="category_vegetables">காய்கறி</string>
+    <string name="category_dairy">பால் பொருள்</string>
+    <string name="category_household">வீட்டு உபயோகம்</string>
+    <string name="category_other">மற்றவை</string>
+</resources>
