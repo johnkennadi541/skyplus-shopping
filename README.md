@@ -196,6 +196,8 @@ Rules:
   update can install over the existing app; the only recovery is a new applicationId.
 - Changing the key once means one uninstall for every existing install.
 - The certificate SHA-256 is public and printed by CI (`apksigner verify --print-certs`).
+  The current upload certificate fingerprint is
+  `4A:38:AE:D0:D3:F9:28:C4:6B:6E:5B:71:99:E3:4B:E9:E9:8A:22:9D:5E:B3:0D:79:FD:46:14:30:3D:BC:E9:F3`.
 
 ## Release rules
 
