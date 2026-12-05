@@ -5,7 +5,7 @@ supermarket, one tap per item. Offline first: everything is written to the phone
 database and stays usable without internet.
 
 - applicationId: `com.skyplus.shopping` (permanent — do not change)
-- versionCode 8 · versionName 1.7.0
+- versionCode 9 · versionName 1.7.1
 - minSdk 24 · targetSdk 35 · Kotlin 2.0 + Jetpack Compose (Material 3) + Room + DataStore
 
 ## What version 1.1 has
@@ -171,13 +171,31 @@ release has shipped yet, so the app still uses `fallbackToDestructiveMigration()
 change wipes local data. The first Play Store release must replace it with written
 migrations and a migration test.
 
-## Signing
+## Signing — stable key
 
-Each GitHub Actions run generates a fresh debug keystore, so a new debug APK cannot be
-installed over an older one — Android rejects it as a signature mismatch. For testing,
-uninstall the old build first. Before the first Play Store release a permanent upload
-key must be created, stored as repository secrets (`KEYSTORE_BASE64`, `KEYSTORE_PASSWORD`,
-`KEY_ALIAS`, `KEY_PASSWORD`) and used only in an environment-protected release job.
+The app is signed with one permanent keystore, so every new APK installs over the previous
+one. The keystore is never in the repository; CI writes it from a secret into
+`$RUNNER_TEMP` and passes four values through the environment:
+
+| Secret | Meaning |
+|---|---|
+| `SKYPLUS_KEYSTORE_BASE64` | the `.p12` keystore, base64 encoded |
+| `SKYPLUS_KEYSTORE_PASSWORD` | keystore password |
+| `SKYPLUS_KEY_ALIAS` | key alias inside the keystore (`skyplus`) |
+| `SKYPLUS_KEY_PASSWORD` | key password |
+
+`app/build.gradle.kts` reads `SKYPLUS_KEYSTORE_PATH`, `SKYPLUS_KEYSTORE_PASSWORD`,
+`SKYPLUS_KEY_ALIAS` and `SKYPLUS_KEY_PASSWORD`. When they are missing the build falls back
+to the normal debug key, so the pipeline never breaks — it just produces a non-updatable APK.
+
+Rules:
+
+- Debug and release both use this identity, so a release build replaces a debug install
+  without an uninstall.
+- Back up the keystore and both passwords outside GitHub. Losing them means no future
+  update can install over the existing app; the only recovery is a new applicationId.
+- Changing the key once means one uninstall for every existing install.
+- The certificate SHA-256 is public and printed by CI (`apksigner verify --print-certs`).
 
 ## Release rules
 

@@ -33,8 +33,33 @@ jobs:
         with:
           gradle-version: '8.9'
 
+      - name: Prepare stable signing keystore
+        if: ${{ secrets.SKYPLUS_KEYSTORE_BASE64 != '' }}
+        env:
+          SKYPLUS_KEYSTORE_BASE64: ${{ secrets.SKYPLUS_KEYSTORE_BASE64 }}
+        run: |
+          echo "$SKYPLUS_KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/skyplus-upload.p12"
+          test -s "$RUNNER_TEMP/skyplus-upload.p12"
+          echo "Keystore prepared ($(wc -c < "$RUNNER_TEMP/skyplus-upload.p12") bytes)"
+
       - name: Assemble debug APK
+        env:
+          SKYPLUS_KEYSTORE_PATH: ${{ runner.temp }}/skyplus-upload.p12
+          SKYPLUS_KEYSTORE_PASSWORD: ${{ secrets.SKYPLUS_KEYSTORE_PASSWORD }}
+          SKYPLUS_KEY_ALIAS: ${{ secrets.SKYPLUS_KEY_ALIAS }}
+          SKYPLUS_KEY_PASSWORD: ${{ secrets.SKYPLUS_KEY_PASSWORD }}
         run: gradle :app:assembleDebug --no-daemon --stacktrace
+
+      - name: Report APK signing certificate
+        if: success()
+        run: |
+          APK=$(find app/build/outputs/apk/debug -name "*.apk" | head -n 1)
+          APKSIGNER=$(ls "$ANDROID_HOME"/build-tools/*/apksigner 2>/dev/null | sort -V | tail -1)
+          if [ -x "$APKSIGNER" ]; then
+            "$APKSIGNER" verify --print-certs "$APK" | head -n 5
+          else
+            echo "apksigner not found; skipping certificate report"
+          fi
 
       - name: Read APK metadata
         if: success()

@@ -9,6 +9,19 @@ val appSyncEndpoint: String = (project.findProperty("skyplus.sync.endpoint") as 
 val appSyncApiKey: String = (project.findProperty("skyplus.sync.apiKey") as String?) ?: ""
 val appSyncRegion: String = (project.findProperty("skyplus.sync.region") as String?) ?: "ap-south-1"
 
+// Stable signing: the keystore never lives in the repository. CI writes it to a temp
+// path and passes the four values through the environment. When they are absent the
+// build falls back to the normal debug key, so the pipeline never breaks.
+val stableKeystorePath: String = System.getenv("SKYPLUS_KEYSTORE_PATH") ?: ""
+val stableKeystorePassword: String = System.getenv("SKYPLUS_KEYSTORE_PASSWORD") ?: ""
+val stableKeyAlias: String = System.getenv("SKYPLUS_KEY_ALIAS") ?: "skyplus"
+val stableKeyPassword: String = System.getenv("SKYPLUS_KEY_PASSWORD") ?: stableKeystorePassword
+val stableKeystoreFile: java.io.File? =
+    if (stableKeystorePath.isNotBlank()) java.io.File(stableKeystorePath) else null
+val hasStableSigning: Boolean = stableKeystoreFile != null &&
+    stableKeystoreFile.exists() &&
+    stableKeystorePassword.isNotBlank()
+
 android {
     namespace = "com.skyplus.shopping"
     compileSdk = 35
@@ -17,8 +30,8 @@ android {
         applicationId = "com.skyplus.shopping"
         minSdk = 24
         targetSdk = 35
-        versionCode = 8
-        versionName = "1.7.0"
+        versionCode = 9
+        versionName = "1.7.1"
         vectorDrawables { useSupportLibrary = true }
 
         // Cloud sync values arrive from gradle.properties or CI secrets, never from git.
@@ -27,13 +40,39 @@ android {
         buildConfigField("String", "APPSYNC_REGION", "\"$appSyncRegion\"")
     }
 
+    signingConfigs {
+        if (hasStableSigning) {
+            create("stable") {
+                storeFile = stableKeystoreFile
+                storePassword = stableKeystorePassword
+                keyAlias = stableKeyAlias
+                keyPassword = stableKeyPassword
+                storeType = "PKCS12"
+            }
+        }
+    }
+
     buildTypes {
+        debug {
+            // Same identity for debug and release: a debug APK can be replaced by a
+            // release build later without an uninstall.
+            signingConfig = if (hasStableSigning) {
+                signingConfigs.getByName("stable")
+            } else {
+                signingConfigs.getByName("debug")
+            }
+        }
         release {
             isMinifyEnabled = false
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
             )
+            signingConfig = if (hasStableSigning) {
+                signingConfigs.getByName("stable")
+            } else {
+                signingConfigs.getByName("debug")
+            }
         }
     }
 
