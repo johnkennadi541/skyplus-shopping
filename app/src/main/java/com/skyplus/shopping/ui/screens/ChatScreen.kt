@@ -22,11 +22,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.skyplus.shopping.R
 import com.skyplus.shopping.data.ChatMessage
 import com.skyplus.shopping.data.ShoppingItem
 import com.skyplus.shopping.ui.Motion
+import com.skyplus.shopping.ui.formatQuantity
+import com.skyplus.shopping.ui.unitLabelRes
 import com.skyplus.shopping.ui.ShoppingUiState
 import com.skyplus.shopping.ui.motionDuration
 import com.skyplus.shopping.ui.theme.SkySpacing
@@ -84,7 +87,10 @@ fun ChatScreen(
             val statusCheckout = stringResource(R.string.status_at_checkout)
             val statusOutOfStock = stringResource(R.string.status_out_of_stock)
 
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(SkySpacing.sm)) {
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(SkySpacing.sm),
+                verticalArrangement = Arrangement.spacedBy(SkySpacing.xs)
+            ) {
                 AssistChip(
                     onClick = { onSend(statusToStore, attached, true) },
                     label = { Text(statusToStore) }
@@ -107,7 +113,10 @@ fun ChatScreen(
             val replyOkay = stringResource(R.string.reply_okay)
             val replySkip = stringResource(R.string.reply_skip)
             val replySwap = stringResource(R.string.reply_swap)
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(SkySpacing.sm)) {
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(SkySpacing.sm),
+                verticalArrangement = Arrangement.spacedBy(SkySpacing.xs)
+            ) {
                 SuggestionChip(
                     onClick = { onSend(replyOkay, attached, false) },
                     label = { Text(replyOkay) }
@@ -172,20 +181,31 @@ fun ChatScreen(
             }
 
             attached?.let { item ->
-                Row(
+                Surface(
+                    color = MaterialTheme.colorScheme.secondaryContainer,
+                    contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                    shape = MaterialTheme.shapes.small,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = SkySpacing.xs, vertical = SkySpacing.xs),
-                    verticalAlignment = Alignment.CenterVertically
+                        .padding(horizontal = SkySpacing.sm, vertical = SkySpacing.xs)
                 ) {
-                    Text(
-                        text = stringResource(R.string.chat_attached_to, item.name),
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.secondary,
-                        modifier = Modifier.weight(1f)
-                    )
-                    IconButton(onClick = { attached = null }) {
-                        Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.cancel))
+                    Row(
+                        modifier = Modifier.padding(start = SkySpacing.md),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = stringResource(R.string.chat_attached_to, item.name),
+                            style = MaterialTheme.typography.labelLarge,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f)
+                        )
+                        IconButton(onClick = { attached = null }) {
+                            Icon(
+                                Icons.Filled.Close,
+                                contentDescription = stringResource(R.string.cancel)
+                            )
+                        }
                     }
                 }
             }
@@ -228,17 +248,30 @@ fun ChatScreen(
                 } else {
                     LazyColumn(modifier = Modifier.heightIn(max = 320.dp)) {
                         items(candidates, key = { it.id }) { item ->
-                            Text(
-                                text = item.name,
-                                style = MaterialTheme.typography.bodyLarge,
+                            val quantityText = formatQuantity(item.quantity)
+                            val unitText = stringResource(unitLabelRes(item.unit))
+                            Column(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .clickable {
                                         attached = item
                                         showAttachDialog = false
                                     }
-                                    .padding(vertical = SkySpacing.md)
-                            )
+                                    .padding(vertical = SkySpacing.sm)
+                            ) {
+                                Text(
+                                    text = item.name,
+                                    style = MaterialTheme.typography.bodyLarge,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Text(
+                                    text = "$quantityText $unitText",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                            HorizontalDivider()
                         }
                     }
                 }

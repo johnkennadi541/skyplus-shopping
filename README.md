@@ -5,7 +5,7 @@ supermarket, one tap per item. Offline first: everything is written to the phone
 database and stays usable without internet.
 
 - applicationId: `com.skyplus.shopping` (permanent — do not change)
-- versionCode 7 · versionName 1.6.0
+- versionCode 8 · versionName 1.7.0
 - minSdk 24 · targetSdk 35 · Kotlin 2.0 + Jetpack Compose (Material 3) + Room + DataStore
 
 ## What version 1.1 has
@@ -41,6 +41,14 @@ database and stays usable without internet.
 - Chat has quick reply chips beside the status chips: Okay / Not needed / Buy another.
 - The row badge is kept for Today only, so the list stays scannable inside a store; the
   time estimate and sync state are compact pills above the list instead of two cards.
+
+## What version 1.7 adds
+
+- Quantity stepper buttons are now 48 dp touch targets on their own row under the item name,
+  so nothing is squeezed and long names get two lines with an ellipsis.
+- Chip rows (staples, quick add, chat status and replies) wrap with vertical spacing.
+- Chat attachment preview is a tonal chip; the attach picker shows each item with its
+  quantity and unit, separated by dividers.
 
 ## What version 1.6 adds
 

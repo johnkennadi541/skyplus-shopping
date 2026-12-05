@@ -22,9 +22,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.skyplus.shopping.R
 import com.skyplus.shopping.data.ShoppingItem
@@ -165,7 +168,10 @@ fun ListScreen(
                         style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(SkySpacing.sm)) {
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(SkySpacing.sm),
+                        verticalArrangement = Arrangement.spacedBy(SkySpacing.xs)
+                    ) {
                         state.staples.forEach { staple ->
                             AssistChip(
                                 onClick = { onAddStaple(staple) },
@@ -185,7 +191,10 @@ fun ListScreen(
                         style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(SkySpacing.sm)) {
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(SkySpacing.sm),
+                        verticalArrangement = Arrangement.spacedBy(SkySpacing.xs)
+                    ) {
                         state.quickAddNames.forEach { frequent ->
                             AssistChip(
                                 onClick = { onQuickAdd(frequent) },
@@ -397,7 +406,7 @@ private fun ShoppingItemRow(
         animationSpec = tween(motion),
         label = "rowAlpha"
     )
-    val quantityText = formatQuantity(item.quantity)
+
     val unitText = stringResource(unitLabelRes(item.unit))
     val categoryText = stringResource(categoryLabelRes(item.category))
     val activityText = when {
@@ -409,68 +418,96 @@ private fun ShoppingItemRow(
     }
 
     Card(modifier = modifier.fillMaxWidth()) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(start = SkySpacing.xs, end = SkySpacing.xs),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Checkbox(checked = item.isPurchased, onCheckedChange = { onToggle() })
-
-            Column(
+        Column(modifier = Modifier.fillMaxWidth()) {
+            Row(
                 modifier = Modifier
-                    .weight(1f)
-                    .alpha(contentAlpha)
-                    .clickable { onEdit() }
-                    .padding(vertical = SkySpacing.md)
+                    .fillMaxWidth()
+                    .padding(end = SkySpacing.xs),
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(
-                    text = item.name,
-                    style = MaterialTheme.typography.bodyLarge,
-                    textDecoration = if (item.isPurchased) TextDecoration.LineThrough else null
-                )
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    IconButton(
-                        onClick = { onQuantityChange(false) },
-                        modifier = Modifier.size(StepperSize)
-                    ) {
-                        Icon(
-                            Icons.Filled.Remove,
-                            contentDescription = stringResource(R.string.qty_decrease),
-                            modifier = Modifier.size(StepperIconSize)
-                        )
-                    }
-                    Text(text = quantityText, style = MaterialTheme.typography.labelLarge)
-                    IconButton(
-                        onClick = { onQuantityChange(true) },
-                        modifier = Modifier.size(StepperSize)
-                    ) {
-                        Icon(
-                            Icons.Filled.Add,
-                            contentDescription = stringResource(R.string.qty_increase),
-                            modifier = Modifier.size(StepperIconSize)
-                        )
-                    }
+                Checkbox(checked = item.isPurchased, onCheckedChange = { onToggle() })
+
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .alpha(contentAlpha)
+                        .clickable { onEdit() }
+                        .padding(vertical = SkySpacing.xs)
+                ) {
+                    Text(
+                        text = item.name,
+                        style = MaterialTheme.typography.bodyLarge,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                        textDecoration = if (item.isPurchased) TextDecoration.LineThrough else null
+                    )
                     Text(
                         text = "$unitText · $categoryText",
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
+                    if (item.note.isNotBlank()) {
+                        Text(
+                            text = item.note,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                    if (activityText.isNotBlank()) {
+                        Text(
+                            text = activityText,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.secondary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
                 }
-                if (item.note.isNotBlank()) {
+
+                if (item.lineEstimate > 0.0) {
                     Text(
-                        text = item.note,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        text = item.lineEstimate.asRupees(),
+                        style = MaterialTheme.typography.labelLarge
                     )
                 }
-                if (activityText.isNotBlank()) {
-                    Text(
-                        text = activityText,
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.secondary
+
+                IconButton(onClick = onDelete) {
+                    Icon(
+                        Icons.Filled.Delete,
+                        contentDescription = stringResource(R.string.delete)
                     )
                 }
+            }
+
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(start = 48.dp, end = SkySpacing.sm, bottom = SkySpacing.xs),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(SkySpacing.xs)
+            ) {
+                StepperButton(
+                    icon = Icons.Filled.Remove,
+                    descriptionRes = R.string.qty_decrease,
+                    onClick = { onQuantityChange(false) }
+                )
+                Text(
+                    text = formatQuantity(item.quantity),
+                    style = MaterialTheme.typography.titleSmall,
+                    textAlign = TextAlign.Center,
+                    maxLines = 1,
+                    modifier = Modifier.widthIn(min = 28.dp)
+                )
+                StepperButton(
+                    icon = Icons.Filled.Add,
+                    descriptionRes = R.string.qty_increase,
+                    onClick = { onQuantityChange(true) }
+                )
+                Spacer(Modifier.weight(1f))
                 if (item.priority == ShoppingPriority.TODAY.key) {
                     CompactPill(
                         text = stringResource(R.string.priority_today),
@@ -479,18 +516,23 @@ private fun ShoppingItemRow(
                     )
                 }
             }
-
-            if (item.lineEstimate > 0.0) {
-                Text(
-                    text = item.lineEstimate.asRupees(),
-                    style = MaterialTheme.typography.labelLarge
-                )
-            }
-
-            IconButton(onClick = onDelete) {
-                Icon(Icons.Filled.Delete, contentDescription = stringResource(R.string.delete))
-            }
         }
+    }
+}
+
+/** 48 dp touch target, as the Android accessibility guideline asks. */
+@Composable
+private fun StepperButton(
+    icon: ImageVector,
+    @androidx.annotation.StringRes descriptionRes: Int,
+    onClick: () -> Unit
+) {
+    IconButton(onClick = onClick, modifier = Modifier.size(48.dp)) {
+        Icon(
+            imageVector = icon,
+            contentDescription = stringResource(descriptionRes),
+            modifier = Modifier.size(20.dp)
+        )
     }
 }
 
@@ -564,9 +606,6 @@ private fun CompactPill(
         )
     }
 }
-
-private val StepperSize = 40.dp
-private val StepperIconSize = 18.dp
 
 @Composable
 private fun FinishTripDialog(
