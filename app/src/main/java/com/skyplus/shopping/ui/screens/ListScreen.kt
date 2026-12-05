@@ -9,9 +9,12 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -20,6 +23,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import com.skyplus.shopping.R
@@ -52,10 +56,14 @@ fun ListScreen(
     onEditBudget: () -> Unit,
     onQuickAdd: (String) -> Unit,
     onAddStaple: (StapleItem) -> Unit,
-    onSyncNow: () -> Unit
+    onSyncNow: () -> Unit,
+    onQuantityChange: (ShoppingItem, Boolean) -> Unit,
+    onImport: (String) -> Unit
 ) {
     var itemToDelete by remember { mutableStateOf<ShoppingItem?>(null) }
     var confirmClear by remember { mutableStateOf(false) }
+    var showFinish by remember { mutableStateOf(false) }
+    var showImport by remember { mutableStateOf(false) }
     val visible = state.visibleItems()
 
     LazyColumn(
@@ -123,9 +131,9 @@ fun ListScreen(
         item { StatusRow(state = state, onSyncNow = onSyncNow) }
 
         item {
-            Row(
+            FlowRow(
                 modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically
+                horizontalArrangement = Arrangement.spacedBy(SkySpacing.xs)
             ) {
                 TextButton(onClick = { onSort(nextSort(state.sort)) }) {
                     Text(
@@ -133,11 +141,18 @@ fun ListScreen(
                             stringResource(sortLabelRes(state.sort))
                     )
                 }
-                Spacer(Modifier.weight(1f))
+                if (state.inCartCount > 0) {
+                    TextButton(onClick = { showFinish = true }) {
+                        Text(stringResource(R.string.finish_trip))
+                    }
+                }
                 if (state.inCartCount > 0) {
                     TextButton(onClick = { confirmClear = true }) {
                         Text(stringResource(R.string.clear_checked))
                     }
+                }
+                TextButton(onClick = { showImport = true }) {
+                    Text(stringResource(R.string.import_action))
                 }
             }
         }
@@ -198,7 +213,8 @@ fun ListScreen(
                     modifier = Modifier.animateItem(),
                     onToggle = { onToggle(item) },
                     onEdit = { onEdit(item) },
-                    onDelete = { itemToDelete = item }
+                    onDelete = { itemToDelete = item },
+                    onQuantityChange = { increase -> onQuantityChange(item, increase) }
                 )
             }
         }
@@ -219,6 +235,27 @@ fun ListScreen(
                 TextButton(onClick = { itemToDelete = null }) {
                     Text(stringResource(R.string.cancel))
                 }
+            }
+        )
+    }
+
+    if (showFinish) {
+        FinishTripDialog(
+            state = state,
+            onDismiss = { showFinish = false },
+            onClearChecked = {
+                onClearChecked()
+                showFinish = false
+            }
+        )
+    }
+
+    if (showImport) {
+        ImportDialog(
+            onDismiss = { showImport = false },
+            onConfirm = { text ->
+                onImport(text)
+                showImport = false
             }
         )
     }
@@ -351,7 +388,8 @@ private fun ShoppingItemRow(
     modifier: Modifier = Modifier,
     onToggle: () -> Unit,
     onEdit: () -> Unit,
-    onDelete: () -> Unit
+    onDelete: () -> Unit,
+    onQuantityChange: (Boolean) -> Unit
 ) {
     val motion = motionDuration(Motion.FAST)
     val contentAlpha by animateFloatAsState(
@@ -391,11 +429,34 @@ private fun ShoppingItemRow(
                     style = MaterialTheme.typography.bodyLarge,
                     textDecoration = if (item.isPurchased) TextDecoration.LineThrough else null
                 )
-                Text(
-                    text = "$quantityText $unitText · $categoryText",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    IconButton(
+                        onClick = { onQuantityChange(false) },
+                        modifier = Modifier.size(StepperSize)
+                    ) {
+                        Icon(
+                            Icons.Filled.Remove,
+                            contentDescription = stringResource(R.string.qty_decrease),
+                            modifier = Modifier.size(StepperIconSize)
+                        )
+                    }
+                    Text(text = quantityText, style = MaterialTheme.typography.labelLarge)
+                    IconButton(
+                        onClick = { onQuantityChange(true) },
+                        modifier = Modifier.size(StepperSize)
+                    ) {
+                        Icon(
+                            Icons.Filled.Add,
+                            contentDescription = stringResource(R.string.qty_increase),
+                            modifier = Modifier.size(StepperIconSize)
+                        )
+                    }
+                    Text(
+                        text = "$unitText · $categoryText",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
                 if (item.note.isNotBlank()) {
                     Text(
                         text = item.note,
@@ -502,4 +563,106 @@ private fun CompactPill(
             modifier = Modifier.padding(horizontal = SkySpacing.md, vertical = SkySpacing.xs)
         )
     }
+}
+
+private val StepperSize = 40.dp
+private val StepperIconSize = 18.dp
+
+@Composable
+private fun FinishTripDialog(
+    state: ShoppingUiState,
+    onDismiss: () -> Unit,
+    onClearChecked: () -> Unit
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.finish_title)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(SkySpacing.sm)) {
+                Row(Modifier.fillMaxWidth()) {
+                    Text(
+                        text = stringResource(R.string.finish_bought),
+                        modifier = Modifier.weight(1f)
+                    )
+                    Text(text = state.inCartCount.toString())
+                }
+                Row(Modifier.fillMaxWidth()) {
+                    Text(
+                        text = stringResource(R.string.finish_spent),
+                        modifier = Modifier.weight(1f)
+                    )
+                    Text(text = state.spent.asRupees())
+                }
+                if (state.budget > 0.0) {
+                    Row(Modifier.fillMaxWidth()) {
+                        Text(
+                            text = stringResource(R.string.finish_budget),
+                            modifier = Modifier.weight(1f)
+                        )
+                        Text(text = state.budget.asRupees())
+                    }
+                    HorizontalDivider(modifier = Modifier.padding(vertical = SkySpacing.xs))
+                    Row(Modifier.fillMaxWidth()) {
+                        Text(
+                            text = stringResource(
+                                if (state.isOverBudget) R.string.finish_over
+                                else R.string.finish_under
+                            ),
+                            modifier = Modifier.weight(1f)
+                        )
+                        Text(
+                            text = if (state.isOverBudget) {
+                                (state.spent - state.budget).asRupees()
+                            } else {
+                                state.remaining.asRupees()
+                            },
+                            color = if (state.isOverBudget) MaterialTheme.colorScheme.error
+                            else MaterialTheme.colorScheme.secondary
+                        )
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onClearChecked) {
+                Text(stringResource(R.string.finish_clear))
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.close)) }
+        }
+    )
+}
+
+@Composable
+private fun ImportDialog(
+    onDismiss: () -> Unit,
+    onConfirm: (String) -> Unit
+) {
+    var text by remember { mutableStateOf("") }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.import_title)) },
+        text = {
+            OutlinedTextField(
+                value = text,
+                onValueChange = { text = it },
+                placeholder = { Text(stringResource(R.string.import_hint)) },
+                minLines = 5,
+                maxLines = 10,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text),
+                modifier = Modifier.fillMaxWidth()
+            )
+        },
+        confirmButton = {
+            TextButton(
+                enabled = text.isNotBlank(),
+                onClick = { onConfirm(text) }
+            ) { Text(stringResource(R.string.import_confirm)) }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) }
+        }
+    )
 }

@@ -14,6 +14,7 @@ import androidx.compose.material.icons.filled.Chat
 import androidx.compose.material.icons.filled.List
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.ShoppingCart
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
@@ -25,6 +26,7 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -52,6 +54,17 @@ import com.skyplus.shopping.ui.screens.SetupScreen
 import com.skyplus.shopping.ui.screens.SummaryScreen
 import com.skyplus.shopping.ui.theme.SkyPlusShoppingTheme
 
+private data class DuplicateDraft(
+    val existing: ShoppingItem,
+    val name: String,
+    val quantity: Double,
+    val unit: String,
+    val category: String,
+    val note: String,
+    val price: Double,
+    val priority: String
+)
+
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -75,6 +88,7 @@ private fun ShoppingRoot(viewModel: ShoppingViewModel = viewModel()) {
     var showEditor by rememberSaveable { mutableStateOf(false) }
     var showBudgetDialog by rememberSaveable { mutableStateOf(false) }
     var editingItem by remember { mutableStateOf<ShoppingItem?>(null) }
+    var duplicateDraft by remember { mutableStateOf<DuplicateDraft?>(null) }
     val tabMotion = motionDuration(Motion.FAST)
 
     LaunchedEffect(undoAction) {
@@ -181,7 +195,9 @@ private fun ShoppingRoot(viewModel: ShoppingViewModel = viewModel()) {
                     onEditBudget = { showBudgetDialog = true },
                     onQuickAdd = viewModel::quickAdd,
                     onAddStaple = viewModel::addStapleToList,
-                    onSyncNow = viewModel::syncNow
+                    onSyncNow = viewModel::syncNow,
+                    onQuantityChange = viewModel::changeQuantity,
+                    onImport = viewModel::importItems
                 )
 
                 1 -> ChatScreen(
@@ -213,7 +229,26 @@ private fun ShoppingRoot(viewModel: ShoppingViewModel = viewModel()) {
                 editingItem = null
             },
             onConfirm = { name, quantity, unit, category, note, price, priority ->
-                if (target == null) {
+                val existing = if (target == null) {
+                    state.items.firstOrNull {
+                        !it.isPurchased && it.name.equals(name.trim(), ignoreCase = true)
+                    }
+                } else {
+                    null
+                }
+
+                if (target == null && existing != null) {
+                    duplicateDraft = DuplicateDraft(
+                        existing = existing,
+                        name = name.trim(),
+                        quantity = quantity,
+                        unit = unit,
+                        category = category,
+                        note = note,
+                        price = price,
+                        priority = priority
+                    )
+                } else if (target == null) {
                     viewModel.addItem(
                         name = name,
                         quantity = quantity,
@@ -241,6 +276,36 @@ private fun ShoppingRoot(viewModel: ShoppingViewModel = viewModel()) {
             },
             onSaveAsStaple = viewModel::saveAsStaple,
             onSuggest = viewModel::findLastUsed
+        )
+    }
+
+    duplicateDraft?.let { draft ->
+        AlertDialog(
+            onDismissRequest = { duplicateDraft = null },
+            title = { Text(stringResource(R.string.duplicate_title)) },
+            text = { Text(stringResource(R.string.duplicate_message, draft.name)) },
+            confirmButton = {
+                TextButton(onClick = {
+                    viewModel.updateItem(
+                        draft.existing.copy(quantity = draft.existing.quantity + draft.quantity)
+                    )
+                    duplicateDraft = null
+                }) { Text(stringResource(R.string.duplicate_merge)) }
+            },
+            dismissButton = {
+                TextButton(onClick = {
+                    viewModel.addItem(
+                        name = draft.name,
+                        quantity = draft.quantity,
+                        unit = draft.unit,
+                        category = draft.category,
+                        note = draft.note,
+                        price = draft.price,
+                        priority = draft.priority
+                    )
+                    duplicateDraft = null
+                }) { Text(stringResource(R.string.duplicate_add_anyway)) }
+            }
         )
     }
 

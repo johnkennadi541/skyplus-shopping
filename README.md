@@ -5,7 +5,7 @@ supermarket, one tap per item. Offline first: everything is written to the phone
 database and stays usable without internet.
 
 - applicationId: `com.skyplus.shopping` (permanent — do not change)
-- versionCode 6 · versionName 1.5.0
+- versionCode 7 · versionName 1.6.0
 - minSdk 24 · targetSdk 35 · Kotlin 2.0 + Jetpack Compose (Material 3) + Room + DataStore
 
 ## What version 1.1 has
@@ -41,6 +41,18 @@ database and stays usable without internet.
 - Chat has quick reply chips beside the status chips: Okay / Not needed / Buy another.
 - The row badge is kept for Today only, so the list stays scannable inside a store; the
   time estimate and sync state are compact pills above the list instead of two cards.
+
+## What version 1.6 adds
+
+- Inline quantity stepper (− / +) on every checklist row: 0.5 steps for kg and litres,
+  1 step for pieces, never below the minimum.
+- Duplicate guard: adding a name that is already in "To Buy" asks whether to bump the
+  existing quantity or add a separate row, instead of quietly creating a duplicate.
+- Share text is now grouped by aisle with quantities, prices, estimated total, spent and
+  remaining budget.
+- Import: paste a message, one item per line ("தக்காளி 2 kg", "1. Milk", "- பால் பொடி 500 g")
+  and it becomes list rows in one tap. Parser lives in `data/ListParser.kt`.
+- Finish Trip sheet: items bought, spent vs budget, over/under, and one-tap clear with Undo.
 
 ## What version 1.5 adds
 

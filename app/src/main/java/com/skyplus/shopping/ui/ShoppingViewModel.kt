@@ -7,6 +7,7 @@ import com.skyplus.shopping.R
 import com.skyplus.shopping.data.ChatMessage
 import com.skyplus.shopping.data.ChatRepository
 import com.skyplus.shopping.data.HouseholdCodes
+import com.skyplus.shopping.data.ListParser
 import com.skyplus.shopping.data.SettingsStore
 import com.skyplus.shopping.data.ShoppingCategory
 import com.skyplus.shopping.data.ShoppingDatabase
@@ -120,6 +121,12 @@ data class ShoppingUiState(
 
     val estimateAisles: Int
         get() = items.filter { !it.isPurchased }.map { it.category }.distinct().size
+
+    val purchasedItems: List<ShoppingItem>
+        get() = items.filter { it.isPurchased }
+
+    val pendingItems: List<ShoppingItem>
+        get() = items.filter { !it.isPurchased }
 
     val quickAddNames: List<String>
         get() = items.map { it.name }.distinct().take(8)
@@ -322,6 +329,40 @@ class ShoppingViewModel(application: Application) : AndroidViewModel(application
                     householdId = current.householdCode
                 )
             )
+            scheduleSync()
+        }
+    }
+
+    /** One tap on - / + on a checklist row. */
+    fun changeQuantity(item: ShoppingItem, increase: Boolean) {
+        val fractional = item.unitEnum == ShoppingUnit.KG ||
+            item.unitEnum == ShoppingUnit.LITRE
+        val step = if (fractional) 0.5 else 1.0
+        val minimum = if (fractional) 0.5 else 1.0
+        val next = (if (increase) item.quantity + step else item.quantity - step)
+            .coerceAtLeast(minimum)
+        if (next == item.quantity) return
+        updateItem(item.copy(quantity = next))
+    }
+
+    /** Paste a message, get a list. One coroutine, one sync trigger. */
+    fun importItems(rawText: String) {
+        val parsed = ListParser.parse(rawText)
+        if (parsed.isEmpty()) return
+        val current = uiState.value
+        viewModelScope.launch {
+            parsed.forEach { entry ->
+                repository.add(
+                    ShoppingItem(
+                        name = entry.name,
+                        quantity = entry.quantity,
+                        unit = entry.unit,
+                        category = entry.category,
+                        addedBy = current.memberName,
+                        householdId = current.householdCode
+                    )
+                )
+            }
             scheduleSync()
         }
     }
@@ -581,20 +622,44 @@ class ShoppingViewModel(application: Application) : AndroidViewModel(application
         }
     }
 
-    /** Plain-text list, for the Android share sheet. */
+    /** Readable list for the share sheet: grouped by aisle, with prices and totals. */
     fun buildShareText(): String {
         val state = uiState.value
         val builder = StringBuilder()
         builder.appendLine("SkyPlus Shopping — ${state.householdCode}")
         builder.appendLine()
-        builder.appendLine("வாங்க வேண்டியது (${state.toBuyCount}):")
-        state.items.filter { !it.isPurchased }.forEach { item ->
+
+        val pending = state.pendingItems
+        if (pending.isNotEmpty()) {
+            builder.appendLine("வாங்க வேண்டியது (${pending.size}):")
+            pending.groupBy { it.category }.forEach { (category, rows) ->
+                builder.appendLine("[${categoryName(category)}]")
+                rows.forEach { item ->
+                    val line = StringBuilder("• ${item.name} — ")
+                    line.append(formatQuantity(item.quantity))
+                    line.append(' ')
+                    line.append(item.unitEnum.key)
+                    if (item.lineEstimate > 0.0) {
+                        line.append(" · ")
+                        line.append(item.lineEstimate.asRupees())
+                    }
+                    builder.appendLine(line)
+                }
+            }
+            builder.appendLine()
+            builder.appendLine("தோராய மொத்தம்: ${state.planned.asRupees()}")
+            builder.appendLine()
+        }
+
+        builder.appendLine("வாங்கியது (${state.inCartCount}) — ${state.spent.asRupees()}")
+        if (state.budget > 0.0) {
             builder.appendLine(
-                "• ${item.name} — ${formatQuantity(item.quantity)} ${item.unitEnum.key}"
+                "பட்ஜெட் ${state.budget.asRupees()} · மீதம் ${state.remaining.asRupees()}"
             )
         }
-        builder.appendLine()
-        builder.appendLine("வாங்கியது (${state.inCartCount}) — ${state.spent.asRupees()}")
         return builder.toString()
     }
+
+    private fun categoryName(key: String): String =
+        getApplication<Application>().getString(categoryLabelRes(key))
 }

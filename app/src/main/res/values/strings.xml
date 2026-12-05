@@ -158,4 +158,23 @@
     <string name="sync_failed">Sync தோல்வி — தட்டுங்கள்</string>
     <string name="sync_done">Sync ஆனது</string>
     <string name="sync_tap">Sync செய்ய தட்டுங்கள்</string>
+    <string name="qty_decrease">அளவை குறை</string>
+    <string name="qty_increase">அளவை கூட்டு</string>
+    <string name="duplicate_title">ஏற்கனவே பட்டியலில் உள்ளது</string>
+    <string name="duplicate_message">%1$s ஏற்கனவே "வாங்க வேண்டியது" பட்டியலில் உள்ளது. அளவை கூட்டவா?</string>
+    <string name="duplicate_merge">அளவை கூட்டு</string>
+    <string name="duplicate_add_anyway">தனியா சேர்</string>
+    <string name="import_action">Import</string>
+    <string name="import_title">பேஸ்ட் செய்து சேர்</string>
+    <string name="import_hint">ஒரு வரிக்கு ஒரு பொருள். உதா: தக்காளி 2 kg</string>
+    <string name="import_confirm">சேர்</string>
+    <string name="finish_trip">Trip முடி</string>
+    <string name="finish_title">இந்த trip சுருக்கம்</string>
+    <string name="finish_bought">வாங்கிய பொருள்</string>
+    <string name="finish_spent">செலவு</string>
+    <string name="finish_budget">பட்ஜெட்</string>
+    <string name="finish_under">மீதம்</string>
+    <string name="finish_over">பட்ஜெட்டை தாண்டியது</string>
+    <string name="finish_clear">வாங்கியவற்றை அழி</string>
+    <string name="close">மூடு</string>
 </resources>
