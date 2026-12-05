@@ -36,14 +36,35 @@ jobs:
       - name: Prepare stable signing keystore
         env:
           SKYPLUS_KEYSTORE_BASE64: ${{ secrets.SKYPLUS_KEYSTORE_BASE64 }}
+          SKYPLUS_KEYSTORE_PASSWORD: ${{ secrets.SKYPLUS_KEYSTORE_PASSWORD }}
         run: |
-          if [ -n "$SKYPLUS_KEYSTORE_BASE64" ]; then
-            echo "$SKYPLUS_KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/skyplus-upload.p12"
-            test -s "$RUNNER_TEMP/skyplus-upload.p12"
-            echo "Keystore prepared ($(wc -c < "$RUNNER_TEMP/skyplus-upload.p12") bytes)"
-          else
+          if [ -z "$SKYPLUS_KEYSTORE_BASE64" ]; then
             rm -f "$RUNNER_TEMP/skyplus-upload.p12"
             echo "No keystore secret yet; the build falls back to the default debug key"
+            exit 0
+          fi
+
+          # Accept the secret with or without line breaks, spaces, quotes or the
+          # BEGIN/END markers that surround it in the setup file.
+          printf '%s' "$SKYPLUS_KEYSTORE_BASE64" \
+            | tr -d ' \t\r\n' \
+            | sed 's/BEGIN-KEYSTORE-BASE64//g; s/END-KEYSTORE-BASE64//g' \
+            | tr -cd 'A-Za-z0-9+/=' \
+            > "$RUNNER_TEMP/keystore.b64"
+
+          echo "Base64 characters received: $(wc -c < "$RUNNER_TEMP/keystore.b64")"
+          base64 -d < "$RUNNER_TEMP/keystore.b64" > "$RUNNER_TEMP/skyplus-upload.p12" || {
+            echo "::error::SKYPLUS_KEYSTORE_BASE64 is not valid base64. Re-copy the block from SkyPlus-signing-setup.txt."
+            exit 1
+          }
+          test -s "$RUNNER_TEMP/skyplus-upload.p12"
+
+          if openssl pkcs12 -info -noout -in "$RUNNER_TEMP/skyplus-upload.p12" \
+              -passin pass:"$SKYPLUS_KEYSTORE_PASSWORD" >/dev/null 2>&1; then
+            echo "Keystore decoded and opens with the stored password ($(wc -c < "$RUNNER_TEMP/skyplus-upload.p12") bytes)"
+          else
+            echo "::error::The keystore does not open with SKYPLUS_KEYSTORE_PASSWORD. Check that password secret."
+            exit 1
           fi
 
       - name: Assemble debug APK
