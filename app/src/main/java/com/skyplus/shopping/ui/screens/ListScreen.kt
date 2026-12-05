@@ -67,6 +67,7 @@ fun ListScreen(
     var confirmClear by remember { mutableStateOf(false) }
     var showFinish by remember { mutableStateOf(false) }
     var showImport by remember { mutableStateOf(false) }
+    var showSyncDetails by remember { mutableStateOf(false) }
     val visible = state.visibleItems()
 
     LazyColumn(
@@ -131,7 +132,14 @@ fun ListScreen(
 
         item { BudgetCard(state = state, onEditBudget = onEditBudget) }
 
-        item { StatusRow(state = state, onSyncNow = onSyncNow) }
+        item {
+            StatusRow(
+                state = state,
+                onSyncNow = {
+                    if (state.lastSyncError != null) showSyncDetails = true else onSyncNow()
+                }
+            )
+        }
 
         item {
             FlowRow(
@@ -243,6 +251,31 @@ fun ListScreen(
             dismissButton = {
                 TextButton(onClick = { itemToDelete = null }) {
                     Text(stringResource(R.string.cancel))
+                }
+            }
+        )
+    }
+
+    if (showSyncDetails) {
+        val error = state.lastSyncError
+        AlertDialog(
+            onDismissRequest = { showSyncDetails = false },
+            title = { Text(stringResource(R.string.sync_details_title)) },
+            text = {
+                Text(
+                    text = error ?: stringResource(R.string.sync_no_error),
+                    style = MaterialTheme.typography.bodySmall
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    showSyncDetails = false
+                    onSyncNow()
+                }) { Text(stringResource(R.string.sync_retry)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { showSyncDetails = false }) {
+                    Text(stringResource(R.string.close))
                 }
             }
         )

@@ -177,4 +177,7 @@
     <string name="finish_over">பட்ஜெட்டை தாண்டியது</string>
     <string name="finish_clear">வாங்கியவற்றை அழி</string>
     <string name="close">மூடு</string>
+    <string name="sync_details_title">Sync விவரம்</string>
+    <string name="sync_retry">மீண்டும் முயற்சி</string>
+    <string name="sync_no_error">பிழை இல்லை.</string>
 </resources>
