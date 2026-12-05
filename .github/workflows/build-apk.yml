@@ -73,7 +73,27 @@ jobs:
           SKYPLUS_KEYSTORE_PASSWORD: ${{ secrets.SKYPLUS_KEYSTORE_PASSWORD }}
           SKYPLUS_KEY_ALIAS: ${{ secrets.SKYPLUS_KEY_ALIAS }}
           SKYPLUS_KEY_PASSWORD: ${{ secrets.SKYPLUS_KEY_PASSWORD }}
-        run: gradle :app:assembleDebug --no-daemon --stacktrace
+          SKYPLUS_SYNC_ENDPOINT: ${{ secrets.SKYPLUS_SYNC_ENDPOINT }}
+          SKYPLUS_SYNC_API_KEY: ${{ secrets.SKYPLUS_SYNC_API_KEY }}
+        run: |
+          GRADLE_ARGS=""
+          if [ -n "$SKYPLUS_SYNC_ENDPOINT" ]; then
+            GRADLE_ARGS="$GRADLE_ARGS -Pskyplus.sync.endpoint=$SKYPLUS_SYNC_ENDPOINT"
+          fi
+          if [ -n "$SKYPLUS_SYNC_API_KEY" ]; then
+            GRADLE_ARGS="$GRADLE_ARGS -Pskyplus.sync.apiKey=$SKYPLUS_SYNC_API_KEY"
+          fi
+          gradle :app:assembleDebug --no-daemon --stacktrace $GRADLE_ARGS
+
+      - name: Report cloud sync configuration
+        if: success()
+        run: |
+          BUILD_CONFIG=app/build/generated/source/buildConfig/debug/com/skyplus/shopping/BuildConfig.java
+          if [ -f "$BUILD_CONFIG" ] && grep -q 'APPSYNC_ENDPOINT = ""' "$BUILD_CONFIG"; then
+            echo "Cloud sync in this APK: NOT configured (offline-only build)"
+          else
+            echo "Cloud sync in this APK: configured"
+          fi
 
       - name: Report APK signing certificate
         if: success()
