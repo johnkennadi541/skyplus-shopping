@@ -10,7 +10,7 @@ package com.skyplus.shopping.data
 object SyncConfig {
 
     /** Fill in with the AppSync endpoint when the AWS backend is created. */
-    const val APPSYNC_ENDPOINT: String? = null
+    val APPSYNC_ENDPOINT: String? = null
 
     const val REGION = "ap-south-1"
 
