@@ -34,13 +34,17 @@ jobs:
           gradle-version: '8.9'
 
       - name: Prepare stable signing keystore
-        if: ${{ secrets.SKYPLUS_KEYSTORE_BASE64 != '' }}
         env:
           SKYPLUS_KEYSTORE_BASE64: ${{ secrets.SKYPLUS_KEYSTORE_BASE64 }}
         run: |
-          echo "$SKYPLUS_KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/skyplus-upload.p12"
-          test -s "$RUNNER_TEMP/skyplus-upload.p12"
-          echo "Keystore prepared ($(wc -c < "$RUNNER_TEMP/skyplus-upload.p12") bytes)"
+          if [ -n "$SKYPLUS_KEYSTORE_BASE64" ]; then
+            echo "$SKYPLUS_KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/skyplus-upload.p12"
+            test -s "$RUNNER_TEMP/skyplus-upload.p12"
+            echo "Keystore prepared ($(wc -c < "$RUNNER_TEMP/skyplus-upload.p12") bytes)"
+          else
+            rm -f "$RUNNER_TEMP/skyplus-upload.p12"
+            echo "No keystore secret yet; the build falls back to the default debug key"
+          fi
 
       - name: Assemble debug APK
         env:
