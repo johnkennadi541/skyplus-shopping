@@ -154,4 +154,8 @@
     <string name="reply_swap">வேறது வாங்கு</string>
     <string name="reply_heading">விரைவு பதில்</string>
     <string name="chat_converted">%1$s — பட்டியலில் சேர்க்கப்பட்டது</string>
+    <string name="sync_running">Sync ஆகுது…</string>
+    <string name="sync_failed">Sync தோல்வி — தட்டுங்கள்</string>
+    <string name="sync_done">Sync ஆனது</string>
+    <string name="sync_tap">Sync செய்ய தட்டுங்கள்</string>
 </resources>

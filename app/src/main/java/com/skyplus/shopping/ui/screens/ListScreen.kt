@@ -51,7 +51,8 @@ fun ListScreen(
     onSort: (SortOrder) -> Unit,
     onEditBudget: () -> Unit,
     onQuickAdd: (String) -> Unit,
-    onAddStaple: (StapleItem) -> Unit
+    onAddStaple: (StapleItem) -> Unit,
+    onSyncNow: () -> Unit
 ) {
     var itemToDelete by remember { mutableStateOf<ShoppingItem?>(null) }
     var confirmClear by remember { mutableStateOf(false) }
@@ -119,7 +120,7 @@ fun ListScreen(
 
         item { BudgetCard(state = state, onEditBudget = onEditBudget) }
 
-        item { StatusRow(state = state) }
+        item { StatusRow(state = state, onSyncNow = onSyncNow) }
 
         item {
             Row(
@@ -444,7 +445,7 @@ private fun EmptyHint(text: String) {
 }
 
 @Composable
-private fun StatusRow(state: ShoppingUiState) {
+private fun StatusRow(state: ShoppingUiState, onSyncNow: () -> Unit) {
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(SkySpacing.sm),
@@ -459,11 +460,16 @@ private fun StatusRow(state: ShoppingUiState) {
         }
 
         CompactPill(
-            text = stringResource(
-                if (state.cloudEnabled) R.string.sync_ready else R.string.sync_local_only
-            ),
+            text = when {
+                !state.cloudEnabled -> stringResource(R.string.sync_local_only)
+                state.isSyncing -> stringResource(R.string.sync_running)
+                state.lastSyncError != null -> stringResource(R.string.sync_failed)
+                state.lastSyncedAt > 0L -> stringResource(R.string.sync_done)
+                else -> stringResource(R.string.sync_tap)
+            },
             container = MaterialTheme.colorScheme.surfaceVariant,
-            content = MaterialTheme.colorScheme.onSurfaceVariant
+            content = MaterialTheme.colorScheme.onSurfaceVariant,
+            onClick = onSyncNow
         )
 
         if (state.pendingSyncCount > 0) {
@@ -477,12 +483,18 @@ private fun StatusRow(state: ShoppingUiState) {
 }
 
 @Composable
-private fun CompactPill(text: String, container: Color, content: Color) {
+private fun CompactPill(
+    text: String,
+    container: Color,
+    content: Color,
+    onClick: (() -> Unit)? = null
+) {
+    val baseModifier = Modifier.animateContentSize()
     Surface(
         color = container,
         contentColor = content,
         shape = RoundedCornerShape(50),
-        modifier = Modifier.animateContentSize()
+        modifier = if (onClick == null) baseModifier else baseModifier.clickable { onClick() }
     ) {
         Text(
             text = text,

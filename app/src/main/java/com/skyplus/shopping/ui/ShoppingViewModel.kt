@@ -17,8 +17,13 @@ import com.skyplus.shopping.data.ShoppingUnit
 import com.skyplus.shopping.data.StapleItem
 import com.skyplus.shopping.data.StapleRepository
 import com.skyplus.shopping.data.SyncConfig
+import com.skyplus.shopping.data.sync.AppSyncClient
+import com.skyplus.shopping.data.sync.SyncEngine
+import com.skyplus.shopping.data.sync.SyncResult
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -81,6 +86,9 @@ data class ShoppingUiState(
     val query: String = "",
     val sort: SortOrder = SortOrder.ADDED,
     val pendingSyncCount: Int = 0,
+    val isSyncing: Boolean = false,
+    val lastSyncedAt: Long = 0L,
+    val lastSyncError: String? = null,
     val cloudEnabled: Boolean = SyncConfig.isCloudEnabled,
     val isLoading: Boolean = true
 ) {
@@ -181,6 +189,22 @@ class ShoppingViewModel(application: Application) : AndroidViewModel(application
 
     private val queryFlow = MutableStateFlow("")
 
+    private val syncEngine = SyncEngine(
+        client = AppSyncClient(SyncConfig.endpoint, SyncConfig.apiKey),
+        itemDao = itemDao,
+        chatDao = chatDao,
+        stapleDao = stapleDao
+    )
+
+    private data class SyncUiState(
+        val isSyncing: Boolean = false,
+        val lastSyncedAt: Long = 0L,
+        val lastError: String? = null
+    )
+
+    private val syncState = MutableStateFlow(SyncUiState())
+    private val syncTrigger = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+
     private val undoState = MutableStateFlow<UndoAction?>(null)
     val undo: StateFlow<UndoAction?> = undoState.asStateFlow()
 
@@ -231,12 +255,22 @@ class ShoppingViewModel(application: Application) : AndroidViewModel(application
         stapleFlow
     ) { pending, chat, staples -> Extras(pending, chat, staples) }
 
+    init {
+        viewModelScope.launch {
+            syncTrigger.collect {
+                delay(1_500)
+                performSync()
+            }
+        }
+    }
+
     val uiState: StateFlow<ShoppingUiState> = combine(
         repository.observeItems(),
         profileFlow,
         queryFlow,
-        extrasFlow
-    ) { items, profile, query, extras ->
+        extrasFlow,
+        syncState
+    ) { items, profile, query, extras, sync ->
         ShoppingUiState(
             items = items,
             chatMessages = extras.chat,
@@ -249,6 +283,9 @@ class ShoppingViewModel(application: Application) : AndroidViewModel(application
             query = query,
             sort = SortOrder.fromKey(profile.sortKey),
             pendingSyncCount = extras.pendingSync,
+            isSyncing = sync.isSyncing,
+            lastSyncedAt = sync.lastSyncedAt,
+            lastSyncError = sync.lastError,
             isLoading = false
         )
     }.stateIn(
@@ -285,6 +322,7 @@ class ShoppingViewModel(application: Application) : AndroidViewModel(application
                     householdId = current.householdCode
                 )
             )
+            scheduleSync()
         }
     }
 
@@ -309,7 +347,10 @@ class ShoppingViewModel(application: Application) : AndroidViewModel(application
     }
 
     fun updateItem(item: ShoppingItem) {
-        viewModelScope.launch { repository.update(item) }
+        viewModelScope.launch {
+            repository.update(item)
+            scheduleSync()
+        }
     }
 
     fun togglePurchased(item: ShoppingItem) {
@@ -325,6 +366,7 @@ class ShoppingViewModel(application: Application) : AndroidViewModel(application
             if (becomingPurchased) {
                 undoState.value = UndoAction.UncheckItem(item)
             }
+            scheduleSync()
         }
     }
 
@@ -332,6 +374,7 @@ class ShoppingViewModel(application: Application) : AndroidViewModel(application
         viewModelScope.launch {
             repository.delete(item)
             undoState.value = UndoAction.RestoreItems(listOf(item))
+            scheduleSync()
         }
     }
 
@@ -342,6 +385,7 @@ class ShoppingViewModel(application: Application) : AndroidViewModel(application
             if (checked.isNotEmpty()) {
                 undoState.value = UndoAction.RestoreItems(checked, R.string.undo_cleared)
             }
+            scheduleSync()
         }
     }
 
@@ -361,6 +405,45 @@ class ShoppingViewModel(application: Application) : AndroidViewModel(application
 
     fun dismissUndo() {
         undoState.value = null
+    }
+
+    // ---- sync ----
+
+    fun syncNow() {
+        viewModelScope.launch { performSync() }
+    }
+
+    private fun scheduleSync() {
+        if (syncEngine.isConfigured) syncTrigger.tryEmit(Unit)
+    }
+
+    private suspend fun performSync() {
+        if (syncState.value.isSyncing) return
+        if (!syncEngine.isConfigured) {
+            syncState.value = syncState.value.copy(
+                lastError = "Cloud sync is not configured"
+            )
+            return
+        }
+
+        syncState.value = syncState.value.copy(isSyncing = true, lastError = null)
+        when (val result = syncEngine.sync(uiState.value.householdCode)) {
+            is SyncResult.Success -> syncState.value = syncState.value.copy(
+                isSyncing = false,
+                lastSyncedAt = result.at,
+                lastError = null
+            )
+
+            is SyncResult.Failure -> syncState.value = syncState.value.copy(
+                isSyncing = false,
+                lastError = result.message
+            )
+
+            SyncResult.NotConfigured -> syncState.value = syncState.value.copy(
+                isSyncing = false,
+                lastError = "Cloud sync is not configured"
+            )
+        }
     }
 
     fun setFilter(filter: ItemFilter) {
@@ -399,6 +482,7 @@ class ShoppingViewModel(application: Application) : AndroidViewModel(application
                     category = category
                 )
             )
+            scheduleSync()
         }
     }
 
@@ -415,6 +499,7 @@ class ShoppingViewModel(application: Application) : AndroidViewModel(application
                     householdId = current.householdCode
                 )
             )
+            scheduleSync()
         }
     }
 
@@ -439,11 +524,15 @@ class ShoppingViewModel(application: Application) : AndroidViewModel(application
                     isStatus = isStatus
                 )
             )
+            scheduleSync()
         }
     }
 
     fun deleteMessage(message: ChatMessage) {
-        viewModelScope.launch { chatRepository.delete(message) }
+        viewModelScope.launch {
+            chatRepository.delete(message)
+            scheduleSync()
+        }
     }
 
     fun convertMessageToItem(message: ChatMessage) {

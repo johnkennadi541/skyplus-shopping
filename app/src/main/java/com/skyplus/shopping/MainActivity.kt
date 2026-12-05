@@ -180,7 +180,8 @@ private fun ShoppingRoot(viewModel: ShoppingViewModel = viewModel()) {
                     onSort = viewModel::setSort,
                     onEditBudget = { showBudgetDialog = true },
                     onQuickAdd = viewModel::quickAdd,
-                    onAddStaple = viewModel::addStapleToList
+                    onAddStaple = viewModel::addStapleToList,
+                    onSyncNow = viewModel::syncNow
                 )
 
                 1 -> ChatScreen(

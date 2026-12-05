@@ -20,6 +20,12 @@ interface ChatMessageDao {
     @Query("SELECT * FROM chat_messages WHERE isSynced = 0")
     suspend fun getPending(): List<ChatMessage>
 
+    @Query("SELECT * FROM chat_messages WHERE householdId = :householdId")
+    suspend fun getAll(householdId: String): List<ChatMessage>
+
+    @Query("UPDATE chat_messages SET isSynced = 1 WHERE id = :id")
+    suspend fun markSynced(id: String)
+
     @Upsert
     suspend fun upsert(message: ChatMessage)
 

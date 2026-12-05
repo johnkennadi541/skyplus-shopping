@@ -17,6 +17,9 @@ interface ShoppingItemDao {
     @Query("SELECT * FROM shopping_items WHERE isDeleted = 0")
     suspend fun getAllActive(): List<ShoppingItem>
 
+    @Query("SELECT * FROM shopping_items WHERE householdId = :householdId")
+    suspend fun getAll(householdId: String): List<ShoppingItem>
+
     @Query("SELECT * FROM shopping_items WHERE isSynced = 0")
     suspend fun getPendingSync(): List<ShoppingItem>
 

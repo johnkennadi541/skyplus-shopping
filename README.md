@@ -5,7 +5,7 @@ supermarket, one tap per item. Offline first: everything is written to the phone
 database and stays usable without internet.
 
 - applicationId: `com.skyplus.shopping` (permanent — do not change)
-- versionCode 5 · versionName 1.4.0
+- versionCode 6 · versionName 1.5.0
 - minSdk 24 · targetSdk 35 · Kotlin 2.0 + Jetpack Compose (Material 3) + Room + DataStore
 
 ## What version 1.1 has
@@ -41,6 +41,78 @@ database and stays usable without internet.
 - Chat has quick reply chips beside the status chips: Okay / Not needed / Buy another.
 - The row badge is kept for Today only, so the list stays scannable inside a store; the
   time estimate and sync state are compact pills above the list instead of two cards.
+
+## What version 1.5 adds
+
+AWS AppSync client and the offline sync queue.
+
+- `data/sync/AppSyncClient.kt` — one HTTPS GraphQL POST over `HttpURLConnection` with the
+  `x-api-key` header. No GraphQL library, no WebSocket, no new dependency.
+- `data/sync/AppSyncOperations.kt` — the exact queries and mutations, plus the mapping
+  between Room rows and the GraphQL input/output shapes (AppSync timestamps are seconds).
+- `data/sync/SyncEngine.kt` — push then pull, per household:
+  push every row with `isSynced = false`, mark it synced only after the server answers;
+  then pull and merge. Conflict rule: newer `updatedAt` wins, and a locally unsynced row
+  that is newer is never overwritten.
+- Auto sync 1.5 s after a local write, plus a manual "Sync" pill on the list screen.
+  When the endpoint is missing the app says so and does nothing else — it never calls out.
+
+**Known limitation:** staple deletions stay local (schema version 3 has no `isDeleted` on
+`staple_items`). Item and chat deletions do sync, because they are soft deletes.
+
+## AppSync schema the app expects
+
+```graphql
+type ShoppingItem {
+  id: ID!, householdId: ID!, name: String!, quantity: Float!, unit: String!,
+  category: String!, note: String, priority: String!, estimatedPrice: Float!,
+  isPurchased: Boolean!, addedBy: String, checkedBy: String,
+  createdAt: AWSTimestamp!, updatedAt: AWSTimestamp!, isDeleted: Boolean!
+}
+type ChatMessage {
+  id: ID!, householdId: ID!, senderName: String!, text: String!,
+  linkedItemId: String, linkedItemName: String, isStatus: Boolean!,
+  createdAt: AWSTimestamp!, isDeleted: Boolean!
+}
+type StapleItem {
+  id: ID!, householdId: ID!, name: String!, quantity: Float!,
+  unit: String!, category: String!, createdAt: AWSTimestamp!
+}
+input ShoppingItemInput { id: ID!, householdId: ID!, name: String!, quantity: Float!,
+  unit: String!, category: String!, note: String, priority: String!,
+  estimatedPrice: Float!, isPurchased: Boolean!, addedBy: String, checkedBy: String,
+  createdAt: AWSTimestamp!, updatedAt: AWSTimestamp!, isDeleted: Boolean! }
+input ChatMessageInput { id: ID!, householdId: ID!, senderName: String!, text: String!,
+  linkedItemId: String, linkedItemName: String, isStatus: Boolean!,
+  createdAt: AWSTimestamp!, isDeleted: Boolean! }
+input StapleItemInput { id: ID!, householdId: ID!, name: String!, quantity: Float!,
+  unit: String!, category: String!, createdAt: AWSTimestamp! }
+
+type Query {
+  listShoppingItems(householdId: ID!): [ShoppingItem]
+  listChatMessages(householdId: ID!): [ChatMessage]
+  listStapleItems(householdId: ID!): [StapleItem]
+}
+type Mutation {
+  putShoppingItem(input: ShoppingItemInput!): ShoppingItem
+  putChatMessage(input: ChatMessageInput!): ChatMessage
+  putStapleItem(input: StapleItemInput!): StapleItem
+}
+```
+
+DynamoDB tables in `ap-south-1`, partition key `householdId` (String), sort key `id` (String):
+`items`, `chat`, `staples`. Resolvers are plain DynamoDB `PutItem` for the three mutations and
+`Query` for the three list fields. Auth mode: API key.
+
+Configuration values — never committed:
+
+```
+skyplus.sync.endpoint=https://xxxx.appsync-api.ap-south-1.amazonaws.com/graphql
+skyplus.sync.apiKey=da2-xxxxxxxxxxxxxxxxxxxx
+skyplus.sync.region=ap-south-1
+```
+
+Put them in `gradle.properties` locally, or as GitHub Actions secrets with the same names.
 
 ## What version 1.4 adds
 

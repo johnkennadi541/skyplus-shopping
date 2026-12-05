@@ -27,14 +27,17 @@ object SyncConfig {
     val isCloudEnabled: Boolean
         get() = endpoint.isNotBlank()
 
-    /** GraphQL operations the backend must expose once it exists. */
+    /**
+     * Exactly the GraphQL operations this app sends — nothing more. Deletes ride
+     * on the same upsert mutation as isDeleted = true, which is why there is no
+     * separate delete mutation.
+     */
     val requiredOperations: List<String> = listOf(
         "listShoppingItems(householdId)",
-        "onCreateShoppingItem(householdId)",
-        "onUpdateShoppingItem(householdId)",
-        "onDeleteShoppingItem(householdId)",
+        "putShoppingItem(input)",
         "listChatMessages(householdId)",
-        "onCreateChatMessage(householdId)",
-        "listStapleItems(householdId)"
+        "putChatMessage(input)",
+        "listStapleItems(householdId)",
+        "putStapleItem(input)"
     )
 }

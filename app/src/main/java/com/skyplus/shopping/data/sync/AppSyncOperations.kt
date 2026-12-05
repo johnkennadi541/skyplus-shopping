@@ -1,0 +1,117 @@
+package com.skyplus.shopping.data.sync
+
+import com.skyplus.shopping.data.ChatMessage
+import com.skyplus.shopping.data.ShoppingItem
+import com.skyplus.shopping.data.StapleItem
+import org.json.JSONObject
+
+/**
+ * The exact operations this app sends. They must match the GraphQL schema
+ * documented in README.md and listed in SyncConfig.requiredOperations.
+ */
+object AppSyncOperations {
+
+    const val LIST_ITEMS =
+        "query ListItems(\$householdId: ID!) { listShoppingItems(householdId: \$householdId) { id householdId name quantity unit category note priority estimatedPrice isPurchased addedBy checkedBy createdAt updatedAt isDeleted } }"
+
+    const val PUT_ITEM =
+        "mutation PutItem(\$input: ShoppingItemInput!) { putShoppingItem(input: \$input) { id updatedAt } }"
+
+    const val LIST_CHAT =
+        "query ListChat(\$householdId: ID!) { listChatMessages(householdId: \$householdId) { id householdId senderName text linkedItemId linkedItemName isStatus createdAt isDeleted } }"
+
+    const val PUT_CHAT =
+        "mutation PutChat(\$input: ChatMessageInput!) { putChatMessage(input: \$input) { id createdAt } }"
+
+    const val LIST_STAPLES =
+        "query ListStaples(\$householdId: ID!) { listStapleItems(householdId: \$householdId) { id householdId name quantity unit category createdAt } }"
+
+    const val PUT_STAPLE =
+        "mutation PutStaple(\$input: StapleItemInput!) { putStapleItem(input: \$input) { id createdAt } }"
+}
+
+/** AppSync timestamps are epoch seconds; Room keeps epoch millis. */
+private const val MILLIS_PER_SECOND = 1000L
+
+fun ShoppingItem.toGraphQlInput(): JSONObject = JSONObject().apply {
+    put("id", id)
+    put("householdId", householdId)
+    put("name", name)
+    put("quantity", quantity)
+    put("unit", unit)
+    put("category", category)
+    put("note", note)
+    put("priority", priority)
+    put("estimatedPrice", estimatedPrice)
+    put("isPurchased", isPurchased)
+    put("addedBy", addedBy)
+    put("checkedBy", checkedBy)
+    put("createdAt", createdAt / MILLIS_PER_SECOND)
+    put("updatedAt", updatedAt / MILLIS_PER_SECOND)
+    put("isDeleted", isDeleted)
+}
+
+fun JSONObject.toShoppingItem(): ShoppingItem = ShoppingItem(
+    id = optString("id"),
+    householdId = optString("householdId", ""),
+    name = optString("name", ""),
+    quantity = optDouble("quantity", 1.0),
+    unit = optString("unit", "pcs"),
+    category = optString("category", "pantry"),
+    note = optString("note", ""),
+    priority = optString("priority", "anytime"),
+    estimatedPrice = optDouble("estimatedPrice", 0.0),
+    isPurchased = optBoolean("isPurchased", false),
+    addedBy = optString("addedBy", ""),
+    checkedBy = optString("checkedBy", ""),
+    createdAt = optLong("createdAt", 0L) * MILLIS_PER_SECOND,
+    updatedAt = optLong("updatedAt", 0L) * MILLIS_PER_SECOND,
+    isDeleted = optBoolean("isDeleted", false),
+    isSynced = true
+)
+
+fun ChatMessage.toGraphQlInput(): JSONObject = JSONObject().apply {
+    put("id", id)
+    put("householdId", householdId)
+    put("senderName", senderName)
+    put("text", text)
+    put("linkedItemId", linkedItemId)
+    put("linkedItemName", linkedItemName)
+    put("isStatus", isStatus)
+    put("createdAt", createdAt / MILLIS_PER_SECOND)
+    put("isDeleted", isDeleted)
+}
+
+fun JSONObject.toChatMessage(): ChatMessage = ChatMessage(
+    id = optString("id"),
+    householdId = optString("householdId", ""),
+    senderName = optString("senderName", ""),
+    text = optString("text", ""),
+    linkedItemId = optString("linkedItemId", ""),
+    linkedItemName = optString("linkedItemName", ""),
+    isStatus = optBoolean("isStatus", false),
+    createdAt = optLong("createdAt", 0L) * MILLIS_PER_SECOND,
+    isDeleted = optBoolean("isDeleted", false),
+    isSynced = true
+)
+
+fun StapleItem.toGraphQlInput(): JSONObject = JSONObject().apply {
+    put("id", id)
+    put("householdId", householdId)
+    put("name", name)
+    put("quantity", quantity)
+    put("unit", unit)
+    put("category", category)
+    put("createdAt", createdAt / MILLIS_PER_SECOND)
+}
+
+fun JSONObject.toStapleItem(): StapleItem = StapleItem(
+    id = optString("id"),
+    householdId = optString("householdId", ""),
+    name = optString("name", ""),
+    quantity = optDouble("quantity", 1.0),
+    unit = optString("unit", "pcs"),
+    category = optString("category", "pantry"),
+    createdAt = optLong("createdAt", 0L) * MILLIS_PER_SECOND,
+    isSynced = true
+)
