@@ -5,7 +5,11 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -69,67 +73,14 @@ fun ChatScreen(
         }
     }
 
-    Column(modifier = Modifier.fillMaxSize()) {
+    Column(modifier = Modifier.fillMaxSize().imePadding()) {
         Column(
-            modifier = Modifier.padding(horizontal = SkySpacing.lg, vertical = SkySpacing.sm),
-            verticalArrangement = Arrangement.spacedBy(SkySpacing.xs)
+            modifier = Modifier.padding(horizontal = SkySpacing.lg, vertical = SkySpacing.sm)
         ) {
             Text(
                 text = stringResource(R.string.chat_title),
                 style = MaterialTheme.typography.titleMedium
             )
-            Text(
-                text = stringResource(R.string.chat_status_heading),
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            val statusToStore = stringResource(R.string.status_to_store)
-            val statusCheckout = stringResource(R.string.status_at_checkout)
-            val statusOutOfStock = stringResource(R.string.status_out_of_stock)
-
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(SkySpacing.sm),
-                verticalArrangement = Arrangement.spacedBy(SkySpacing.xs)
-            ) {
-                AssistChip(
-                    onClick = { onSend(statusToStore, attached, true) },
-                    label = { Text(statusToStore) }
-                )
-                AssistChip(
-                    onClick = { onSend(statusCheckout, attached, true) },
-                    label = { Text(statusCheckout) }
-                )
-                AssistChip(
-                    onClick = { onSend(statusOutOfStock, attached, true) },
-                    label = { Text(statusOutOfStock) }
-                )
-            }
-
-            Text(
-                text = stringResource(R.string.reply_heading),
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            val replyOkay = stringResource(R.string.reply_okay)
-            val replySkip = stringResource(R.string.reply_skip)
-            val replySwap = stringResource(R.string.reply_swap)
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(SkySpacing.sm),
-                verticalArrangement = Arrangement.spacedBy(SkySpacing.xs)
-            ) {
-                SuggestionChip(
-                    onClick = { onSend(replyOkay, attached, false) },
-                    label = { Text(replyOkay) }
-                )
-                SuggestionChip(
-                    onClick = { onSend(replySkip, attached, false) },
-                    label = { Text(replySkip) }
-                )
-                SuggestionChip(
-                    onClick = { onSend(replySwap, attached, false) },
-                    label = { Text(replySwap) }
-                )
-            }
         }
 
         HorizontalDivider()
@@ -209,6 +160,14 @@ fun ChatScreen(
                     }
                 }
             }
+            // Quick replies sit here, next to the thumb, instead of at the top of the screen: the
+            // top of a chat is the hardest place on a phone to reach one-handed, and every row up
+            // there is a row of conversation the user cannot see.
+            QuickReplyDock(
+                attached = attached,
+                onSend = onSend
+            )
+
             Row(verticalAlignment = Alignment.CenterVertically) {
                 IconButton(onClick = { showAttachDialog = true }) {
                     Icon(
@@ -350,5 +309,84 @@ private fun MessageBubble(
                 )
             }
         }
+    }
+}
+
+/**
+ * The quick replies, in one compact strip above the input bar.
+ *
+ * They used to sit at the top of the screen under two heading labels. That cost three things: the
+ * hardest place on a phone to reach one-handed, two rows of vertical space taken from the
+ * conversation, and two labels explaining chips that already say what they are.
+ *
+ * The two groups stay distinguishable without headings — a divider between them, and two different
+ * chip shapes — because a heading here would cost exactly the space this move was meant to save.
+ */
+@Composable
+private fun QuickReplyDock(
+    attached: ShoppingItem?,
+    onSend: (String, ShoppingItem?, Boolean) -> Unit
+) {
+    val statusToStore = stringResource(R.string.status_to_store)
+    val statusCheckout = stringResource(R.string.status_at_checkout)
+    val statusOutOfStock = stringResource(R.string.status_out_of_stock)
+    val replyOkay = stringResource(R.string.reply_okay)
+    val replySkip = stringResource(R.string.reply_skip)
+    val replySwap = stringResource(R.string.reply_swap)
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = SkySpacing.sm, vertical = SkySpacing.xs)
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState()),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(SkySpacing.xs)
+        ) {
+            CompactChip(statusToStore) { onSend(statusToStore, attached, true) }
+            CompactChip(statusCheckout) { onSend(statusCheckout, attached, true) }
+            CompactChip(statusOutOfStock) { onSend(statusOutOfStock, attached, true) }
+
+            // A divider instead of a second heading: the group changes, the height does not.
+            Box(
+                modifier = Modifier
+                    .height(20.dp)
+                    .width(1.dp)
+                    .background(MaterialTheme.colorScheme.outlineVariant)
+            )
+
+            CompactChip(replyOkay, filled = true) { onSend(replyOkay, attached, false) }
+            CompactChip(replySkip, filled = true) { onSend(replySkip, attached, false) }
+            CompactChip(replySwap, filled = true) { onSend(replySwap, attached, false) }
+        }
+    }
+}
+
+/** A chip small enough to sit in a dock without eating the conversation. */
+@Composable
+private fun CompactChip(
+    label: String,
+    filled: Boolean = false,
+    onClick: () -> Unit
+) {
+    Surface(
+        onClick = onClick,
+        shape = MaterialTheme.shapes.extraLarge,
+        color =
+            if (filled) MaterialTheme.colorScheme.secondaryContainer
+            else MaterialTheme.colorScheme.surfaceVariant,
+        contentColor =
+            if (filled) MaterialTheme.colorScheme.onSecondaryContainer
+            else MaterialTheme.colorScheme.onSurfaceVariant
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelMedium,
+            maxLines = 1,
+            modifier = Modifier.padding(horizontal = SkySpacing.md, vertical = SkySpacing.xs)
+        )
     }
 }
