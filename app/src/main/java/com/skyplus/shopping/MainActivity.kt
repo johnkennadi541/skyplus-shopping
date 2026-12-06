@@ -204,10 +204,11 @@ private fun ShoppingRoot(viewModel: ShoppingViewModel = viewModel()) {
                     state = state,
                     onSend = viewModel::sendMessage,
                     onDelete = viewModel::deleteMessage,
-                    onConvert = viewModel::convertMessageToItem
+                    onConvert = viewModel::convertMessageToItem,
+                    onRetryMessage = viewModel::retryMessage
                 )
 
-                2 -> SummaryScreen(state = state)
+                2 -> SummaryScreen(state = state, onEditBudget = { showBudgetDialog = true })
 
                 else -> ProfileScreen(
                     state = state,

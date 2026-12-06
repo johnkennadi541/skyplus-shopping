@@ -569,6 +569,19 @@ class ShoppingViewModel(application: Application) : AndroidViewModel(application
         }
     }
 
+    /**
+     * Retries a message that failed to send.
+     *
+     * The message is not recreated: it keeps its id, its position in the conversation and its time.
+     * A retry that produced a second copy of the same message would be worse than the failure.
+     */
+    fun retryMessage(message: ChatMessage) {
+        viewModelScope.launch {
+            chatRepository.send(message.copy(isFailed = false))
+            scheduleSync()
+        }
+    }
+
     fun deleteMessage(message: ChatMessage) {
         viewModelScope.launch {
             chatRepository.delete(message)
