@@ -103,6 +103,8 @@ class SyncEngine(
         var count = 0
         for (index in 0 until remote.length()) {
             val row = remote.optJSONObject(index)?.toShoppingItem() ?: continue
+            // The list query may return other households' rows, so keep only ours.
+            if (row.householdId.isNotBlank() && row.householdId != householdId) continue
             val local = localById[row.id]
             val keepLocal = local != null && !local.isSynced && local.updatedAt >= row.updatedAt
             if (!keepLocal) {
@@ -127,6 +129,7 @@ class SyncEngine(
         var count = 0
         for (index in 0 until remote.length()) {
             val row = remote.optJSONObject(index)?.toChatMessage() ?: continue
+            if (row.householdId.isNotBlank() && row.householdId != householdId) continue
             val local = localById[row.id]
             val keepLocal = local != null && !local.isSynced
             if (!keepLocal) {
@@ -150,6 +153,7 @@ class SyncEngine(
         var count = 0
         for (index in 0 until remote.length()) {
             val row = remote.optJSONObject(index)?.toStapleItem() ?: continue
+            if (row.householdId.isNotBlank() && row.householdId != householdId) continue
             stapleDao.upsert(row)
             count++
         }
