@@ -29,6 +29,12 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.skyplus.shopping.R
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Error
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import com.skyplus.shopping.data.MessageTick
+import com.skyplus.shopping.data.tick
 import com.skyplus.shopping.data.ChatMessage
 import com.skyplus.shopping.data.ShoppingItem
 import com.skyplus.shopping.ui.Motion
@@ -49,6 +55,7 @@ private val timeFormat = SimpleDateFormat("hh:mm a", Locale.forLanguageTag("en-I
 fun ChatScreen(
     state: ShoppingUiState,
     onSend: (String, ShoppingItem?, Boolean) -> Unit,
+    onRetryMessage: (ChatMessage) -> Unit = {},
     onDelete: (ChatMessage) -> Unit,
     onConvert: (ChatMessage) -> Unit
 ) {
@@ -109,6 +116,7 @@ fun ChatScreen(
                         message = message,
                         isMine = message.senderName == state.memberName,
                         modifier = Modifier.animateItem(),
+                        onRetry = { onRetryMessage(message) },
                         onLongPress = { actionTarget = message }
                     )
                 }
@@ -271,6 +279,7 @@ private fun MessageBubble(
     message: ChatMessage,
     isMine: Boolean,
     modifier: Modifier = Modifier,
+    onRetry: () -> Unit = {},
     onLongPress: () -> Unit
 ) {
     Row(
@@ -302,11 +311,20 @@ private fun MessageBubble(
                         style = MaterialTheme.typography.labelSmall
                     )
                 }
-                Text(
-                    text = (if (isMine) "" else message.senderName + " · ") +
-                        timeFormat.format(Date(message.createdAt)),
-                    style = MaterialTheme.typography.labelSmall
-                )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        text = (if (isMine) "" else message.senderName + " · ") +
+                            timeFormat.format(Date(message.createdAt)),
+                        style = MaterialTheme.typography.labelSmall
+                    )
+                    if (isMine) {
+                        Spacer(modifier = Modifier.width(SkySpacing.xs))
+                        MessageTickIndicator(
+                            tick = message.tick,
+                            onRetry = onRetry
+                        )
+                    }
+                }
             }
         }
     }
@@ -388,5 +406,60 @@ private fun CompactChip(
             maxLines = 1,
             modifier = Modifier.padding(horizontal = SkySpacing.md, vertical = SkySpacing.xs)
         )
+    }
+}
+
+/**
+ * The tick next to a message you sent.
+ *
+ * Four states, and each one is also described to a screen reader — a check mark drawn in two
+ * slightly different ways is not something everyone can see.
+ */
+@Composable
+private fun MessageTickIndicator(tick: MessageTick, onRetry: () -> Unit) {
+    val description =
+        when (tick) {
+            MessageTick.QUEUED -> stringResource(R.string.tick_queued)
+            MessageTick.SENT -> stringResource(R.string.tick_sent)
+            MessageTick.READ -> stringResource(R.string.tick_read)
+            MessageTick.FAILED -> stringResource(R.string.tick_failed)
+        }
+
+    when (tick) {
+        MessageTick.FAILED ->
+            IconButton(
+                onClick = onRetry,
+                modifier = Modifier.size(28.dp)
+            ) {
+                Icon(
+                    Icons.Filled.Error,
+                    contentDescription = description,
+                    tint = MaterialTheme.colorScheme.error
+                )
+            }
+        else -> {
+            val color =
+                if (tick == MessageTick.READ) MaterialTheme.colorScheme.tertiary
+                else MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.7f)
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.semantics { contentDescription = description }
+            ) {
+                Icon(
+                    Icons.Filled.Check,
+                    contentDescription = null,
+                    tint = color,
+                    modifier = Modifier.size(14.dp)
+                )
+                if (tick == MessageTick.SENT || tick == MessageTick.READ) {
+                    Icon(
+                        Icons.Filled.Check,
+                        contentDescription = null,
+                        tint = color,
+                        modifier = Modifier.size(14.dp).offset(x = (-6).dp)
+                    )
+                }
+            }
+        }
     }
 }

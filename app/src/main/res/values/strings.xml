@@ -122,6 +122,11 @@
     <string name="chat_title">வீட்டு அரட்டை</string>
     <string name="chat_empty">இன்னும் செய்தி இல்ல. கீழே எழுதி அனுப்புங்கள்.</string>
     <string name="chat_hint">செய்தி எழுதுங்கள்…</string>
+    <string name="tick_queued">அனுப்பப்படுகிறது</string>
+    <string name="tick_sent">அனுப்பப்பட்டது</string>
+    <string name="tick_read">படிக்கப்பட்டது</string>
+    <string name="tick_failed">அனுப்ப முடியவில்லை · மீண்டும் முயற்சிக்க தட்டுங்கள்</string>
+    <string name="tick_read_by">%1$s படித்தார்</string>
     <string name="chat_send">அனுப்பு</string>
     <string name="chat_attach_item">பொருளை இணை</string>
     <string name="chat_attach_title">எந்த பொருள் பற்றி?</string>
