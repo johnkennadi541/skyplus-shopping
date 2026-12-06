@@ -38,6 +38,7 @@ import com.skyplus.shopping.data.tick
 import com.skyplus.shopping.data.ChatMessage
 import com.skyplus.shopping.data.ShoppingItem
 import com.skyplus.shopping.ui.Motion
+import com.skyplus.shopping.ui.components.SyncStatusPill
 import com.skyplus.shopping.ui.formatQuantity
 import com.skyplus.shopping.ui.unitLabelRes
 import com.skyplus.shopping.ui.ShoppingUiState
@@ -56,6 +57,7 @@ fun ChatScreen(
     state: ShoppingUiState,
     onSend: (String, ShoppingItem?, Boolean) -> Unit,
     onRetryMessage: (ChatMessage) -> Unit = {},
+    onSyncNow: () -> Unit = {},
     onDelete: (ChatMessage) -> Unit,
     onConvert: (ChatMessage) -> Unit
 ) {
@@ -84,10 +86,16 @@ fun ChatScreen(
         Column(
             modifier = Modifier.padding(horizontal = SkySpacing.lg, vertical = SkySpacing.sm)
         ) {
-            Text(
-                text = stringResource(R.string.chat_title),
-                style = MaterialTheme.typography.titleMedium
-            )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    text = stringResource(R.string.chat_title),
+                    style = MaterialTheme.typography.titleMedium,
+                    modifier = Modifier.weight(1f)
+                )
+                // The same pill the list shows: a message waiting to send is exactly the moment
+                // someone needs to know the cloud is not reachable.
+                SyncStatusPill(state = state, onSyncNow = onSyncNow)
+            }
         }
 
         HorizontalDivider()
