@@ -108,7 +108,7 @@ fun ItemEditorDialog(
                                     RecognizerIntent.EXTRA_LANGUAGE_MODEL,
                                     RecognizerIntent.LANGUAGE_MODEL_FREE_FORM
                                 )
-                                putExtra(RecognizerIntent.EXTRA_LANGUAGE, "ta-IN")
+                                putExtra(RecognizerIntent.EXTRA_LANGUAGE, "en-IN")
                             }
                             try {
                                 speechLauncher.launch(intent)

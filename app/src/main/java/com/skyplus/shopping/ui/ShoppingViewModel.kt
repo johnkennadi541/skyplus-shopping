@@ -644,7 +644,7 @@ class ShoppingViewModel(application: Application) : AndroidViewModel(application
 
         val pending = state.pendingItems
         if (pending.isNotEmpty()) {
-            builder.appendLine("வாங்க வேண்டியது (${pending.size}):")
+            builder.appendLine("To buy (${pending.size}):")
             pending.groupBy { it.category }.forEach { (category, rows) ->
                 builder.appendLine("[${categoryName(category)}]")
                 rows.forEach { item ->
@@ -660,14 +660,14 @@ class ShoppingViewModel(application: Application) : AndroidViewModel(application
                 }
             }
             builder.appendLine()
-            builder.appendLine("தோராய மொத்தம்: ${state.planned.asRupees()}")
+            builder.appendLine("Estimated total: ${state.planned.asRupees()}")
             builder.appendLine()
         }
 
-        builder.appendLine("வாங்கியது (${state.inCartCount}) — ${state.spent.asRupees()}")
+        builder.appendLine("Bought (${state.inCartCount}) — ${state.spent.asRupees()}")
         if (state.budget > 0.0) {
             builder.appendLine(
-                "பட்ஜெட் ${state.budget.asRupees()} · மீதம் ${state.remaining.asRupees()}"
+                "Budget ${state.budget.asRupees()} · Remaining ${state.remaining.asRupees()}"
             )
         }
         return builder.toString()

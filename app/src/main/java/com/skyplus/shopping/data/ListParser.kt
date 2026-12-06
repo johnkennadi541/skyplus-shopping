@@ -4,9 +4,9 @@ package com.skyplus.shopping.data
  * Turns pasted text into shopping items.
  *
  * One item per line. Bullets, numbers and trailing quantities are understood:
- *   "தக்காளி 2 kg"   -> தக்காளி, 2, kg
+ *   "Tomato 2 kg"    -> Tomato, 2, kg
  *   "1. Milk"        -> Milk, 1, pcs
- *   "- பால் பொடி 500 g" -> பால் பொடி, 500, g
+ *   "- Milk powder 500 g" -> Milk powder, 500, g
  * Anything that does not look like a quantity keeps the whole line as the name.
  */
 object ListParser {
