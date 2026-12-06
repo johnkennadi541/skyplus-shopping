@@ -40,6 +40,11 @@
     <string name="budget_spent">செலவு</string>
     <string name="budget_remaining">மீதம்</string>
     <string name="budget_planned">வாங்க வேண்டியது</string>
+    <string name="budget_progress_label">பயன்படுத்தியது</string>
+    <string name="budget_nearing">பட்ஜெட்டை நெருங்குகிறது</string>
+    <string name="budget_over_by">பட்ஜெட்டை விட %1$s அதிகம்</string>
+    <string name="budget_tap_to_edit">பட்ஜெட்டை மாற்ற இதைத் தட்டுங்கள்</string>
+    <string name="budget_not_set">பட்ஜெட் அமைக்கப்படவில்லை</string>
     <string name="budget_over">பட்ஜெட்டை தாண்டிவிட்டது!</string>
 
     <!-- Items -->

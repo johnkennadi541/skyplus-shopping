@@ -207,7 +207,7 @@ private fun ShoppingRoot(viewModel: ShoppingViewModel = viewModel()) {
                     onConvert = viewModel::convertMessageToItem
                 )
 
-                2 -> SummaryScreen(state = state)
+                2 -> SummaryScreen(state = state, onEditBudget = { showBudgetDialog = true })
 
                 else -> ProfileScreen(
                     state = state,
