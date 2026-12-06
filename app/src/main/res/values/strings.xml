@@ -40,6 +40,11 @@
     <string name="budget_spent">செலவு</string>
     <string name="budget_remaining">மீதம்</string>
     <string name="budget_planned">வாங்க வேண்டியது</string>
+    <string name="budget_progress_label">பயன்படுத்தியது</string>
+    <string name="budget_nearing">பட்ஜெட்டை நெருங்குகிறது</string>
+    <string name="budget_over_by">பட்ஜெட்டை விட %1$s அதிகம்</string>
+    <string name="budget_tap_to_edit">பட்ஜெட்டை மாற்ற இதைத் தட்டுங்கள்</string>
+    <string name="budget_not_set">பட்ஜெட் அமைக்கப்படவில்லை</string>
     <string name="budget_over">பட்ஜெட்டை தாண்டிவிட்டது!</string>
 
     <!-- Items -->
@@ -50,6 +55,12 @@
     <string name="item_quantity">அளவு</string>
     <string name="item_unit">அளவு அலகு</string>
     <string name="item_price">விலை (₹ / ஒரு அலகு)</string>
+    <string name="item_estimated_total">மொத்த மதிப்பீடு</string>
+    <string name="item_quantity_with_unit">அளவு (%1$s)</string>
+    <string name="item_price_per_unit">விலை (₹ / %1$s)</string>
+    <string name="item_quantity_required">அளவை உள்ளிடுங்கள்</string>
+    <string name="item_quantity_positive">பூஜ்ஜியத்தை விட அதிகமாக இருக்க வேண்டும்</string>
+    <string name="item_price_hint">விலை தெரியவில்லை என்றால் காலியாக விடுங்கள்</string>
     <string name="item_category">வகை</string>
     <string name="item_note">குறிப்பு (விருப்பம்)</string>
     <string name="voice_input">குரல் மூலம் சேர்</string>

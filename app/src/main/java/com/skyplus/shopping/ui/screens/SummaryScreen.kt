@@ -16,7 +16,7 @@ import com.skyplus.shopping.ui.categoryLabelRes
 import com.skyplus.shopping.ui.theme.SkySpacing
 
 @Composable
-fun SummaryScreen(state: ShoppingUiState) {
+fun SummaryScreen(state: ShoppingUiState, onEditBudget: () -> Unit = {}) {
     val categoryTotals = state.spentByCategory()
 
     Column(
@@ -31,11 +31,15 @@ fun SummaryScreen(state: ShoppingUiState) {
             style = MaterialTheme.typography.headlineSmall
         )
 
-        Card(modifier = Modifier.fillMaxWidth()) {
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            onClick = onEditBudget
+        ) {
             Column(
                 modifier = Modifier.padding(SkySpacing.lg),
                 verticalArrangement = Arrangement.spacedBy(SkySpacing.sm)
             ) {
+                BudgetProgress(state)
                 MetricLine(stringResource(R.string.budget_title), state.budget.asRupees())
                 MetricLine(stringResource(R.string.budget_spent), state.spent.asRupees())
                 MetricLine(stringResource(R.string.budget_remaining), state.remaining.asRupees())
@@ -99,5 +103,85 @@ private fun MetricLine(label: String, value: String) {
             modifier = Modifier.weight(1f)
         )
         Text(text = value, style = MaterialTheme.typography.bodyLarge)
+    }
+}
+
+/**
+ * How much of the budget is used, as a bar rather than a number to subtract in your head.
+ *
+ * Three states, and each is said twice — in the colour and in words — because colour alone fails
+ * anyone who cannot tell the two apart:
+ *   normal      under 80% of the budget
+ *   nearing     80% or more, still inside it
+ *   over        past the budget, with the excess amount named
+ */
+@Composable
+private fun BudgetProgress(state: ShoppingUiState) {
+    if (state.budget <= 0.0) {
+        Text(
+            text = stringResource(R.string.budget_not_set),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        return
+    }
+
+    val over = state.spent > state.budget
+    val nearing = !over && state.progress >= 0.8f
+    val barColor =
+        when {
+            over -> MaterialTheme.colorScheme.error
+            nearing -> MaterialTheme.colorScheme.tertiary
+            else -> MaterialTheme.colorScheme.primary
+        }
+
+    Column(verticalArrangement = Arrangement.spacedBy(SkySpacing.xs)) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = stringResource(R.string.budget_progress_label),
+                style = MaterialTheme.typography.labelMedium,
+                modifier = Modifier.weight(1f)
+            )
+            Text(
+                text = (state.progress * 100).toInt().coerceAtMost(999).toString() + "%",
+                style = MaterialTheme.typography.labelLarge,
+                color = barColor
+            )
+        }
+        LinearProgressIndicator(
+            progress = { state.progress },
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(10.dp),
+            color = barColor,
+            trackColor = MaterialTheme.colorScheme.surfaceVariant,
+            strokeCap = androidx.compose.ui.graphics.StrokeCap.Round
+        )
+        when {
+            over ->
+                Text(
+                    text = stringResource(
+                        R.string.budget_over_by,
+                        (state.spent - state.budget).asRupees()
+                    ),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.error
+                )
+            nearing ->
+                Text(
+                    text = stringResource(R.string.budget_nearing),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.tertiary
+                )
+            else -> Unit
+        }
+        Text(
+            text = stringResource(R.string.budget_tap_to_edit),
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
     }
 }
