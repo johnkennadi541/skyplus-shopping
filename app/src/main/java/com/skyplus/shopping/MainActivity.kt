@@ -57,6 +57,7 @@ import com.skyplus.shopping.ui.ShoppingViewModel
 import com.skyplus.shopping.ui.motionDuration
 import com.skyplus.shopping.ui.screens.AuthScreen
 import com.skyplus.shopping.ui.screens.BalancesScreen
+import com.skyplus.shopping.ui.screens.ExpenseDialog
 import com.skyplus.shopping.ui.screens.BudgetDialog
 import com.skyplus.shopping.ui.screens.ChatScreen
 import com.skyplus.shopping.ui.screens.ItemEditorDialog
@@ -120,6 +121,7 @@ private fun ShoppingRoot(
     var showEditor by rememberSaveable { mutableStateOf(false) }
     var showBudgetDialog by rememberSaveable { mutableStateOf(false) }
     var showBalances by rememberSaveable { mutableStateOf(false) }
+    var showExpenseDialog by rememberSaveable { mutableStateOf(false) }
     var editingItem by remember { mutableStateOf<ShoppingItem?>(null) }
     var duplicateDraft by remember { mutableStateOf<DuplicateDraft?>(null) }
     val tabMotion = motionDuration(Motion.FAST)
@@ -285,6 +287,7 @@ private fun ShoppingRoot(
                             expenses = state.expenses,
                             sharesByExpense = state.sharesByExpense,
                             members = state.members,
+                            onAddExpense = { showExpenseDialog = true },
                         )
                     } else {
                         SummaryScreen(
@@ -411,6 +414,17 @@ private fun ShoppingRoot(
                     )
                     duplicateDraft = null
                 }) { Text(stringResource(R.string.duplicate_add_anyway)) }
+            }
+        )
+    }
+
+    if (showExpenseDialog) {
+        ExpenseDialog(
+            members = state.members,
+            onDismiss = { showExpenseDialog = false },
+            onConfirm = { description, amountMinor, paidBy, participants, customShares ->
+                viewModel.addExpense(description, amountMinor, paidBy, participants, customShares)
+                showExpenseDialog = false
             }
         )
     }

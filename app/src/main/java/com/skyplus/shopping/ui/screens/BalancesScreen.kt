@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
@@ -33,6 +34,7 @@ fun BalancesScreen(
     expenses: List<Expense>,
     sharesByExpense: Map<String, List<com.skyplus.shopping.data.ExpenseShare>>,
     members: List<HouseholdMember>,
+    onAddExpense: () -> Unit = {},
 ) {
     val nameOf = { key: String ->
         members.firstOrNull { it.memberKey == key }?.displayName ?: key
@@ -51,6 +53,10 @@ fun BalancesScreen(
             text = stringResource(R.string.balances_title),
             style = MaterialTheme.typography.headlineSmall,
         )
+
+        Button(onClick = onAddExpense, modifier = Modifier.fillMaxWidth()) {
+            Text(stringResource(R.string.expense_add_action))
+        }
 
         if (expenses.isEmpty()) {
             Text(

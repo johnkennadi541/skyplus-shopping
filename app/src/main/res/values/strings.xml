@@ -256,6 +256,16 @@
     <string name="balances_line">%1$s pays %2$s</string>
     <string name="balances_expenses">Shared expenses</string>
     <string name="balances_paid_by">Paid by %1$s</string>
+    <string name="expense_add_title">Record an expense</string>
+    <string name="expense_add_action">Add expense</string>
+    <string name="expense_description">What was it for?</string>
+    <string name="expense_amount">Amount (₹)</string>
+    <string name="expense_paid_by">Who paid</string>
+    <string name="expense_split_among">Split between</string>
+    <string name="expense_equal">Equal split</string>
+    <string name="expense_custom">Custom amounts</string>
+    <string name="expense_shares_match">Shares add up.</string>
+    <string name="expense_shares_mismatch">Shares do not add up to the amount.</string>
     <string name="close">Close</string>
     <string name="sync_details_title">Sync details</string>
     <string name="sync_retry">Retry</string>

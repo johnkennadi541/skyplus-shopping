@@ -704,14 +704,27 @@ class ShoppingViewModel(application: Application) : AndroidViewModel(application
      * Equal by default because that is what a household actually does; custom shares can come later
      * without changing the storage, since the shares table already holds an amount per person.
      */
-    fun addExpense(description: String, amountMinor: Long, paidBy: String) {
+    fun addExpense(
+        description: String,
+        amountMinor: Long,
+        paidBy: String,
+        participants: List<String> = emptyList(),
+        customShares: Map<String, Long> = emptyMap(),
+    ) {
         val current = uiState.value
         val code = current.householdCode
         if (code.isBlank() || description.isBlank() || amountMinor <= 0 || paidBy.isBlank()) return
         viewModelScope.launch {
-            val participants =
-                current.members.map { it.memberKey }.ifEmpty { listOf(paidBy) }
-            val splits = SplitCalculator.splitEqually(amountMinor, participants)
+            val chosen = participants.ifEmpty { current.members.map { it.memberKey } }
+                .ifEmpty { listOf(paidBy) }
+            // Custom shares are only used when they actually add up; anything else falls back to an
+            // equal split rather than recording a debt that does not match the amount paid.
+            val splits =
+                if (customShares.isNotEmpty() && customShares.values.sum() == amountMinor) {
+                    customShares
+                } else {
+                    SplitCalculator.splitEqually(amountMinor, chosen)
+                }
             val expense =
                 Expense(
                     householdId = code,
