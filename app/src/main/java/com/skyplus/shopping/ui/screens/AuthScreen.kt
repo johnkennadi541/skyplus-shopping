@@ -271,13 +271,13 @@ fun AuthScreen(
                 )
                 OtpInput(
                     code = code,
-                    boxCount = 8,
+                    boxCount = 6,
                     enabled = !busy,
                     onCodeChange = { code = it },
                 )
                 Button(
                     onClick = { verify() },
-                    enabled = !busy && code.length == 8,
+                    enabled = !busy && code.length == 6,
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     if (busy) {
