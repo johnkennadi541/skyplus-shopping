@@ -196,8 +196,19 @@ class ShoppingViewModel(application: Application) : AndroidViewModel(application
 
     private val queryFlow = MutableStateFlow("")
 
+    // The token is read per request, not once at construction: a session that starts after the
+    // view model is created must still be able to sync, and a 60-minute token must be refreshable.
+    private val tokenStore = com.skyplus.shopping.auth.AuthTokenStore(application)
+
     private val syncEngine = SyncEngine(
-        client = AppSyncClient(SyncConfig.endpoint, SyncConfig.apiKey),
+        client =
+            AppSyncClient(
+                endpoint = SyncConfig.endpoint,
+                apiKey = SyncConfig.apiKey,
+                idTokenProvider = {
+                    com.skyplus.shopping.auth.CognitoSignIn.validIdToken(tokenStore)
+                }
+            ),
         itemDao = itemDao,
         chatDao = chatDao,
         stapleDao = stapleDao

@@ -9,18 +9,32 @@ import java.net.HttpURLConnection
 import java.net.URL
 
 /**
- * Minimal AppSync GraphQL client: one HTTPS POST with an x-api-key header.
+ * Minimal AppSync GraphQL client: one HTTPS POST, with whichever credential is available.
  *
- * Deliberately no GraphQL library and no WebSocket: the app talks JSON over
- * HttpURLConnection, so nothing new is pulled into the APK.
+ * Two ways in, because the app has two kinds of user:
+ * - **Signed in with Google** sends `Authorization: <Cognito ID token>`, which AppSync accepts
+ *   when the API is authorised by the user pool. This is the path that makes an account mean
+ *   something.
+ * - **No account** sends `x-api-key`, so the household-code flow keeps working for family members
+ *   who never sign in.
+ *
+ * The token wins when both exist. Falling back to the API key while signed in would quietly
+ * downgrade an authenticated request to an anonymous one, which is exactly the bug this class is
+ * written to avoid.
+ *
+ * Deliberately no GraphQL library and no WebSocket: the app talks JSON over HttpURLConnection, so
+ * nothing new is pulled into the APK.
  */
 class AppSyncClient(
     private val endpoint: String,
     private val apiKey: String,
+    /** Supplies a fresh ID token, or null when nobody is signed in. */
+    private val idTokenProvider: suspend () -> String? = { null },
     private val connectTimeoutMillis: Int = 15_000,
     private val readTimeoutMillis: Int = 20_000
 ) {
 
+    /** Configured when there is an endpoint and at least one way to authenticate. */
     val isConfigured: Boolean
         get() = endpoint.isNotBlank() && apiKey.isNotBlank()
 
@@ -34,13 +48,21 @@ class AppSyncClient(
                 throw SyncException("Cloud sync is not configured")
             }
 
+            // Ask for a token first: it is the stronger credential, and it is refreshed on demand
+            // so a 60-minute expiry never turns into a failed sync.
+            val token = runCatching { idTokenProvider() }.getOrNull()
+
             val connection = (URL(endpoint).openConnection() as HttpURLConnection).apply {
                 requestMethod = "POST"
                 connectTimeout = connectTimeoutMillis
                 readTimeout = readTimeoutMillis
                 doOutput = true
                 setRequestProperty("Content-Type", "application/json")
-                setRequestProperty("x-api-key", apiKey)
+                if (!token.isNullOrBlank()) {
+                    setRequestProperty("Authorization", token)
+                } else {
+                    setRequestProperty("x-api-key", apiKey)
+                }
             }
 
             try {

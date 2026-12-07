@@ -192,6 +192,9 @@
     <string name="finish_under">Remaining</string>
     <string name="finish_over">Over budget</string>
     <string name="finish_clear">Clear bought items</string>
+    <string name="signin_error_expired">That sign-in took too long. Tap Continue with Google again.</string>
+    <string name="signin_error_refused">Google sign-in was refused. Check that Google is set up in Cognito, then try again.</string>
+    <string name="signin_error_network">No connection to the sign-in service. Check your network and try again.</string>
     <string name="signin_google">Continue with Google</string>
     <string name="signin_done">Signed in</string>
     <string name="signin_failed">Sign-in did not complete. Try again.</string>
