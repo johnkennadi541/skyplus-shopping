@@ -22,7 +22,11 @@ fun ProfileScreen(
     state: ShoppingUiState,
     onSaveName: (String) -> Unit,
     onSaveMobile: (String) -> Unit,
-    buildShareText: () -> String
+    buildShareText: () -> String,
+    onSignIn: () -> Unit = {},
+    onSignOut: () -> Unit = {},
+    isSignedIn: Boolean = false,
+    isSignInAvailable: Boolean = false
 ) {
     var name by rememberSaveable(state.memberName) { mutableStateOf(state.memberName) }
     var mobile by rememberSaveable(state.mobileNumber) { mutableStateOf(state.mobileNumber) }
@@ -83,6 +87,40 @@ fun ProfileScreen(
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.secondary
             )
+        }
+
+        Card(modifier = Modifier.fillMaxWidth()) {
+            Column(
+                modifier = Modifier.padding(SkySpacing.lg),
+                verticalArrangement = Arrangement.spacedBy(SkySpacing.sm)
+            ) {
+                Text(
+                    text = if (isSignedIn) stringResource(R.string.signin_signed_in_as)
+                    else stringResource(R.string.signin_google),
+                    style = MaterialTheme.typography.titleMedium
+                )
+                Text(
+                    text = stringResource(R.string.signin_hint),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                when {
+                    isSignedIn ->
+                        OutlinedButton(onClick = onSignOut, modifier = Modifier.fillMaxWidth()) {
+                            Text(stringResource(R.string.signin_out))
+                        }
+                    isSignInAvailable ->
+                        Button(onClick = onSignIn, modifier = Modifier.fillMaxWidth()) {
+                            Text(stringResource(R.string.signin_google))
+                        }
+                    else ->
+                        Text(
+                            text = stringResource(R.string.signin_not_configured),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.error
+                        )
+                }
+            }
         }
 
         Card(modifier = Modifier.fillMaxWidth()) {

@@ -11,6 +11,15 @@ val appSyncEndpoint: String = (project.findProperty("skyplus.sync.endpoint") as 
 val appSyncApiKey: String = (project.findProperty("skyplus.sync.apiKey") as String?) ?: ""
 val appSyncRegion: String = (project.findProperty("skyplus.sync.region") as String?) ?: "ap-south-1"
 
+// Cognito values are not secrets: the client id is public by design (a public client has no
+// secret at all), and the domain is visible in the browser tab during sign-in. They still arrive
+// from gradle.properties so a fork can point at its own pool.
+val cognitoDomain: String =
+    (project.findProperty("skyplus.cognito.domain") as String?)
+        ?: "ap-south-1roeuf0l9s.auth.ap-south-1.amazoncognito.com"
+val cognitoClientId: String =
+    (project.findProperty("skyplus.cognito.clientId") as String?) ?: "788s2lpvnh5dh7vkk9p5o5altm"
+
 // Stable signing: the keystore never lives in the repository. CI writes it to a temp
 // path and passes the four values through the environment. When they are absent the
 // build falls back to the normal debug key, so the pipeline never breaks.
@@ -40,6 +49,8 @@ android {
         buildConfigField("String", "APPSYNC_ENDPOINT", "\"$appSyncEndpoint\"")
         buildConfigField("String", "APPSYNC_API_KEY", "\"$appSyncApiKey\"")
         buildConfigField("String", "APPSYNC_REGION", "\"$appSyncRegion\"")
+        buildConfigField("String", "COGNITO_DOMAIN", "\"$cognitoDomain\"")
+        buildConfigField("String", "COGNITO_CLIENT_ID", "\"$cognitoClientId\"")
     }
 
     signingConfigs {
