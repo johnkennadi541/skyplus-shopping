@@ -2,16 +2,17 @@ package com.skyplus.shopping.auth
 
 import android.content.Context
 import androidx.core.content.edit
-import java.util.UUID
 
 /**
  * Where the tokens live between launches.
  *
  * SharedPreferences rather than DataStore because this is read on the cold-start path and written
- * exactly when the user signs in — a suspend read there would buy nothing. The refresh token is the
- * sensitive one; it is kept here rather than in the Keystore because a stolen refresh token is
- * useless without the pool, and adding Keystore wrapping for a five-day token is complexity the
- * app does not yet need. That trade is written down here so it is a decision, not an oversight.
+ * only when the session changes. The refresh token is the sensitive one: a stolen one is useless
+ * without the pool, but it is still five days of access, so it never leaves the device and is
+ * cleared on sign-out.
+ *
+ * There is no PKCE state here any more: native OTP has no browser round trip, so there is no code
+ * verifier to keep between the two halves of a flow.
  */
 class AuthTokenStore(context: Context) {
 
@@ -37,41 +38,17 @@ class AuthTokenStore(context: Context) {
         }
     }
 
+    /** The address that signed in, so the Profile screen can say who rather than just "signed in". */
+    var lastIdentifier: String?
+        get() = prefs.getString(KEY_IDENTIFIER, null)
+        private set(value) = prefs.edit { putString(KEY_IDENTIFIER, value) }
+
+    fun rememberIdentifier(identifier: String) {
+        lastIdentifier = identifier
+    }
+
     fun clear() {
         prefs.edit { clear() }
-    }
-
-    /**
-     * The PKCE verifier has to survive the trip through the browser, which may outlive the
-     * process. It is stored with the flow's own id so a second sign-in cannot overwrite the first.
-     */
-    fun saveVerifier(verifier: String): String {
-        val flowId = UUID.randomUUID().toString()
-        prefs.edit { putString(KEY_VERIFIER_PREFIX + flowId, verifier) }
-        return flowId
-    }
-
-    /** Reads and removes the verifier: a code is exchanged once, and so is its verifier. */
-    fun takeVerifier(flowId: String): String? {
-        val key = KEY_VERIFIER_PREFIX + flowId
-        val value = prefs.getString(key, null)
-        if (value != null) prefs.edit { remove(key) }
-        return value
-    }
-
-    /**
-     * The verifier is stored against the state value that travels in the URL, because that is the
-     * only thing the redirect reliably carries back. One key, one lookup.
-     */
-    fun saveVerifierForState(state: String, verifier: String) {
-        prefs.edit { putString(KEY_VERIFIER_PREFIX + state, verifier) }
-    }
-
-    fun takeVerifierForState(state: String): String? {
-        val key = KEY_VERIFIER_PREFIX + state
-        val value = prefs.getString(key, null)
-        if (value != null) prefs.edit { remove(key) }
-        return value
     }
 
     private companion object {
@@ -80,6 +57,6 @@ class AuthTokenStore(context: Context) {
         const val KEY_ACCESS = "access_token"
         const val KEY_REFRESH = "refresh_token"
         const val KEY_EXPIRES = "expires_at"
-        const val KEY_VERIFIER_PREFIX = "pkce_"
+        const val KEY_IDENTIFIER = "last_identifier"
     }
 }

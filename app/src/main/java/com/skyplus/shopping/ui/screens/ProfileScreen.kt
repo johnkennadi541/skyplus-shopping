@@ -96,7 +96,7 @@ fun ProfileScreen(
             ) {
                 Text(
                     text = if (isSignedIn) stringResource(R.string.signin_signed_in_as)
-                    else stringResource(R.string.signin_google),
+                    else stringResource(R.string.auth_title),
                     style = MaterialTheme.typography.titleMedium
                 )
                 Text(
@@ -111,11 +111,11 @@ fun ProfileScreen(
                         }
                     isSignInAvailable ->
                         Button(onClick = onSignIn, modifier = Modifier.fillMaxWidth()) {
-                            Text(stringResource(R.string.signin_google))
+                            Text(stringResource(R.string.auth_open))
                         }
                     else ->
                         Text(
-                            text = stringResource(R.string.signin_not_configured),
+                            text = stringResource(R.string.auth_error_unknown),
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.error
                         )
