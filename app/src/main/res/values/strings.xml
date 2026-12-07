@@ -223,6 +223,7 @@
     <string name="auth_error_network">No connection. Check your network and try again.</string>
     <string name="auth_error_invalid">Check what you typed and try again.</string>
     <string name="auth_error_not_found">We could not find that account. Try again.</string>
+    <string name="auth_error_not_confirmed">This account was created but the code was never entered. Tap resend.</string>
     <string name="auth_error_exists">That account already exists. Sign in instead.</string>
     <string name="auth_error_unknown">Something went wrong. Try again.</string>
     <string name="auth_open">Sign in with a code</string>

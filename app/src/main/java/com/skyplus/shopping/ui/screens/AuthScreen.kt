@@ -62,6 +62,7 @@ fun AuthScreen(
     var pending by remember { mutableStateOf<CognitoNativeAuth.Step.CodeSent?>(null) }
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
+    var lastDetail by remember { mutableStateOf<String?>(null) }
     var resendSeconds by remember { mutableIntStateOf(0) }
 
     val scope = rememberCoroutineScope()
@@ -93,7 +94,10 @@ fun AuthScreen(
                 }
                 // The message is resolved here, outside composition, so this lambda never calls a
                 // @Composable function: that is what the compiler forbids, and it is right to.
-                is CognitoNativeAuth.Step.Failed -> error = messageFor(context, result)
+                is CognitoNativeAuth.Step.Failed -> {
+                    error = messageFor(context, result)
+                    lastDetail = result.detail
+                }
                 is CognitoNativeAuth.Step.SignedIn -> {
                     store.save(result.tokens)
                     onSignedIn()
@@ -122,7 +126,10 @@ fun AuthScreen(
                     store.save(result.tokens)
                     onSignedIn()
                 }
-                is CognitoNativeAuth.Step.Failed -> error = messageFor(context, result)
+                is CognitoNativeAuth.Step.Failed -> {
+                    error = messageFor(context, result)
+                    lastDetail = result.detail
+                }
                 is CognitoNativeAuth.Step.CodeSent -> error = null
             }
             busy = false
@@ -146,7 +153,10 @@ fun AuthScreen(
                     pending = result
                     resendSeconds = 30
                 }
-                is CognitoNativeAuth.Step.Failed -> error = messageFor(context, result)
+                is CognitoNativeAuth.Step.Failed -> {
+                    error = messageFor(context, result)
+                    lastDetail = result.detail
+                }
                 is CognitoNativeAuth.Step.SignedIn -> Unit
             }
             busy = false
@@ -296,6 +306,16 @@ fun AuthScreen(
                 )
             }
 
+            // The raw reason Cognito gave, when there is one. This screen is the only place the
+            // cause can be seen: without it, every failure looks like the same silent nothing.
+            lastDetail?.let {
+                Text(
+                    text = it,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+
             if (canDismiss) {
                 OutlinedButton(onClick = onClose, modifier = Modifier.fillMaxWidth()) {
                     Text(stringResource(R.string.close))
@@ -343,6 +363,7 @@ private fun messageFor(context: Context, failure: CognitoNativeAuth.Step.Failed)
             CognitoNativeAuth.Reason.INVALID_INPUT -> R.string.auth_error_invalid
             CognitoNativeAuth.Reason.USER_NOT_FOUND -> R.string.auth_error_not_found
             CognitoNativeAuth.Reason.ALREADY_EXISTS -> R.string.auth_error_exists
+            CognitoNativeAuth.Reason.NOT_CONFIRMED -> R.string.auth_error_not_confirmed
             CognitoNativeAuth.Reason.UNKNOWN -> R.string.auth_error_unknown
         }
     return context.getString(res)
