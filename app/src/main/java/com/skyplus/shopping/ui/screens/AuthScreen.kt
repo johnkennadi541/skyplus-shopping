@@ -38,6 +38,7 @@ import androidx.compose.ui.unit.dp
 import com.skyplus.shopping.R
 import com.skyplus.shopping.auth.AuthTokenStore
 import com.skyplus.shopping.auth.CognitoNativeAuth
+import com.skyplus.shopping.ui.components.OtpInput
 import com.skyplus.shopping.ui.theme.SkySpacing
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -94,7 +95,7 @@ fun AuthScreen(
                     pending = result
                     identifier = clean
                     step = Step.CODE
-                    resendSeconds = 30
+                    resendSeconds = 60
                 }
                 // The message is resolved here, outside composition, so this lambda never calls a
                 // @Composable function: that is what the compiler forbids, and it is right to.
@@ -155,7 +156,7 @@ fun AuthScreen(
             ) {
                 is CognitoNativeAuth.Step.CodeSent -> {
                     pending = result
-                    resendSeconds = 30
+                    resendSeconds = 60
                 }
                 is CognitoNativeAuth.Step.Failed -> {
                     error = messageFor(context, result)
@@ -268,16 +269,11 @@ fun AuthScreen(
                             ?: stringResource(R.string.auth_code_sent, identifier),
                     style = MaterialTheme.typography.bodyMedium,
                 )
-                OutlinedTextField(
-                    value = code,
-                    // Cognito's email code is not always six digits - this pool sends eight. The
-                    // field accepts up to ten and the button enables at four, so the app never
-                    // argues with a code the server actually issued.
-                    onValueChange = { input -> code = input.filter { it.isDigit() }.take(10) },
-                    label = { Text(stringResource(R.string.auth_code_label)) },
-                    singleLine = true,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
-                    modifier = Modifier.fillMaxWidth(),
+                OtpInput(
+                    code = code,
+                    boxCount = 6,
+                    enabled = !busy,
+                    onCodeChange = { code = it },
                 )
                 Button(
                     onClick = { verify() },
@@ -377,6 +373,7 @@ private fun messageFor(context: Context, failure: CognitoNativeAuth.Step.Failed)
             CognitoNativeAuth.Reason.USER_NOT_FOUND -> R.string.auth_error_not_found
             CognitoNativeAuth.Reason.ALREADY_EXISTS -> R.string.auth_error_exists
             CognitoNativeAuth.Reason.NOT_CONFIRMED -> R.string.auth_error_not_confirmed
+            CognitoNativeAuth.Reason.SESSION_EXPIRED -> R.string.auth_error_session_expired
             CognitoNativeAuth.Reason.UNKNOWN -> R.string.auth_error_unknown
         }
     return context.getString(res)

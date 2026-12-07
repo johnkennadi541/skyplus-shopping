@@ -80,6 +80,11 @@ object CognitoNativeAuth {
         ALREADY_EXISTS,
         /** The account exists but the code was never entered — Cognito will not sign it in yet. */
         NOT_CONFIRMED,
+        /**
+         * Cognito refused the challenge: the Session expired, or the code was issued by a
+         * different call than the one answering it.
+         */
+        SESSION_EXPIRED,
         CODE_WRONG,
         CODE_EXPIRED,
         RATE_LIMITED,
@@ -132,7 +137,17 @@ object CognitoNativeAuth {
     suspend fun resendCode(identifier: String, channel: Channel, signUp: Boolean): Step =
         if (signUp) signUpResend(identifier) else signInOrResend(identifier, channel)
 
-    /** Verifies the code by whichever call this account needs. */
+    /**
+     * Verifies the code by whichever call this account needs — and by the other one if the first is
+     * refused.
+     *
+     * The two paths are not interchangeable: a code issued by `SignUp`/`ResendConfirmationCode` is
+     * confirmed with `ConfirmSignUp`, while a code issued by `InitiateAuth` is answered with
+     * `RespondToAuthChallenge` and needs its Session. The app cannot always be certain which kind it
+     * is holding — an account created moments ago by one path can answer the other — so when the
+     * first attempt is refused with NotAuthorized the second is tried before giving up. That turns a
+     * dead end into a retry the user never sees.
+     */
     suspend fun verifyCode(
         identifier: String,
         code: String,
@@ -140,9 +155,18 @@ object CognitoNativeAuth {
         signUp: Boolean,
         challengeName: String?,
         session: String?,
-    ): Step =
-        if (signUp) confirmSignUp(identifier, code, channel)
+    ): Step {
+        val first = if (signUp) confirmSignUp(identifier, code, channel)
         else respondToChallenge(identifier, code, session, channel, challengeName)
+
+        val failed = first as? Step.Failed ?: return first
+        if (failed.reason != Reason.SESSION_EXPIRED && failed.reason != Reason.CODE_WRONG) return failed
+
+        val second =
+            if (signUp) respondToChallenge(identifier, code, session, channel, challengeName)
+            else confirmSignUp(identifier, code, channel)
+        return if (second is Step.Failed) first else second
+    }
 
     // --- Sign up ---------------------------------------------------------------------------
 
@@ -322,6 +346,7 @@ object CognitoNativeAuth {
                 type.contains("UserNotFoundException") -> Reason.USER_NOT_FOUND
                 type.contains("UsernameExistsException") -> Reason.ALREADY_EXISTS
                 type.contains("UserNotConfirmedException") -> Reason.NOT_CONFIRMED
+                type.contains("NotAuthorizedException") -> Reason.SESSION_EXPIRED
                 type.contains("AliasExistsException") -> Reason.ALREADY_EXISTS
                 type.contains("CodeMismatchException") -> Reason.CODE_WRONG
                 type.contains("ExpiredCodeException") -> Reason.CODE_EXPIRED
