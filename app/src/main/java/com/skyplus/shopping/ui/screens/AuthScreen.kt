@@ -1,5 +1,6 @@
 package com.skyplus.shopping.ui.screens
 
+import android.content.Context
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -24,7 +25,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
@@ -61,6 +64,7 @@ fun AuthScreen(
     var resendSeconds by remember { mutableIntStateOf(0) }
 
     val scope = rememberCoroutineScope()
+    val context = LocalContext.current
     val channel =
         if (usePhone) CognitoNativeAuth.Channel.SMS else CognitoNativeAuth.Channel.EMAIL
 
@@ -75,10 +79,7 @@ fun AuthScreen(
 
     fun sendCode() {
         val clean = if (usePhone) normalisePhone(identifier) else identifier.trim()
-        if (clean.isBlank()) {
-            error = null
-            return
-        }
+        if (clean.isBlank()) return
         busy = true
         error = null
         scope.launch {
@@ -89,7 +90,9 @@ fun AuthScreen(
                     step = Step.CODE
                     resendSeconds = 30
                 }
-                is CognitoNativeAuth.Step.Failed -> error = messageFor(result)
+                // The message is resolved here, outside composition, so this lambda never calls a
+                // @Composable function: that is what the compiler forbids, and it is right to.
+                is CognitoNativeAuth.Step.Failed -> error = messageFor(context, result)
                 is CognitoNativeAuth.Step.SignedIn -> {
                     store.save(result.tokens)
                     store.rememberIdentifier(clean)
@@ -120,7 +123,7 @@ fun AuthScreen(
                     store.rememberIdentifier(current.identifier)
                     onSignedIn()
                 }
-                is CognitoNativeAuth.Step.Failed -> error = messageFor(result)
+                is CognitoNativeAuth.Step.Failed -> error = messageFor(context, result)
                 is CognitoNativeAuth.Step.CodeSent -> error = null
             }
             busy = false
@@ -132,13 +135,19 @@ fun AuthScreen(
         busy = true
         error = null
         scope.launch {
-            when (val result =
-                CognitoNativeAuth.resendCode(current.identifier, current.channel, current.signUp)) {
+            when (
+                val result =
+                    CognitoNativeAuth.resendCode(
+                        current.identifier,
+                        current.channel,
+                        current.signUp,
+                    )
+            ) {
                 is CognitoNativeAuth.Step.CodeSent -> {
                     pending = result
                     resendSeconds = 30
                 }
-                is CognitoNativeAuth.Step.Failed -> error = messageFor(result)
+                is CognitoNativeAuth.Step.Failed -> error = messageFor(context, result)
                 is CognitoNativeAuth.Step.SignedIn -> Unit
             }
             busy = false
@@ -185,7 +194,7 @@ fun AuthScreen(
                 if (usePhone) {
                     Row(
                         horizontalArrangement = Arrangement.spacedBy(SkySpacing.sm),
-                        verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+                        verticalAlignment = Alignment.CenterVertically,
                     ) {
                         // India only, so this is a label rather than a picker: a list of two hundred
                         // countries to choose from one of them is worse than a fixed prefix.
@@ -204,7 +213,9 @@ fun AuthScreen(
                         }
                         OutlinedTextField(
                             value = identifier,
-                            onValueChange = { identifier = it.filter { c -> c.isDigit() }.take(10) },
+                            onValueChange = { input ->
+                                identifier = input.filter { it.isDigit() }.take(10)
+                            },
                             label = { Text(stringResource(R.string.auth_phone_label)) },
                             singleLine = true,
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
@@ -240,7 +251,7 @@ fun AuthScreen(
                 )
                 OutlinedTextField(
                     value = code,
-                    onValueChange = { code = it.filter { c -> c.isDigit() }.take(6) },
+                    onValueChange = { input -> code = input.filter { it.isDigit() }.take(6) },
                     label = { Text(stringResource(R.string.auth_code_label)) },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
@@ -305,15 +316,24 @@ private fun normalisePhone(raw: String): String {
     }
 }
 
-@Composable
-private fun messageFor(failure: CognitoNativeAuth.Step.Failed): String =
-    when (failure.reason) {
-        CognitoNativeAuth.Reason.CODE_WRONG -> stringResource(R.string.auth_error_code_wrong)
-        CognitoNativeAuth.Reason.CODE_EXPIRED -> stringResource(R.string.auth_error_code_expired)
-        CognitoNativeAuth.Reason.RATE_LIMITED -> stringResource(R.string.auth_error_rate_limited)
-        CognitoNativeAuth.Reason.NETWORK -> stringResource(R.string.auth_error_network)
-        CognitoNativeAuth.Reason.INVALID_INPUT -> stringResource(R.string.auth_error_invalid)
-        CognitoNativeAuth.Reason.USER_NOT_FOUND -> stringResource(R.string.auth_error_not_found)
-        CognitoNativeAuth.Reason.ALREADY_EXISTS -> stringResource(R.string.auth_error_exists)
-        CognitoNativeAuth.Reason.UNKNOWN -> stringResource(R.string.auth_error_unknown)
-    }
+/**
+ * Turns a failure into a sentence.
+ *
+ * Deliberately **not** @Composable: it is called from inside a coroutine, and a composable call
+ * there is exactly what the compiler refuses. Taking a Context instead of reading stringResource
+ * keeps the mapping in one place and keeps the coroutine plain Kotlin.
+ */
+private fun messageFor(context: Context, failure: CognitoNativeAuth.Step.Failed): String {
+    val res =
+        when (failure.reason) {
+            CognitoNativeAuth.Reason.CODE_WRONG -> R.string.auth_error_code_wrong
+            CognitoNativeAuth.Reason.CODE_EXPIRED -> R.string.auth_error_code_expired
+            CognitoNativeAuth.Reason.RATE_LIMITED -> R.string.auth_error_rate_limited
+            CognitoNativeAuth.Reason.NETWORK -> R.string.auth_error_network
+            CognitoNativeAuth.Reason.INVALID_INPUT -> R.string.auth_error_invalid
+            CognitoNativeAuth.Reason.USER_NOT_FOUND -> R.string.auth_error_not_found
+            CognitoNativeAuth.Reason.ALREADY_EXISTS -> R.string.auth_error_exists
+            CognitoNativeAuth.Reason.UNKNOWN -> R.string.auth_error_unknown
+        }
+    return context.getString(res)
+}
