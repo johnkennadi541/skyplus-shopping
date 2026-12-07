@@ -100,13 +100,30 @@ object CognitoNativeAuth {
     suspend fun requestCode(identifier: String, channel: Channel): Step =
         when (val attempt = signUp(identifier, channel)) {
             is Step.Failed ->
-                if (attempt.reason == Reason.ALREADY_EXISTS) signIn(identifier, channel) else attempt
+                when (attempt.reason) {
+                    Reason.ALREADY_EXISTS -> signInOrResend(identifier, channel)
+                    else -> attempt
+                }
+            else -> attempt
+        }
+
+    /**
+     * The account exists. Either it is confirmed and can sign in, or it was never confirmed and
+     * needs its code sent again.
+     *
+     * Without this second branch the app loops: sign-up says "exists", sign-in says "not
+     * confirmed", and the user taps Send code forever without a new mail.
+     */
+    private suspend fun signInOrResend(identifier: String, channel: Channel): Step =
+        when (val attempt = signIn(identifier, channel)) {
+            is Step.Failed ->
+                if (attempt.reason == Reason.NOT_CONFIRMED) signUpResend(identifier) else attempt
             else -> attempt
         }
 
     /** Re-sends for whichever path is in progress. */
     suspend fun resendCode(identifier: String, channel: Channel, signUp: Boolean): Step =
-        if (signUp) signUpResend(identifier) else requestCode(identifier, channel)
+        if (signUp) signUpResend(identifier) else signInOrResend(identifier, channel)
 
     /** Verifies the code by whichever call this account needs. */
     suspend fun verifyCode(
