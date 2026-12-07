@@ -89,6 +89,11 @@ object CognitoNativeAuth {
         SESSION_EXPIRED,
         /** The app client does not allow this sign-in flow at all. A console setting, not a bug. */
         FLOW_NOT_ENABLED,
+        /**
+         * One of the challenge Lambdas threw or returned something unusable. The message names the
+         * function and often the syntax error, which is exactly what is needed to fix it.
+         */
+        LAMBDA_FAILED,
         CODE_WRONG,
         CODE_EXPIRED,
         RATE_LIMITED,
@@ -368,6 +373,8 @@ object CognitoNativeAuth {
                 type.contains("UsernameExistsException") -> Reason.ALREADY_EXISTS
                 type.contains("UserNotConfirmedException") -> Reason.NOT_CONFIRMED
                 type.contains("NotAuthorizedException") -> Reason.SESSION_EXPIRED
+                type.contains("UserLambdaValidationException") ||
+                    type.contains("InvalidLambdaResponseException") -> Reason.LAMBDA_FAILED
                 // "CUSTOM_AUTH is not enabled for the client." Naming it saves an hour of looking
                 // for a code fault in a request that is perfectly correct.
                 type.contains("InvalidParameterException") &&
@@ -383,6 +390,14 @@ object CognitoNativeAuth {
                 status >= 500 -> Reason.NETWORK
                 else -> Reason.UNKNOWN
             }
-        return Step.Failed(reason, type.ifBlank { text.take(160) })
+        val detail =
+            if (reason == Reason.LAMBDA_FAILED) {
+                runCatching { JSONObject(text).optString("message") }.getOrDefault("")
+                    .take(200)
+                    .replace(Regex("\\d{4,}"), "****")
+            } else {
+                type.ifBlank { text.take(160) }
+            }
+        return Step.Failed(reason, detail)
     }
 }
