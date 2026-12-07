@@ -91,7 +91,9 @@ data class ShoppingUiState(
     val lastSyncedAt: Long = 0L,
     val lastSyncError: String? = null,
     val cloudEnabled: Boolean = SyncConfig.isCloudEnabled,
-    val isLoading: Boolean = true
+    val isLoading: Boolean = true,
+    /** The account this household belongs to, empty until it has been linked. */
+    val ownerIdentifier: String = "",
 ) {
     val isSetupDone: Boolean
         get() = memberName.isNotBlank() && householdCode.isNotBlank()
@@ -175,7 +177,8 @@ class ShoppingViewModel(application: Application) : AndroidViewModel(application
         val code: String,
         val mobile: String,
         val filterKey: String,
-        val sortKey: String
+        val sortKey: String,
+        val ownerIdentifier: String
     )
 
     private data class Extras(
@@ -233,9 +236,10 @@ class ShoppingViewModel(application: Application) : AndroidViewModel(application
         settings.mobileNumber
     ) { budget, member, code, mobile -> Base(budget, member, code, mobile) }
 
-    private val viewPrefsFlow = combine(settings.filter, settings.sort) { filter, sort ->
-        filter to sort
-    }
+    private val viewPrefsFlow =
+        combine(settings.filter, settings.sort, settings.ownerIdentifier) { filter, sort, owner ->
+            Triple(filter, sort, owner)
+        }
 
     private val profileFlow = combine(baseFlow, viewPrefsFlow) { base, prefs ->
         Profile(
@@ -244,7 +248,8 @@ class ShoppingViewModel(application: Application) : AndroidViewModel(application
             code = base.code,
             mobile = base.mobile,
             filterKey = prefs.first,
-            sortKey = prefs.second
+            sortKey = prefs.second,
+            ownerIdentifier = prefs.third
         )
     }
 
@@ -300,6 +305,7 @@ class ShoppingViewModel(application: Application) : AndroidViewModel(application
             filter = ItemFilter.fromKey(profile.filterKey),
             query = query,
             sort = SortOrder.fromKey(profile.sortKey),
+            ownerIdentifier = profile.ownerIdentifier,
             pendingSyncCount = extras.pendingSync,
             isSyncing = sync.isSyncing,
             lastSyncedAt = sync.lastSyncedAt,
@@ -589,6 +595,29 @@ class ShoppingViewModel(application: Application) : AndroidViewModel(application
     fun retryMessage(message: ChatMessage) {
         viewModelScope.launch {
             chatRepository.send(message.copy(isFailed = false))
+            scheduleSync()
+        }
+    }
+
+    /**
+     * Links the household already on this phone to the account that just signed in.
+     *
+     * A stamp, not a copy: the list, the chat and the budget stay exactly where they are and simply
+     * gain an owner. Copying would need a merge rule for a list that may have changed since the
+     * sign-in screen appeared, and a copy that fails halfway leaves two half-lists with no way to
+     * tell which is real.
+     *
+     * The display name is filled from the account only when it is still blank, so someone who has
+     * already typed "Amma" is not renamed to their email address.
+     */
+    fun linkHouseholdToAccount(claims: CognitoClaims) {
+        if (claims.subject.isBlank()) return
+        viewModelScope.launch {
+            settings.setOwner(claims.subject, claims.identifier)
+            if (uiState.value.memberName.isBlank()) {
+                val fallback = claims.name.ifBlank { claims.identifier }
+                if (fallback.isNotBlank()) settings.setMemberName(fallback)
+            }
             scheduleSync()
         }
     }

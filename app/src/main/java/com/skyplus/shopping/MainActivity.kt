@@ -94,8 +94,8 @@ private fun ShoppingRoot(viewModel: ShoppingViewModel = viewModel()) {
     // Cognito: one store, one scope, and a sheet that opens over whatever the user was doing.
     val tokenStore = remember { AuthTokenStore(context) }
     val scope = rememberCoroutineScope()
-    var showAuth by remember { mutableStateOf(false) }
     var signedIn by remember { mutableStateOf(CognitoSignIn.isSignedIn(tokenStore)) }
+    val claims = remember(signedIn) { tokenStore.claims() }
 
     var selectedTab by rememberSaveable { mutableIntStateOf(0) }
     var showEditor by rememberSaveable { mutableStateOf(false) }
@@ -103,6 +103,15 @@ private fun ShoppingRoot(viewModel: ShoppingViewModel = viewModel()) {
     var editingItem by remember { mutableStateOf<ShoppingItem?>(null) }
     var duplicateDraft by remember { mutableStateOf<DuplicateDraft?>(null) }
     val tabMotion = motionDuration(Motion.FAST)
+
+    // Link the household that is already on this phone to the account that just signed in. A stamp,
+    // not a copy: an existing list is not touched, it simply gains an owner.
+    LaunchedEffect(signedIn) {
+        val current = tokenStore.claims()
+        if (signedIn && current != null && state.isSetupDone) {
+            viewModel.linkHouseholdToAccount(current)
+        }
+    }
 
     LaunchedEffect(undoAction) {
         val action = undoAction
@@ -121,6 +130,20 @@ private fun ShoppingRoot(viewModel: ShoppingViewModel = viewModel()) {
                 viewModel.dismissUndo()
             }
         }
+    }
+
+    if (!signedIn) {
+        AuthScreen(
+            store = tokenStore,
+            canDismiss = false,
+            onClose = {},
+            onSignedIn = {
+                signedIn = true
+                val current = tokenStore.claims()
+                if (current != null) viewModel.linkHouseholdToAccount(current)
+            },
+        )
+        return
     }
 
     if (state.isLoading) {
@@ -231,7 +254,9 @@ private fun ShoppingRoot(viewModel: ShoppingViewModel = viewModel()) {
                     buildShareText = viewModel::buildShareText,
                     isSignInAvailable = CognitoNativeAuth.isConfigured,
                     isSignedIn = signedIn,
-                    onSignIn = { showAuth = true },
+                    accountIdentifier = claims?.identifier.orEmpty(),
+                    accountIsVerified = !claims?.identifier.isNullOrBlank(),
+                    onSignIn = { signedIn = false },
                     onSignOut = {
                         CognitoSignIn.signOut(tokenStore)
                         signedIn = false
@@ -245,22 +270,6 @@ private fun ShoppingRoot(viewModel: ShoppingViewModel = viewModel()) {
             }
             }
         }
-    }
-
-    if (showAuth) {
-        AuthScreen(
-            store = tokenStore,
-            onClose = { showAuth = false },
-            onSignedIn = {
-                showAuth = false
-                signedIn = true
-                scope.launch {
-                    snackbarHostState.showSnackbar(
-                        message = context.getString(R.string.signin_done)
-                    )
-                }
-            }
-        )
     }
 
     if (showEditor) {

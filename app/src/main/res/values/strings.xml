@@ -197,6 +197,12 @@
     <string name="signin_signed_in_as">Signed in</string>
     <string name="signin_out">Sign out</string>
     <string name="signin_hint">Sign in to keep the list on more than one phone. The household code keeps working either way.</string>
+    <string name="auth_required_note">Signing in is how your list is kept. If you already have a list on this phone, it stays exactly as it is and becomes yours.</string>
+    <string name="profile_account">Account</string>
+    <string name="profile_display_name">Display name</string>
+    <string name="profile_verified">Verified</string>
+    <string name="profile_household_owner">Linked to %1$s</string>
+    <string name="profile_household_unlinked">Not linked to an account yet</string>
     <string name="auth_title">Sign in</string>
     <string name="auth_hint">We will send a six-digit code. No password to remember.</string>
     <string name="auth_email">Email</string>

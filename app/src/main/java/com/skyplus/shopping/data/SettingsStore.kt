@@ -31,6 +31,16 @@ class SettingsStore(context: Context) {
     val filter: Flow<String> = safeData.map { prefs -> prefs[FILTER_KEY] ?: "to_buy" }
     val sort: Flow<String> = safeData.map { prefs -> prefs[SORT_KEY] ?: "added" }
 
+    /**
+     * The Cognito account this household belongs to, empty when nobody has claimed it yet.
+     *
+     * Stamping is how an existing local list is "linked" to a new account: nothing is copied and
+     * nothing is deleted, the household simply gains an owner. A copy would need a merge rule and a
+     * way to fail halfway; a stamp cannot lose data because it never moves any.
+     */
+    val ownerSubject: Flow<String> = safeData.map { prefs -> prefs[OWNER_SUBJECT_KEY] ?: "" }
+    val ownerIdentifier: Flow<String> = safeData.map { prefs -> prefs[OWNER_ID_KEY] ?: "" }
+
     suspend fun setBudget(value: Double) {
         store.edit { prefs -> prefs[BUDGET_KEY] = value }
     }
@@ -51,6 +61,13 @@ class SettingsStore(context: Context) {
         store.edit { prefs -> prefs[FILTER_KEY] = value }
     }
 
+    suspend fun setOwner(subject: String, identifier: String) {
+        store.edit { prefs ->
+            prefs[OWNER_SUBJECT_KEY] = subject
+            prefs[OWNER_ID_KEY] = identifier
+        }
+    }
+
     suspend fun setSort(value: String) {
         store.edit { prefs -> prefs[SORT_KEY] = value }
     }
@@ -58,6 +75,8 @@ class SettingsStore(context: Context) {
     private companion object {
         val BUDGET_KEY = doublePreferencesKey("monthly_budget")
         val MEMBER_KEY = stringPreferencesKey("member_name")
+        val OWNER_SUBJECT_KEY = stringPreferencesKey("owner_subject")
+        val OWNER_ID_KEY = stringPreferencesKey("owner_identifier")
         val HOUSEHOLD_KEY = stringPreferencesKey("household_code")
         val MOBILE_KEY = stringPreferencesKey("mobile_number")
         val FILTER_KEY = stringPreferencesKey("item_filter")

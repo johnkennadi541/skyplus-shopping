@@ -26,7 +26,9 @@ fun ProfileScreen(
     onSignIn: () -> Unit = {},
     onSignOut: () -> Unit = {},
     isSignedIn: Boolean = false,
-    isSignInAvailable: Boolean = false
+    isSignInAvailable: Boolean = false,
+    accountIdentifier: String = "",
+    accountIsVerified: Boolean = false
 ) {
     var name by rememberSaveable(state.memberName) { mutableStateOf(state.memberName) }
     var mobile by rememberSaveable(state.mobileNumber) { mutableStateOf(state.mobileNumber) }
@@ -52,24 +54,51 @@ fun ProfileScreen(
                 name = input.take(30)
                 saved = false
             },
-            label = { Text(stringResource(R.string.member_label)) },
+            label = { Text(stringResource(R.string.profile_display_name)) },
             singleLine = true,
             modifier = Modifier.fillMaxWidth()
         )
 
-        OutlinedTextField(
-            value = mobile,
-            onValueChange = { input ->
-                mobile = input.filter { it.isDigit() }.take(10)
-                saved = false
-            },
-            label = { Text(stringResource(R.string.mobile_number)) },
-            placeholder = { Text(stringResource(R.string.mobile_hint)) },
-            isError = !isMobileValid,
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
-            singleLine = true,
-            modifier = Modifier.fillMaxWidth()
-        )
+        if (accountIsVerified && accountIdentifier.isNotBlank()) {
+            // The account is the source of truth: Cognito has already proved the user controls this
+            // address, which a typed field cannot claim. Editing it here would let the app show a
+            // number that was never verified.
+            Card(modifier = Modifier.fillMaxWidth()) {
+                Column(
+                    modifier = Modifier.padding(SkySpacing.lg),
+                    verticalArrangement = Arrangement.spacedBy(SkySpacing.xs)
+                ) {
+                    Text(
+                        text = stringResource(R.string.profile_account),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Text(
+                        text = accountIdentifier,
+                        style = MaterialTheme.typography.titleMedium
+                    )
+                    Text(
+                        text = stringResource(R.string.profile_verified),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.secondary
+                    )
+                }
+            }
+        } else {
+            OutlinedTextField(
+                value = mobile,
+                onValueChange = { input ->
+                    mobile = input.filter { it.isDigit() }.take(10)
+                    saved = false
+                },
+                label = { Text(stringResource(R.string.mobile_number)) },
+                placeholder = { Text(stringResource(R.string.mobile_hint)) },
+                isError = !isMobileValid,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth()
+            )
+        }
 
         Button(
             onClick = {
