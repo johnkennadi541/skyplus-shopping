@@ -307,7 +307,11 @@ class ShoppingViewModel(application: Application) : AndroidViewModel(application
         chatFlow,
         stapleFlow,
         memberFlow
-    ) { pending, chat, staples, members -> Extras(pending, chat, staples, members) }
+    ) { pending, chat, staples, members ->
+        // Named arguments: the Extras fields are declared in a different order from the flows, and
+        // positional construction silently passed a list of messages where members were expected.
+        Extras(pendingSync = pending, members = members, chat = chat, staples = staples)
+    }
 
     init {
         viewModelScope.launch {
