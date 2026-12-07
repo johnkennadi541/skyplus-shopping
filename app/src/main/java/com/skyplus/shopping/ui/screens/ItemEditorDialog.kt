@@ -15,6 +15,7 @@ import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -107,7 +108,7 @@ fun ItemEditorDialog(
                                     RecognizerIntent.EXTRA_LANGUAGE_MODEL,
                                     RecognizerIntent.LANGUAGE_MODEL_FREE_FORM
                                 )
-                                putExtra(RecognizerIntent.EXTRA_LANGUAGE, "ta-IN")
+                                putExtra(RecognizerIntent.EXTRA_LANGUAGE, "en-IN")
                             }
                             try {
                                 speechLauncher.launch(intent)
@@ -148,15 +149,36 @@ fun ItemEditorDialog(
                     )
                 }
 
+                val quantityValue = quantity.toDoubleOrNull()
+                val priceValue = price.toDoubleOrNull()
+                val unitName = stringResource(unitLabelRes(unit))
+
+                // Validation is derived, never destructive: the text the user typed is left exactly
+                // as it is, and the message appears underneath. Clearing someone's input to tell
+                // them it is wrong is the fastest way to make them type it again.
+                val quantityError =
+                    when {
+                        quantity.isBlank() -> stringResource(R.string.item_quantity_required)
+                        quantityValue == null || quantityValue <= 0.0 ->
+                            stringResource(R.string.item_quantity_positive)
+                        else -> null
+                    }
+
                 Row(horizontalArrangement = Arrangement.spacedBy(SkySpacing.md)) {
                     OutlinedTextField(
                         value = quantity,
                         onValueChange = { input ->
                             quantity = input.filter { it.isDigit() || it == '.' }.take(6)
                         },
-                        label = { Text(stringResource(R.string.item_quantity)) },
+                        label = {
+                            Text(
+                                stringResource(R.string.item_quantity_with_unit, unitName)
+                            )
+                        },
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                         singleLine = true,
+                        isError = quantityError != null,
+                        supportingText = quantityError?.let { { Text(it) } },
                         modifier = Modifier.weight(1f)
                     )
                     OutlinedTextField(
@@ -164,11 +186,42 @@ fun ItemEditorDialog(
                         onValueChange = { input ->
                             price = input.filter { it.isDigit() || it == '.' }.take(8)
                         },
-                        label = { Text(stringResource(R.string.item_price)) },
+                        label = { Text(stringResource(R.string.item_price_per_unit, unitName)) },
+                        placeholder = { Text(stringResource(R.string.item_price_hint)) },
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                         singleLine = true,
                         modifier = Modifier.weight(1f)
                     )
+                }
+
+                // The total updates as the two fields change, so the number is never a surprise at
+                // the moment of saving.
+                if (quantityValue != null && quantityValue > 0.0 && priceValue != null && priceValue > 0.0) {
+                    val total = priceValue * quantityValue
+                    Surface(
+                        color = MaterialTheme.colorScheme.secondaryContainer,
+                        contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                        shape = MaterialTheme.shapes.small,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(
+                                horizontal = SkySpacing.md,
+                                vertical = SkySpacing.sm
+                            ),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = stringResource(R.string.item_estimated_total),
+                                style = MaterialTheme.typography.labelLarge
+                            )
+                            Text(
+                                text = total.asRupees(),
+                                style = MaterialTheme.typography.titleMedium
+                            )
+                        }
+                    }
                 }
 
                 Text(
@@ -237,7 +290,7 @@ fun ItemEditorDialog(
         },
         confirmButton = {
             TextButton(
-                enabled = name.isNotBlank(),
+                enabled = name.isNotBlank() && (quantity.toDoubleOrNull() ?: 0.0) > 0.0,
                 onClick = {
                     onConfirm(
                         name,
