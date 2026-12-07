@@ -255,16 +255,24 @@ class ShoppingViewModel(application: Application) : AndroidViewModel(application
         val lock: Boolean
     )
 
+    // combine() has no six-flow overload, so the three appearance settings are folded together
+    // first. Two combines instead of one, and no reflection or array plumbing.
+    private val appearanceFlow =
+        combine(settings.themeMode, settings.notificationSound, settings.biometricLock) { theme, sound, lock ->
+            Triple(theme, sound, lock)
+        }
+
     private val viewPrefsFlow =
-        combine(
-            settings.filter,
-            settings.sort,
-            settings.ownerIdentifier,
-            settings.themeMode,
-            settings.notificationSound,
-            settings.biometricLock
-        ) { filter, sort, owner, theme, sound, lock ->
-            ViewPrefs(filter, sort, owner, theme, sound, lock)
+        combine(settings.filter, settings.sort, settings.ownerIdentifier, appearanceFlow) {
+            filter, sort, owner, appearance ->
+            ViewPrefs(
+                filter = filter,
+                sort = sort,
+                owner = owner,
+                theme = appearance.first,
+                sound = appearance.second,
+                lock = appearance.third
+            )
         }
 
     private val profileFlow = combine(baseFlow, viewPrefsFlow) { base, prefs ->
