@@ -5,6 +5,8 @@ import com.skyplus.shopping.auth.CognitoNativeAuth
 import com.skyplus.shopping.auth.CognitoSignIn
 import com.skyplus.shopping.auth.AuthTokenStore
 import androidx.activity.ComponentActivity
+import androidx.fragment.app.FragmentActivity
+import com.skyplus.shopping.ui.components.AppLock
 import androidx.activity.compose.setContent
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.tween
@@ -73,7 +75,7 @@ private data class DuplicateDraft(
     val priority: String
 )
 
-class MainActivity : ComponentActivity() {
+class MainActivity : FragmentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -89,14 +91,17 @@ class MainActivity : ComponentActivity() {
                     else -> isSystemInDarkTheme()
                 }
             SkyPlusShoppingTheme(darkTheme = dark) {
-                ShoppingRoot()
+                ShoppingRoot(activity = this@MainActivity)
             }
         }
     }
 }
 
 @Composable
-private fun ShoppingRoot(viewModel: ShoppingViewModel = viewModel()) {
+private fun ShoppingRoot(
+    activity: FragmentActivity? = null,
+    viewModel: ShoppingViewModel = viewModel()
+) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val undoAction by viewModel.undo.collectAsStateWithLifecycle()
 
@@ -145,6 +150,9 @@ private fun ShoppingRoot(viewModel: ShoppingViewModel = viewModel()) {
         }
     }
 
+    // The lock sits in front of everything, including sign-in: they are different questions and
+    // confusing them is how people get locked out of an account they can still authenticate.
+    AppLock(enabled = state.biometricLock, activity = activity) {
     if (!signedIn) {
         AuthScreen(
             store = tokenStore,
@@ -274,6 +282,8 @@ private fun ShoppingRoot(viewModel: ShoppingViewModel = viewModel()) {
                     themeMode = state.themeMode,
                     onThemeChange = viewModel::setThemeMode,
                     notificationSound = state.notificationSound,
+                    biometricLock = state.biometricLock,
+                    onBiometricLockChange = viewModel::setBiometricLock,
                     onNotificationSoundChange = viewModel::setNotificationSound,
                     accountIdentifier = claims?.identifier.orEmpty(),
                     accountIsVerified = !claims?.identifier.isNullOrBlank(),
@@ -391,5 +401,6 @@ private fun ShoppingRoot(viewModel: ShoppingViewModel = viewModel()) {
                 showBudgetDialog = false
             }
         )
+    }
     }
 }

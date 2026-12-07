@@ -18,6 +18,8 @@ import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -458,7 +460,16 @@ private fun ShoppingItemRow(
                     .padding(end = SkySpacing.xs),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Checkbox(checked = item.isPurchased, onCheckedChange = { onToggle() })
+                val haptics = LocalHapticFeedback.current
+                Checkbox(
+                    checked = item.isPurchased,
+                    onCheckedChange = {
+                        // LongPress is the standard weight for a toggle; the lighter types are
+                        // imperceptible on most phones and read as a broken button.
+                        haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                        onToggle()
+                    }
+                )
 
                 Column(
                     modifier = Modifier

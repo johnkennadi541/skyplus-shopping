@@ -99,6 +99,7 @@ data class ShoppingUiState(
     val themeMode: String = "system",
     val notificationSound: String = "default",
     val members: List<HouseholdMember> = emptyList(),
+    val biometricLock: Boolean = false,
 ) {
     val isSetupDone: Boolean
         get() = memberName.isNotBlank() && householdCode.isNotBlank()
@@ -250,7 +251,8 @@ class ShoppingViewModel(application: Application) : AndroidViewModel(application
         val sort: String,
         val owner: String,
         val theme: String,
-        val sound: String
+        val sound: String,
+        val lock: Boolean
     )
 
     private val viewPrefsFlow =
@@ -259,8 +261,11 @@ class ShoppingViewModel(application: Application) : AndroidViewModel(application
             settings.sort,
             settings.ownerIdentifier,
             settings.themeMode,
-            settings.notificationSound
-        ) { filter, sort, owner, theme, sound -> ViewPrefs(filter, sort, owner, theme, sound) }
+            settings.notificationSound,
+            settings.biometricLock
+        ) { filter, sort, owner, theme, sound, lock ->
+            ViewPrefs(filter, sort, owner, theme, sound, lock)
+        }
 
     private val profileFlow = combine(baseFlow, viewPrefsFlow) { base, prefs ->
         Profile(
@@ -272,7 +277,8 @@ class ShoppingViewModel(application: Application) : AndroidViewModel(application
             sortKey = prefs.sort,
             ownerIdentifier = prefs.owner,
             themeMode = prefs.theme,
-            notificationSound = prefs.sound
+            notificationSound = prefs.sound,
+            lock = prefs.lock
         )
     }
 
@@ -344,6 +350,7 @@ class ShoppingViewModel(application: Application) : AndroidViewModel(application
             ownerIdentifier = profile.ownerIdentifier,
             themeMode = profile.themeMode,
             notificationSound = profile.notificationSound,
+            biometricLock = profile.lock,
             pendingSyncCount = extras.pendingSync,
             isSyncing = sync.isSyncing,
             lastSyncedAt = sync.lastSyncedAt,
@@ -650,6 +657,10 @@ class ShoppingViewModel(application: Application) : AndroidViewModel(application
      */
     fun setThemeMode(mode: String) {
         viewModelScope.launch { settings.setThemeMode(mode) }
+    }
+
+    fun setBiometricLock(enabled: Boolean) {
+        viewModelScope.launch { settings.setBiometricLock(enabled) }
     }
 
     fun setNotificationSound(value: String) {

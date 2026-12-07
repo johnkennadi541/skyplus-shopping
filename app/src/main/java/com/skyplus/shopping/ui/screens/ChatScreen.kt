@@ -24,6 +24,8 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -198,9 +200,11 @@ fun ChatScreen(
                     maxLines = 4,
                     modifier = Modifier.weight(1f)
                 )
+                val haptics = LocalHapticFeedback.current
                 IconButton(
                     enabled = input.isNotBlank(),
                     onClick = {
+                        haptics.performHapticFeedback(HapticFeedbackType.LongPress)
                         onSend(input, attached, false)
                         input = ""
                         attached = null

@@ -243,6 +243,12 @@
     <string name="members_title">Members (%1$d)</string>
     <string name="member_owner">Owner</string>
     <string name="member_role">Member</string>
+    <string name="settings_app_lock">App lock</string>
+    <string name="settings_app_lock_hint">Ask for your fingerprint or PIN when the app opens</string>
+    <string name="app_lock_title">SkyPlus Shopping is locked</string>
+    <string name="app_lock_subtitle">Unlock to see your list</string>
+    <string name="app_lock_unlock">Unlock</string>
+    <string name="app_lock_unavailable">This phone has no fingerprint or PIN set up. The app stays unlocked.</string>
     <string name="close">Close</string>
     <string name="sync_details_title">Sync details</string>
     <string name="sync_retry">Retry</string>
