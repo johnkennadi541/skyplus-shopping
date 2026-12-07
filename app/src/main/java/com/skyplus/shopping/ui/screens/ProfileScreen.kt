@@ -39,7 +39,9 @@ fun ProfileScreen(
     onThemeChange: (String) -> Unit = {},
     notificationSound: String = "default",
     onNotificationSoundChange: (String) -> Unit = {},
-    members: List<com.skyplus.shopping.data.HouseholdMember> = emptyList()
+    members: List<com.skyplus.shopping.data.HouseholdMember> = emptyList(),
+    biometricLock: Boolean = false,
+    onBiometricLockChange: (Boolean) -> Unit = {}
 ) {
     var name by rememberSaveable(state.memberName) { mutableStateOf(state.memberName) }
     var mobile by rememberSaveable(state.mobileNumber) { mutableStateOf(state.mobileNumber) }
@@ -158,6 +160,27 @@ fun ProfileScreen(
                             label = { Text(stringResource(label)) }
                         )
                     }
+                }
+
+                HorizontalDivider()
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = stringResource(R.string.settings_app_lock),
+                            style = MaterialTheme.typography.bodyMedium
+                        )
+                        Text(
+                            text = stringResource(R.string.settings_app_lock_hint),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    Switch(checked = biometricLock, onCheckedChange = onBiometricLockChange)
                 }
 
                 HorizontalDivider()

@@ -139,5 +139,9 @@ dependencies {
     implementation(libs.zxing.core)
     implementation(libs.zxing.embedded)
 
+    // App lock. Small, AndroidX, and the only supported way to get a consistent biometric prompt
+    // across the Android versions this app supports.
+    implementation(libs.androidx.biometric)
+
     debugImplementation(libs.androidx.ui.tooling)
 }

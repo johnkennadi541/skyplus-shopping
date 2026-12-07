@@ -3,6 +3,7 @@ package com.skyplus.shopping.data
 import android.content.Context
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.doublePreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.emptyPreferences
@@ -44,6 +45,9 @@ class SettingsStore(context: Context) {
     /** "system", "light" or "dark". Stored as a string so a new mode needs no migration. */
     val themeMode: Flow<String> = safeData.map { prefs -> prefs[THEME_KEY] ?: "system" }
 
+    /** Off by default: a lock that switches itself on is a lock nobody asked for. */
+    val biometricLock: Flow<Boolean> = safeData.map { prefs -> prefs[LOCK_KEY] ?: false }
+
     /** The alert tone for notifications: "default", "silent", or a ringtone URI. */
     val notificationSound: Flow<String> =
         safeData.map { prefs -> prefs[SOUND_KEY] ?: "default" }
@@ -79,6 +83,10 @@ class SettingsStore(context: Context) {
         store.edit { prefs -> prefs[THEME_KEY] = value }
     }
 
+    suspend fun setBiometricLock(enabled: Boolean) {
+        store.edit { prefs -> prefs[LOCK_KEY] = enabled }
+    }
+
     suspend fun setNotificationSound(value: String) {
         store.edit { prefs -> prefs[SOUND_KEY] = value }
     }
@@ -94,6 +102,7 @@ class SettingsStore(context: Context) {
         val OWNER_ID_KEY = stringPreferencesKey("owner_identifier")
         val THEME_KEY = stringPreferencesKey("theme_mode")
         val SOUND_KEY = stringPreferencesKey("notification_sound")
+        val LOCK_KEY = booleanPreferencesKey("biometric_lock_enabled")
         val HOUSEHOLD_KEY = stringPreferencesKey("household_code")
         val MOBILE_KEY = stringPreferencesKey("mobile_number")
         val FILTER_KEY = stringPreferencesKey("item_filter")
