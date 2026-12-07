@@ -186,7 +186,8 @@ class ShoppingViewModel(application: Application) : AndroidViewModel(application
         val sortKey: String,
         val ownerIdentifier: String,
         val themeMode: String,
-        val notificationSound: String
+        val notificationSound: String,
+        val lock: Boolean
     )
 
     private data class Extras(
