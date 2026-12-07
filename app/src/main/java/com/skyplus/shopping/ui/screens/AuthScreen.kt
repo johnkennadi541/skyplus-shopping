@@ -4,6 +4,9 @@ import android.content.Context
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
@@ -163,12 +166,16 @@ fun AuthScreen(
         }
     }
 
-    Surface(color = MaterialTheme.colorScheme.background) {
+    Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         Column(
             modifier = Modifier
-                .fillMaxWidth()
+                .fillMaxSize()
+                // Scrolls rather than clipping: with the keyboard up, a short phone cannot show
+                // every field, and a form that cannot be scrolled is a form that cannot be filled.
+                .verticalScroll(rememberScrollState())
+                .imePadding()
                 .padding(SkySpacing.xl),
-            verticalArrangement = Arrangement.spacedBy(SkySpacing.md),
+            verticalArrangement = Arrangement.spacedBy(SkySpacing.md, Alignment.CenterVertically),
         ) {
             Text(
                 text = stringResource(R.string.auth_title),
