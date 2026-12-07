@@ -277,7 +277,7 @@ fun AuthScreen(
                 )
                 Button(
                     onClick = { verify() },
-                    enabled = !busy && code.length >= 4,
+                    enabled = !busy && code.length == 6,
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     if (busy) {
