@@ -87,6 +87,8 @@ object CognitoNativeAuth {
          * different call than the one answering it.
          */
         SESSION_EXPIRED,
+        /** The app client does not allow this sign-in flow at all. A console setting, not a bug. */
+        FLOW_NOT_ENABLED,
         CODE_WRONG,
         CODE_EXPIRED,
         RATE_LIMITED,
@@ -366,6 +368,11 @@ object CognitoNativeAuth {
                 type.contains("UsernameExistsException") -> Reason.ALREADY_EXISTS
                 type.contains("UserNotConfirmedException") -> Reason.NOT_CONFIRMED
                 type.contains("NotAuthorizedException") -> Reason.SESSION_EXPIRED
+                // "CUSTOM_AUTH is not enabled for the client." Naming it saves an hour of looking
+                // for a code fault in a request that is perfectly correct.
+                type.contains("InvalidParameterException") &&
+                    text.contains("not enabled for the client", ignoreCase = true) ->
+                    Reason.FLOW_NOT_ENABLED
                 type.contains("AliasExistsException") -> Reason.ALREADY_EXISTS
                 type.contains("CodeMismatchException") -> Reason.CODE_WRONG
                 type.contains("ExpiredCodeException") -> Reason.CODE_EXPIRED

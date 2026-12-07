@@ -224,6 +224,7 @@
     <string name="auth_error_network">No connection. Check your network and try again.</string>
     <string name="auth_error_invalid">Check what you typed and try again.</string>
     <string name="auth_error_not_found">We could not find that account. Try again.</string>
+    <string name="auth_error_flow_not_enabled">Sign-in is not enabled on the app client. Enable CUSTOM_AUTH in Cognito → App client → Authentication flows.</string>
     <string name="auth_error_session_expired">That sign-in expired before the code arrived. Tap Resend for a new code.</string>
     <string name="auth_error_not_confirmed">This account was created but the code was never entered. Tap resend.</string>
     <string name="auth_error_exists">That account already exists. Sign in instead.</string>

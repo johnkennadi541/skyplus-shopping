@@ -374,6 +374,7 @@ private fun messageFor(context: Context, failure: CognitoNativeAuth.Step.Failed)
             CognitoNativeAuth.Reason.ALREADY_EXISTS -> R.string.auth_error_exists
             CognitoNativeAuth.Reason.NOT_CONFIRMED -> R.string.auth_error_not_confirmed
             CognitoNativeAuth.Reason.SESSION_EXPIRED -> R.string.auth_error_session_expired
+            CognitoNativeAuth.Reason.FLOW_NOT_ENABLED -> R.string.auth_error_flow_not_enabled
             CognitoNativeAuth.Reason.UNKNOWN -> R.string.auth_error_unknown
         }
     return context.getString(res)
