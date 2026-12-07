@@ -4,6 +4,11 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
+import androidx.activity.compose.rememberLauncherForActivityResult
+import com.journeyapps.barcodescanner.ScanContract
+import com.journeyapps.barcodescanner.ScanOptions
+import com.skyplus.shopping.ui.components.HouseholdQr
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
@@ -24,6 +29,21 @@ fun SetupScreen(
     var name by rememberSaveable { mutableStateOf("") }
     var joinMode by rememberSaveable { mutableStateOf(false) }
     var code by rememberSaveable { mutableStateOf("") }
+    var scanError by remember { mutableStateOf<String?>(null) }
+
+    // The capture activity asks for the camera itself, so there is no permission plumbing here and
+    // no way for the app to end up in a state where it thinks it has permission and does not.
+    val scanLauncher =
+        rememberLauncherForActivityResult(ScanContract()) { result ->
+            val scanned = HouseholdQr.codeFromScan(result.contents)
+            if (scanned != null) {
+                code = scanned
+                scanError = null
+                showError = false
+            } else if (result.contents != null) {
+                scanError = "That is not a SkyPlus household code."
+            }
+        }
     var showError by rememberSaveable { mutableStateOf(false) }
 
     Column(
@@ -82,7 +102,31 @@ fun SetupScreen(
                 text = stringResource(
                     if (name.isBlank()) R.string.setup_name_required
                     else R.string.setup_code_required
-                ),
+                )
+
+                OutlinedButton(
+                    onClick = {
+                        scanError = null
+                        scanLauncher.launch(
+                            ScanOptions()
+                                .apply {
+                                    setDesiredBarcodeFormats(ScanOptions.QR_CODE)
+                                    setPrompt("Point the camera at the household QR")
+                                    setBeepEnabled(false)
+                                    setOrientationLocked(false)
+                                }
+                        )
+                    },
+                    modifier = Modifier.fillMaxWidth()
+                ) { Text(stringResource(R.string.qr_scan_join)) }
+
+                scanError?.let {
+                    Text(
+                        text = it,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error
+                    )
+                },
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.error
             )

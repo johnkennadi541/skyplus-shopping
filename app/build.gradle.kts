@@ -130,5 +130,11 @@ dependencies {
 
     implementation(libs.androidx.datastore.preferences)
 
+    // QR: core draws the code, embedded drives the camera. The embedded library ships its own
+    // capture activity, so there is no CameraX plumbing to get wrong - and camera permission is
+    // requested by that activity rather than by hand.
+    implementation(libs.zxing.core)
+    implementation(libs.zxing.embedded)
+
     debugImplementation(libs.androidx.ui.tooling)
 }
