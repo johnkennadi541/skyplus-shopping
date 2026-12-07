@@ -41,8 +41,11 @@ android {
         applicationId = "com.skyplus.shopping"
         minSdk = 24
         targetSdk = 35
-        versionCode = 10
-        versionName = "1.7.2"
+        // Every CI run gets its own version, so two builds can never look identical on a phone and
+        // the Play Store never sees the same versionCode twice. The defaults are for a local build,
+        // where there is no run number to use.
+        versionCode = (project.findProperty("skyplus.versionCode") as String?)?.toInt() ?: 10
+        versionName = (project.findProperty("skyplus.versionName") as String?) ?: "1.7.2"
         vectorDrawables { useSupportLibrary = true }
 
         // Cloud sync values arrive from gradle.properties or CI secrets, never from git.
