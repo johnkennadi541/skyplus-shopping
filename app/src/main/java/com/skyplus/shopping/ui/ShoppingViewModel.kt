@@ -20,6 +20,9 @@ import com.skyplus.shopping.data.ShoppingRepository
 import com.skyplus.shopping.data.ShoppingUnit
 import com.skyplus.shopping.data.StapleItem
 import com.skyplus.shopping.data.StapleRepository
+import com.skyplus.shopping.data.Plan
+import com.skyplus.shopping.data.PlanOption
+import com.skyplus.shopping.data.PlanVote
 import com.skyplus.shopping.data.SplitCalculator
 import com.skyplus.shopping.data.SyncConfig
 import com.skyplus.shopping.auth.CognitoClaims
@@ -106,6 +109,9 @@ data class ShoppingUiState(
     val biometricLock: Boolean = false,
     val expenses: List<Expense> = emptyList(),
     val sharesByExpense: Map<String, List<ExpenseShare>> = emptyMap(),
+    val plans: List<Plan> = emptyList(),
+    val planOptions: Map<String, List<PlanOption>> = emptyMap(),
+    val planVotes: List<PlanVote> = emptyList(),
 ) {
     val isSetupDone: Boolean
         get() = memberName.isNotBlank() && householdCode.isNotBlank()
@@ -202,7 +208,10 @@ class ShoppingViewModel(application: Application) : AndroidViewModel(application
         val chat: List<ChatMessage>,
         val staples: List<StapleItem>,
         val expenses: List<Expense>,
-        val shares: Map<String, List<ExpenseShare>>
+        val shares: Map<String, List<ExpenseShare>>,
+        val plans: List<Plan>,
+        val options: Map<String, List<PlanOption>>,
+        val votes: List<PlanVote>
     )
 
     private val database = ShoppingDatabase.get(application)
@@ -211,6 +220,7 @@ class ShoppingViewModel(application: Application) : AndroidViewModel(application
     private val stapleDao = database.stapleItemDao()
     private val memberDao = database.householdMemberDao()
     private val expenseDao = database.expenseDao()
+    private val planDao = database.planDao()
 
     private val repository = ShoppingRepository(itemDao)
     private val chatRepository = ChatRepository(chatDao)
@@ -313,6 +323,15 @@ class ShoppingViewModel(application: Application) : AndroidViewModel(application
             if (code.isBlank()) flowOf(emptyList<Expense>()) else expenseDao.observe(code)
         }
 
+    @OptIn(ExperimentalCoroutinesApi::class)
+    private val planFlow: Flow<List<Plan>> =
+        settings.householdCode.flatMapLatest { code ->
+            if (code.isBlank()) flowOf(emptyList<Plan>()) else planDao.observePlans(code)
+        }
+
+    private val planOptionsFlow: Flow<Map<String, List<PlanOption>>> =
+        planDao.observeOptions().map { options -> options.groupBy { it.planId } }
+
     private val sharesFlow: Flow<Map<String, List<ExpenseShare>>> =
         expenseDao.observeAllShares().map { shares -> shares.groupBy { it.expenseId } }
 
@@ -341,7 +360,10 @@ class ShoppingViewModel(application: Application) : AndroidViewModel(application
         stapleFlow,
         memberFlow,
         expenseFlow,
-        sharesFlow
+        sharesFlow,
+        planFlow,
+        planOptionsFlow,
+        planDao.observeVotes()
     ) { values ->
         // The array form: combine() has no six-argument overload, and this keeps the mapping in one
         // readable place instead of nesting two combines.
@@ -353,6 +375,9 @@ class ShoppingViewModel(application: Application) : AndroidViewModel(application
             members = values[3] as List<HouseholdMember>,
             expenses = values[4] as List<Expense>,
             shares = values[5] as Map<String, List<ExpenseShare>>,
+            plans = values[6] as List<Plan>,
+            options = values[7] as Map<String, List<PlanOption>>,
+            votes = values[8] as List<PlanVote>,
         )
     }
 
@@ -379,6 +404,9 @@ class ShoppingViewModel(application: Application) : AndroidViewModel(application
             members = extras.members,
             expenses = extras.expenses,
             sharesByExpense = extras.shares,
+            plans = extras.plans,
+            planOptions = extras.options,
+            planVotes = extras.votes,
             budget = profile.budget,
             memberName = profile.member,
             householdCode = profile.code,
@@ -738,6 +766,32 @@ class ShoppingViewModel(application: Application) : AndroidViewModel(application
                     ExpenseShare(expenseId = expense.id, memberKey = member, shareMinor = amount)
                 }
             )
+            scheduleSync()
+        }
+    }
+
+    fun createPlan(title: String, options: List<String>) {
+        val code = uiState.value.householdCode
+        val clean = options.map { it.trim() }.filter { it.isNotBlank() }.distinct()
+        if (code.isBlank() || title.isBlank() || clean.size < 2) return
+        viewModelScope.launch {
+            planDao.create(Plan(householdId = code, title = title.trim()), clean)
+            scheduleSync()
+        }
+    }
+
+    /** One vote per member per plan; voting again replaces the previous choice. */
+    fun vote(planId: String, optionId: String, memberKey: String) {
+        if (memberKey.isBlank()) return
+        viewModelScope.launch {
+            planDao.vote(planId, optionId, memberKey)
+            scheduleSync()
+        }
+    }
+
+    fun closePlan(planId: String, decidedOptionId: String) {
+        viewModelScope.launch {
+            planDao.close(planId, Plan.STATUS_CLOSED, decidedOptionId)
             scheduleSync()
         }
     }

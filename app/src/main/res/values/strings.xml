@@ -266,6 +266,17 @@
     <string name="expense_custom">Custom amounts</string>
     <string name="expense_shares_match">Shares add up.</string>
     <string name="expense_shares_mismatch">Shares do not add up to the amount.</string>
+    <string name="plans_title">Plans</string>
+    <string name="plans_new">New plan</string>
+    <string name="plans_empty">No plans yet. Start one when the group needs to decide something.</string>
+    <string name="plans_what">What is the plan?</string>
+    <string name="plans_options">Options</string>
+    <string name="plans_options_hint">One option per line. At least two.</string>
+    <string name="plans_no_votes">No votes</string>
+    <string name="plans_vote_count">%1$d votes</string>
+    <string name="plans_voted_of">%1$d of %2$d have voted</string>
+    <string name="plans_decided">Decided</string>
+    <string name="plans_open">Plans</string>
     <string name="close">Close</string>
     <string name="sync_details_title">Sync details</string>
     <string name="sync_retry">Retry</string>
