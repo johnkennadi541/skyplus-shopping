@@ -5,6 +5,11 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.Image
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.runtime.remember
+import com.skyplus.shopping.ui.components.HouseholdQr
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -229,6 +234,27 @@ fun ProfileScreen(
                     style = MaterialTheme.typography.headlineSmall,
                     color = MaterialTheme.colorScheme.primary
                 )
+                // The QR carries the same six characters, so it is not a secret - it is a faster
+                // way to hand them to someone standing next to you.
+                val qr = remember(state.householdCode) {
+                    if (state.householdCode.isBlank()) null
+                    else HouseholdQr.bitmap(state.householdCode, 512)
+                }
+                qr?.let {
+                    Image(
+                        bitmap = it.asImageBitmap(),
+                        contentDescription = stringResource(R.string.qr_household_description),
+                        modifier = Modifier
+                            .size(180.dp)
+                            .align(Alignment.CenterHorizontally)
+                    )
+                    Text(
+                        text = stringResource(R.string.qr_scan_hint),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+
                 Text(
                     text = stringResource(R.string.household_created),
                     style = MaterialTheme.typography.bodySmall,
