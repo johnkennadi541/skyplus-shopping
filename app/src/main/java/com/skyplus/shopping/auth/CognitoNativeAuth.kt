@@ -37,9 +37,9 @@ object CognitoNativeAuth {
         get() = "https://cognito-idp.$REGION.amazonaws.com/"
 
     /** Which code Cognito should send. */
-    enum class Channel(val challenge: String, val attribute: String) {
-        EMAIL("EMAIL_OTP", "email"),
-        SMS("SMS_OTP", "phone_number"),
+    enum class Channel(val challenge: String, val attribute: String, val responseKey: String) {
+        EMAIL("EMAIL_OTP", "email", "EMAIL_OTP_CODE"),
+        SMS("SMS_OTP", "phone_number", "SMS_OTP_CODE"),
     }
 
     /** What the caller should do next. The flow is a conversation, so the reply names the step. */
@@ -233,7 +233,10 @@ object CognitoNativeAuth {
                     "ChallengeResponses",
                     JSONObject()
                         .put("USERNAME", identifier.trim())
-                        .put(channel.challenge, code.trim()),
+                        // The answer key is EMAIL_OTP_CODE, not EMAIL_OTP. Sending the challenge
+                        // name as the key is what produced InvalidParameterException on every
+                        // attempt with a perfectly correct code.
+                        .put(channel.responseKey, code.trim()),
                 )
                 .apply { if (!session.isNullOrBlank()) put("Session", session) },
         )
