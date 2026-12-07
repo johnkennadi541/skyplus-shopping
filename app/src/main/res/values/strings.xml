@@ -249,6 +249,13 @@
     <string name="app_lock_subtitle">Unlock to see your list</string>
     <string name="app_lock_unlock">Unlock</string>
     <string name="app_lock_unavailable">This phone has no fingerprint or PIN set up. The app stays unlocked.</string>
+    <string name="balances_title">Who owes whom</string>
+    <string name="balances_empty">No shared expenses yet. Record one and the balances appear here.</string>
+    <string name="balances_all_settled">Everyone is settled up.</string>
+    <string name="balances_who_owes_whom">To settle</string>
+    <string name="balances_line">%1$s pays %2$s</string>
+    <string name="balances_expenses">Shared expenses</string>
+    <string name="balances_paid_by">Paid by %1$s</string>
     <string name="close">Close</string>
     <string name="sync_details_title">Sync details</string>
     <string name="sync_retry">Retry</string>

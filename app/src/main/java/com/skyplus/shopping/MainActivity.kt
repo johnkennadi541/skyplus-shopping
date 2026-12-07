@@ -56,6 +56,7 @@ import com.skyplus.shopping.ui.Motion
 import com.skyplus.shopping.ui.ShoppingViewModel
 import com.skyplus.shopping.ui.motionDuration
 import com.skyplus.shopping.ui.screens.AuthScreen
+import com.skyplus.shopping.ui.screens.BalancesScreen
 import com.skyplus.shopping.ui.screens.BudgetDialog
 import com.skyplus.shopping.ui.screens.ChatScreen
 import com.skyplus.shopping.ui.screens.ItemEditorDialog
@@ -118,6 +119,7 @@ private fun ShoppingRoot(
     var selectedTab by rememberSaveable { mutableIntStateOf(0) }
     var showEditor by rememberSaveable { mutableStateOf(false) }
     var showBudgetDialog by rememberSaveable { mutableStateOf(false) }
+    var showBalances by rememberSaveable { mutableStateOf(false) }
     var editingItem by remember { mutableStateOf<ShoppingItem?>(null) }
     var duplicateDraft by remember { mutableStateOf<DuplicateDraft?>(null) }
     val tabMotion = motionDuration(Motion.FAST)
@@ -277,7 +279,20 @@ private fun ShoppingRoot(
                     onSyncNow = viewModel::syncNow
                 )
 
-                2 -> SummaryScreen(state = state, onEditBudget = { showBudgetDialog = true })
+                2 ->
+                    if (showBalances) {
+                        BalancesScreen(
+                            expenses = state.expenses,
+                            sharesByExpense = state.sharesByExpense,
+                            members = state.members,
+                        )
+                    } else {
+                        SummaryScreen(
+                            state = state,
+                            onEditBudget = { showBudgetDialog = true },
+                            onOpenBalances = { showBalances = true },
+                        )
+                    }
 
                 else -> ProfileScreen(
                     state = state,

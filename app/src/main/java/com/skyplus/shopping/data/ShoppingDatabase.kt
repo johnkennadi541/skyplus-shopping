@@ -8,8 +8,15 @@ import androidx.room.RoomDatabase
 import androidx.sqlite.db.SupportSQLiteDatabase
 
 @Database(
-    entities = [ShoppingItem::class, ChatMessage::class, StapleItem::class, HouseholdMember::class],
-    version = 5,
+    entities = [
+        ShoppingItem::class,
+        ChatMessage::class,
+        StapleItem::class,
+        HouseholdMember::class,
+        Expense::class,
+        ExpenseShare::class
+    ],
+    version = 6,
     exportSchema = false
 )
 abstract class ShoppingDatabase : RoomDatabase() {
@@ -21,6 +28,8 @@ abstract class ShoppingDatabase : RoomDatabase() {
     abstract fun stapleItemDao(): StapleItemDao
 
     abstract fun householdMemberDao(): HouseholdMemberDao
+
+    abstract fun expenseDao(): ExpenseDao
 
     companion object {
         private const val DB_NAME = "skyplus-shopping.db"
@@ -40,6 +49,56 @@ abstract class ShoppingDatabase : RoomDatabase() {
          * Purely additive: a new table, nothing altered, so every existing household keeps working
          * and simply has no members recorded until someone opens the app and is added.
          */
+        /**
+         * Adds shared expenses and their shares.
+         *
+         * Additive: two new tables, nothing altered. A household that never records an expense keeps
+         * working exactly as before, and the balances screen simply has nothing to show.
+         */
+        private val MIGRATION_5_6: Migration =
+            object : Migration(5, 6) {
+                override fun migrate(db: SupportSQLiteDatabase) {
+                    db.execSQL(
+                        """
+                        CREATE TABLE IF NOT EXISTS `expenses` (
+                          `id` TEXT NOT NULL,
+                          `householdId` TEXT NOT NULL,
+                          `description` TEXT NOT NULL,
+                          `amountMinor` INTEGER NOT NULL,
+                          `paidBy` TEXT NOT NULL,
+                          `splitMode` TEXT NOT NULL,
+                          `receiptNote` TEXT NOT NULL,
+                          `spentAt` INTEGER NOT NULL,
+                          `isSynced` INTEGER NOT NULL,
+                          PRIMARY KEY(`id`)
+                        )
+                        """.trimIndent()
+                    )
+                    db.execSQL(
+                        "CREATE INDEX IF NOT EXISTS `index_expenses_householdId` ON `expenses` (`householdId`)"
+                    )
+                    db.execSQL(
+                        """
+                        CREATE TABLE IF NOT EXISTS `expense_shares` (
+                          `id` TEXT NOT NULL,
+                          `expenseId` TEXT NOT NULL,
+                          `memberKey` TEXT NOT NULL,
+                          `shareMinor` INTEGER NOT NULL,
+                          PRIMARY KEY(`id`)
+                        )
+                        """.trimIndent()
+                    )
+                    db.execSQL(
+                        "CREATE INDEX IF NOT EXISTS `index_expense_shares_expenseId` " +
+                            "ON `expense_shares` (`expenseId`)"
+                    )
+                    db.execSQL(
+                        "CREATE INDEX IF NOT EXISTS `index_expense_shares_memberKey` " +
+                            "ON `expense_shares` (`memberKey`)"
+                    )
+                }
+            }
+
         private val MIGRATION_4_5: Migration =
             object : Migration(4, 5) {
                 override fun migrate(db: SupportSQLiteDatabase) {
@@ -91,7 +150,7 @@ abstract class ShoppingDatabase : RoomDatabase() {
                     // Pre-release only: no real user data exists yet, so a schema
                     // change wipes and rebuilds. The first Play Store release must
                     // replace this with written migrations.
-                    .addMigrations(MIGRATION_3_4, MIGRATION_4_5)
+                    .addMigrations(MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6)
                     .fallbackToDestructiveMigration()
                     .build()
                     .also { instance = it }

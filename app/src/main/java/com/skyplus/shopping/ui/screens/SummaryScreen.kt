@@ -16,7 +16,11 @@ import com.skyplus.shopping.ui.categoryLabelRes
 import com.skyplus.shopping.ui.theme.SkySpacing
 
 @Composable
-fun SummaryScreen(state: ShoppingUiState, onEditBudget: () -> Unit = {}) {
+fun SummaryScreen(
+    state: ShoppingUiState,
+    onEditBudget: () -> Unit = {},
+    onOpenBalances: () -> Unit = {}
+) {
     val categoryTotals = state.spentByCategory()
 
     Column(
@@ -30,6 +34,12 @@ fun SummaryScreen(state: ShoppingUiState, onEditBudget: () -> Unit = {}) {
             text = stringResource(R.string.summary_title),
             style = MaterialTheme.typography.headlineSmall
         )
+
+        // The ledger lives one tap from the spend figures, because "who owes whom" is the question
+        // people ask straight after looking at what the month cost.
+        OutlinedButton(onClick = onOpenBalances, modifier = Modifier.fillMaxWidth()) {
+            Text(stringResource(R.string.balances_title))
+        }
 
         Card(
             modifier = Modifier.fillMaxWidth(),
