@@ -38,7 +38,8 @@ fun ProfileScreen(
     themeMode: String = "system",
     onThemeChange: (String) -> Unit = {},
     notificationSound: String = "default",
-    onNotificationSoundChange: (String) -> Unit = {}
+    onNotificationSoundChange: (String) -> Unit = {},
+    members: List<com.skyplus.shopping.data.HouseholdMember> = emptyList()
 ) {
     var name by rememberSaveable(state.memberName) { mutableStateOf(state.memberName) }
     var mobile by rememberSaveable(state.mobileNumber) { mutableStateOf(state.mobileNumber) }
@@ -235,6 +236,33 @@ fun ProfileScreen(
                     style = MaterialTheme.typography.headlineSmall,
                     color = MaterialTheme.colorScheme.primary
                 )
+                if (members.isNotEmpty()) {
+                    HorizontalDivider()
+                    Text(
+                        text = stringResource(R.string.members_title, members.size),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    members.forEach { member ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Text(
+                                text = member.displayName,
+                                style = MaterialTheme.typography.bodyMedium
+                            )
+                            Text(
+                                text =
+                                    if (member.isOwner) stringResource(R.string.member_owner)
+                                    else stringResource(R.string.member_role),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                }
+
                 // The QR carries the same six characters, so it is not a secret - it is a faster
                 // way to hand them to someone standing next to you.
                 val qr = remember(state.householdCode) {

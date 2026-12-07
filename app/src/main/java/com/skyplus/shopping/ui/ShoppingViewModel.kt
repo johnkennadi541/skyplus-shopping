@@ -5,6 +5,7 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.skyplus.shopping.R
 import com.skyplus.shopping.data.ChatMessage
+import com.skyplus.shopping.data.HouseholdMember
 import com.skyplus.shopping.data.ChatRepository
 import com.skyplus.shopping.data.HouseholdCodes
 import com.skyplus.shopping.data.ListParser
@@ -97,6 +98,7 @@ data class ShoppingUiState(
     val ownerIdentifier: String = "",
     val themeMode: String = "system",
     val notificationSound: String = "default",
+    val members: List<HouseholdMember> = emptyList(),
 ) {
     val isSetupDone: Boolean
         get() = memberName.isNotBlank() && householdCode.isNotBlank()
@@ -188,6 +190,7 @@ class ShoppingViewModel(application: Application) : AndroidViewModel(application
 
     private data class Extras(
         val pendingSync: Int,
+        val members: List<HouseholdMember>,
         val chat: List<ChatMessage>,
         val staples: List<StapleItem>
     )
@@ -196,6 +199,7 @@ class ShoppingViewModel(application: Application) : AndroidViewModel(application
     private val itemDao = database.shoppingItemDao()
     private val chatDao = database.chatMessageDao()
     private val stapleDao = database.stapleItemDao()
+    private val memberDao = database.householdMemberDao()
 
     private val repository = ShoppingRepository(itemDao)
     private val chatRepository = ChatRepository(chatDao)
@@ -280,6 +284,13 @@ class ShoppingViewModel(application: Application) : AndroidViewModel(application
         }
 
     @OptIn(ExperimentalCoroutinesApi::class)
+    private val memberFlow: Flow<List<HouseholdMember>> =
+        settings.householdCode.flatMapLatest { code ->
+            if (code.isBlank()) flowOf(emptyList<HouseholdMember>())
+            else memberDao.observe(code)
+        }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
     private val stapleFlow: Flow<List<StapleItem>> =
         settings.householdCode.flatMapLatest { code ->
             if (code.isBlank()) flowOf(emptyList<StapleItem>())
@@ -294,8 +305,9 @@ class ShoppingViewModel(application: Application) : AndroidViewModel(application
     private val extrasFlow = combine(
         pendingSyncFlow,
         chatFlow,
-        stapleFlow
-    ) { pending, chat, staples -> Extras(pending, chat, staples) }
+        stapleFlow,
+        memberFlow
+    ) { pending, chat, staples, members -> Extras(pending, chat, staples, members) }
 
     init {
         viewModelScope.launch {
@@ -317,6 +329,7 @@ class ShoppingViewModel(application: Application) : AndroidViewModel(application
             items = items,
             chatMessages = extras.chat,
             staples = extras.staples,
+            members = extras.members,
             budget = profile.budget,
             memberName = profile.member,
             householdCode = profile.code,
@@ -637,6 +650,35 @@ class ShoppingViewModel(application: Application) : AndroidViewModel(application
 
     fun setNotificationSound(value: String) {
         viewModelScope.launch { settings.setNotificationSound(value) }
+    }
+
+    /**
+     * Records the signed-in person as a member of the household they are looking at.
+     *
+     * Called on join, on create, and after sign-in. Upsert on the unique key means running it twice
+     * is harmless, which matters because all three of those can happen in any order.
+     */
+    fun ensureMembership(claims: CognitoClaims) {
+        val current = uiState.value
+        val code = current.householdCode
+        if (code.isBlank() || claims.subject.isBlank()) return
+        viewModelScope.launch {
+            val name = current.memberName.ifBlank { claims.name.ifBlank { claims.identifier } }
+            if (name.isBlank()) return@launch
+            val key = HouseholdMember.keyFor(claims.subject, name)
+            val existing = memberDao.list(code)
+            val isFirst = existing.isEmpty()
+            memberDao.upsert(
+                HouseholdMember(
+                    householdId = code,
+                    memberKey = key,
+                    displayName = name,
+                    role = if (isFirst) HouseholdMember.ROLE_OWNER else HouseholdMember.ROLE_MEMBER,
+                    accountId = claims.subject,
+                )
+            )
+            scheduleSync()
+        }
     }
 
     fun linkHouseholdToAccount(claims: CognitoClaims) {

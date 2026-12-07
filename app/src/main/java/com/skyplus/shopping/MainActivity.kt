@@ -122,6 +122,7 @@ private fun ShoppingRoot(viewModel: ShoppingViewModel = viewModel()) {
         val current = tokenStore.claims()
         if (signedIn && current != null && state.isSetupDone) {
             viewModel.linkHouseholdToAccount(current)
+            viewModel.ensureMembership(current)
         }
     }
 
@@ -152,7 +153,10 @@ private fun ShoppingRoot(viewModel: ShoppingViewModel = viewModel()) {
             onSignedIn = {
                 signedIn = true
                 val current = tokenStore.claims()
-                if (current != null) viewModel.linkHouseholdToAccount(current)
+                if (current != null) {
+                    viewModel.linkHouseholdToAccount(current)
+                    viewModel.ensureMembership(current)
+                }
             },
         )
         return
@@ -266,6 +270,7 @@ private fun ShoppingRoot(viewModel: ShoppingViewModel = viewModel()) {
                     buildShareText = viewModel::buildShareText,
                     isSignInAvailable = CognitoNativeAuth.isConfigured,
                     isSignedIn = signedIn,
+                    members = state.members,
                     themeMode = state.themeMode,
                     onThemeChange = viewModel::setThemeMode,
                     notificationSound = state.notificationSound,

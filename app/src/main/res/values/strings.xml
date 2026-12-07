@@ -240,6 +240,9 @@
     <string name="qr_scan_join">Scan a QR code instead</string>
     <string name="qr_household_description">Household QR code</string>
     <string name="qr_scan_hint">A family member or roommate can scan this to join the same list.</string>
+    <string name="members_title">Members (%1$d)</string>
+    <string name="member_owner">Owner</string>
+    <string name="member_role">Member</string>
     <string name="close">Close</string>
     <string name="sync_details_title">Sync details</string>
     <string name="sync_retry">Retry</string>

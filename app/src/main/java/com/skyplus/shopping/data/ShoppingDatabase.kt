@@ -8,8 +8,8 @@ import androidx.room.RoomDatabase
 import androidx.sqlite.db.SupportSQLiteDatabase
 
 @Database(
-    entities = [ShoppingItem::class, ChatMessage::class, StapleItem::class],
-    version = 4,
+    entities = [ShoppingItem::class, ChatMessage::class, StapleItem::class, HouseholdMember::class],
+    version = 5,
     exportSchema = false
 )
 abstract class ShoppingDatabase : RoomDatabase() {
@@ -19,6 +19,8 @@ abstract class ShoppingDatabase : RoomDatabase() {
     abstract fun chatMessageDao(): ChatMessageDao
 
     abstract fun stapleItemDao(): StapleItemDao
+
+    abstract fun householdMemberDao(): HouseholdMemberDao
 
     companion object {
         private const val DB_NAME = "skyplus-shopping.db"
@@ -32,6 +34,38 @@ abstract class ShoppingDatabase : RoomDatabase() {
          * The destructive fallback stays for now because this is still pre-release and a v2 database
          * has no migration path; it must be removed before the first Play release.
          */
+        /**
+         * Adds the members table.
+         *
+         * Purely additive: a new table, nothing altered, so every existing household keeps working
+         * and simply has no members recorded until someone opens the app and is added.
+         */
+        private val MIGRATION_4_5: Migration =
+            object : Migration(4, 5) {
+                override fun migrate(db: SupportSQLiteDatabase) {
+                    db.execSQL(
+                        """
+                        CREATE TABLE IF NOT EXISTS `household_members` (
+                          `id` TEXT NOT NULL,
+                          `householdId` TEXT NOT NULL,
+                          `memberKey` TEXT NOT NULL,
+                          `displayName` TEXT NOT NULL,
+                          `role` TEXT NOT NULL,
+                          `accountId` TEXT NOT NULL,
+                          `joinedAt` INTEGER NOT NULL,
+                          `isSynced` INTEGER NOT NULL,
+                          PRIMARY KEY(`id`)
+                        )
+                        """.trimIndent()
+                    )
+                    db.execSQL(
+                        "CREATE UNIQUE INDEX IF NOT EXISTS " +
+                            "`index_household_members_householdId_memberKey` " +
+                            "ON `household_members` (`householdId`, `memberKey`)"
+                    )
+                }
+            }
+
         private val MIGRATION_3_4: Migration =
             object : Migration(3, 4) {
                 override fun migrate(db: SupportSQLiteDatabase) {
@@ -57,7 +91,7 @@ abstract class ShoppingDatabase : RoomDatabase() {
                     // Pre-release only: no real user data exists yet, so a schema
                     // change wipes and rebuilds. The first Play Store release must
                     // replace this with written migrations.
-                    .addMigrations(MIGRATION_3_4)
+                    .addMigrations(MIGRATION_3_4, MIGRATION_4_5)
                     .fallbackToDestructiveMigration()
                     .build()
                     .also { instance = it }
