@@ -82,7 +82,7 @@
     <string name="delete_item_message">%1$s — this will be removed.</string>
 
     <!-- Summary -->
-    <string name="summary_title">This month's spend</string>
+    <string name="summary_title">This month\'s spend</string>
     <string name="summary_items">Total items</string>
     <string name="summary_purchased">Bought</string>
     <string name="summary_pending">To buy</string>
