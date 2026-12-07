@@ -66,7 +66,7 @@ object CognitoAuth {
 
     private fun post(body: JSONObject): String {
         val connection =
-            (URL("https://cognito-idp.ap-south-1.amazonaws.com/").openConnection() as
+            (URL("https://cognito-idp.${BuildConfig.COGNITO_REGION}.amazonaws.com/").openConnection() as
                     HttpURLConnection)
                 .apply {
                     requestMethod = "POST"
