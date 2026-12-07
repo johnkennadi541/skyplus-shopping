@@ -95,6 +95,30 @@ fun SetupScreen(
                 isError = showError && code.length != 6,
                 modifier = Modifier.fillMaxWidth()
             )
+
+            OutlinedButton(
+                onClick = {
+                    scanError = null
+                    scanLauncher.launch(
+                        ScanOptions()
+                            .apply {
+                                setDesiredBarcodeFormats(ScanOptions.QR_CODE)
+                                setPrompt("Point the camera at the household QR")
+                                setBeepEnabled(false)
+                                setOrientationLocked(false)
+                            }
+                    )
+                },
+                modifier = Modifier.fillMaxWidth()
+            ) { Text(stringResource(R.string.qr_scan_join)) }
+
+            scanError?.let {
+                Text(
+                    text = it,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.error
+                )
+            }
         }
 
         if (showError) {
@@ -102,31 +126,7 @@ fun SetupScreen(
                 text = stringResource(
                     if (name.isBlank()) R.string.setup_name_required
                     else R.string.setup_code_required
-                )
-
-                OutlinedButton(
-                    onClick = {
-                        scanError = null
-                        scanLauncher.launch(
-                            ScanOptions()
-                                .apply {
-                                    setDesiredBarcodeFormats(ScanOptions.QR_CODE)
-                                    setPrompt("Point the camera at the household QR")
-                                    setBeepEnabled(false)
-                                    setOrientationLocked(false)
-                                }
-                        )
-                    },
-                    modifier = Modifier.fillMaxWidth()
-                ) { Text(stringResource(R.string.qr_scan_join)) }
-
-                scanError?.let {
-                    Text(
-                        text = it,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.error
-                    )
-                },
+                ),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.error
             )
