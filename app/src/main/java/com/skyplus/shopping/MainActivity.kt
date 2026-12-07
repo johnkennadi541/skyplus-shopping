@@ -113,13 +113,23 @@ private fun ShoppingRoot(viewModel: ShoppingViewModel = viewModel()) {
         if (redirect != null) {
             // Consume it: a code works once, and exchanging it twice fails the second time.
             signInRedirect.value = null
-            val result = CognitoSignIn.complete(context, tokenStore, redirect)
-            snackbarHostState.showSnackbar(
-                message =
-                    if (result.isSuccess) context.getString(R.string.signin_done)
-                    else context.getString(R.string.signin_failed),
-                duration = SnackbarDuration.Short,
-            )
+            // Each failure says what to do about it, because the causes need different actions.
+            val message =
+                when (val result = CognitoSignIn.complete(context, tokenStore, redirect)) {
+                    is CognitoSignIn.Outcome.Success -> context.getString(R.string.signin_done)
+                    is CognitoSignIn.Outcome.Failed ->
+                        when (result.failure) {
+                            CognitoSignIn.Failure.ATTEMPT_EXPIRED ->
+                                context.getString(R.string.signin_error_expired)
+                            CognitoSignIn.Failure.REFUSED ->
+                                context.getString(R.string.signin_error_refused)
+                            CognitoSignIn.Failure.NETWORK ->
+                                context.getString(R.string.signin_error_network)
+                            CognitoSignIn.Failure.NOT_A_REDIRECT ->
+                                context.getString(R.string.signin_failed)
+                        }
+                }
+            snackbarHostState.showSnackbar(message = message, duration = SnackbarDuration.Long)
         }
     }
 
