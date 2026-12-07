@@ -60,6 +60,7 @@ fun ChatScreen(
     onSend: (String, ShoppingItem?, Boolean) -> Unit,
     onRetryMessage: (ChatMessage) -> Unit = {},
     onSyncNow: () -> Unit = {},
+    onOpenPlans: () -> Unit = {},
     onDelete: (ChatMessage) -> Unit,
     onConvert: (ChatMessage) -> Unit
 ) {
@@ -97,6 +98,9 @@ fun ChatScreen(
                 // The same pill the list shows: a message waiting to send is exactly the moment
                 // someone needs to know the cloud is not reachable.
                 SyncStatusPill(state = state, onSyncNow = onSyncNow)
+                TextButton(onClick = onOpenPlans) {
+                    Text(stringResource(R.string.plans_open))
+                }
             }
         }
 

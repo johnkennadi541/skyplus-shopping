@@ -62,6 +62,8 @@ import com.skyplus.shopping.ui.screens.BudgetDialog
 import com.skyplus.shopping.ui.screens.ChatScreen
 import com.skyplus.shopping.ui.screens.ItemEditorDialog
 import com.skyplus.shopping.ui.screens.ListScreen
+import com.skyplus.shopping.ui.screens.PlanDialog
+import com.skyplus.shopping.ui.screens.PlansScreen
 import com.skyplus.shopping.ui.screens.ProfileScreen
 import com.skyplus.shopping.ui.screens.SetupScreen
 import com.skyplus.shopping.ui.screens.SummaryScreen
@@ -122,6 +124,8 @@ private fun ShoppingRoot(
     var showBudgetDialog by rememberSaveable { mutableStateOf(false) }
     var showBalances by rememberSaveable { mutableStateOf(false) }
     var showExpenseDialog by rememberSaveable { mutableStateOf(false) }
+    var showPlans by rememberSaveable { mutableStateOf(false) }
+    var showPlanDialog by rememberSaveable { mutableStateOf(false) }
     var editingItem by remember { mutableStateOf<ShoppingItem?>(null) }
     var duplicateDraft by remember { mutableStateOf<DuplicateDraft?>(null) }
     val tabMotion = motionDuration(Motion.FAST)
@@ -272,13 +276,31 @@ private fun ShoppingRoot(
                     onImport = viewModel::importItems
                 )
 
-                1 -> ChatScreen(
+                1 -> if (showPlans) {
+                    PlansScreen(
+                        plans = state.plans,
+                        optionsByPlan = state.planOptions,
+                        votes = state.planVotes,
+                        members = state.members,
+                        myMemberKey = state.members
+                            .firstOrNull { it.displayName == state.memberName }?.memberKey
+                            .orEmpty(),
+                        onVote = { planId, optionId ->
+                            val me = state.members
+                                .firstOrNull { it.displayName == state.memberName }?.memberKey
+                                .orEmpty()
+                            viewModel.vote(planId, optionId, me)
+                        },
+                        onCreatePlan = { showPlanDialog = true }
+                    )
+                } else ChatScreen(
                     state = state,
                     onSend = viewModel::sendMessage,
                     onDelete = viewModel::deleteMessage,
                     onConvert = viewModel::convertMessageToItem,
                     onRetryMessage = viewModel::retryMessage,
-                    onSyncNow = viewModel::syncNow
+                    onSyncNow = viewModel::syncNow,
+                    onOpenPlans = { showPlans = true }
                 )
 
                 2 ->
@@ -414,6 +436,16 @@ private fun ShoppingRoot(
                     )
                     duplicateDraft = null
                 }) { Text(stringResource(R.string.duplicate_add_anyway)) }
+            }
+        )
+    }
+
+    if (showPlanDialog) {
+        PlanDialog(
+            onDismiss = { showPlanDialog = false },
+            onCreate = { title, options ->
+                viewModel.createPlan(title, options)
+                showPlanDialog = false
             }
         )
     }

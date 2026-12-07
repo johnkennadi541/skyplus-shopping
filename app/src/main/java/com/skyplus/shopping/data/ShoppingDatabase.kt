@@ -14,9 +14,12 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         StapleItem::class,
         HouseholdMember::class,
         Expense::class,
-        ExpenseShare::class
+        ExpenseShare::class,
+        Plan::class,
+        PlanOption::class,
+        PlanVote::class
     ],
-    version = 6,
+    version = 7,
     exportSchema = false
 )
 abstract class ShoppingDatabase : RoomDatabase() {
@@ -30,6 +33,8 @@ abstract class ShoppingDatabase : RoomDatabase() {
     abstract fun householdMemberDao(): HouseholdMemberDao
 
     abstract fun expenseDao(): ExpenseDao
+
+    abstract fun planDao(): PlanDao
 
     companion object {
         private const val DB_NAME = "skyplus-shopping.db"
@@ -55,6 +60,61 @@ abstract class ShoppingDatabase : RoomDatabase() {
          * Additive: two new tables, nothing altered. A household that never records an expense keeps
          * working exactly as before, and the balances screen simply has nothing to show.
          */
+        /**
+         * Adds plans, their options and the votes on them.
+         *
+         * Additive: three new tables, nothing altered. A household that never makes a plan sees
+         * nothing different.
+         */
+        private val MIGRATION_6_7: Migration =
+            object : Migration(6, 7) {
+                override fun migrate(db: SupportSQLiteDatabase) {
+                    db.execSQL(
+                        """
+                        CREATE TABLE IF NOT EXISTS `plans` (
+                          `id` TEXT NOT NULL,
+                          `householdId` TEXT NOT NULL,
+                          `title` TEXT NOT NULL,
+                          `note` TEXT NOT NULL,
+                          `status` TEXT NOT NULL,
+                          `createdAt` INTEGER NOT NULL,
+                          `decidedOptionId` TEXT NOT NULL,
+                          `isSynced` INTEGER NOT NULL,
+                          PRIMARY KEY(`id`)
+                        )
+                        """.trimIndent()
+                    )
+                    db.execSQL("CREATE INDEX IF NOT EXISTS `index_plans_householdId` ON `plans` (`householdId`)")
+                    db.execSQL(
+                        """
+                        CREATE TABLE IF NOT EXISTS `plan_options` (
+                          `id` TEXT NOT NULL,
+                          `planId` TEXT NOT NULL,
+                          `label` TEXT NOT NULL,
+                          PRIMARY KEY(`id`)
+                        )
+                        """.trimIndent()
+                    )
+                    db.execSQL("CREATE INDEX IF NOT EXISTS `index_plan_options_planId` ON `plan_options` (`planId`)")
+                    db.execSQL(
+                        """
+                        CREATE TABLE IF NOT EXISTS `plan_votes` (
+                          `id` TEXT NOT NULL,
+                          `planId` TEXT NOT NULL,
+                          `optionId` TEXT NOT NULL,
+                          `memberKey` TEXT NOT NULL,
+                          `votedAt` INTEGER NOT NULL,
+                          PRIMARY KEY(`id`)
+                        )
+                        """.trimIndent()
+                    )
+                    db.execSQL(
+                        "CREATE UNIQUE INDEX IF NOT EXISTS `index_plan_votes_planId_memberKey` " +
+                            "ON `plan_votes` (`planId`, `memberKey`)"
+                    )
+                }
+            }
+
         private val MIGRATION_5_6: Migration =
             object : Migration(5, 6) {
                 override fun migrate(db: SupportSQLiteDatabase) {
@@ -150,7 +210,7 @@ abstract class ShoppingDatabase : RoomDatabase() {
                     // Pre-release only: no real user data exists yet, so a schema
                     // change wipes and rebuilds. The first Play Store release must
                     // replace this with written migrations.
-                    .addMigrations(MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6)
+                    .addMigrations(MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7)
                     .fallbackToDestructiveMigration()
                     .build()
                     .also { instance = it }
