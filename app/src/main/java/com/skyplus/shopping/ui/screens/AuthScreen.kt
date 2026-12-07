@@ -53,6 +53,7 @@ fun AuthScreen(
     store: AuthTokenStore,
     onClose: () -> Unit,
     onSignedIn: () -> Unit,
+    canDismiss: Boolean = true,
 ) {
     var usePhone by remember { mutableStateOf(false) }
     var identifier by remember { mutableStateOf("") }
@@ -297,8 +298,19 @@ fun AuthScreen(
                 )
             }
 
-            OutlinedButton(onClick = onClose, modifier = Modifier.fillMaxWidth()) {
-                Text(stringResource(R.string.close))
+            if (canDismiss) {
+                OutlinedButton(onClick = onClose, modifier = Modifier.fillMaxWidth()) {
+                    Text(stringResource(R.string.close))
+                }
+            } else {
+                // No way past this screen on a fresh install: the account is how the list is kept.
+                // The line says what happens to a list that already exists, because the person
+                // reading it may have one and is right to worry about it.
+                Text(
+                    text = stringResource(R.string.auth_required_note),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
             }
         }
     }
