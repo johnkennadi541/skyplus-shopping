@@ -143,5 +143,9 @@ dependencies {
     // across the Android versions this app supports.
     implementation(libs.androidx.biometric)
 
+    // Money arithmetic gets tests. Everything else is proved by the build; the split is the one
+    // place where being wrong is silent and expensive.
+    testImplementation(libs.junit)
+
     debugImplementation(libs.androidx.ui.tooling)
 }

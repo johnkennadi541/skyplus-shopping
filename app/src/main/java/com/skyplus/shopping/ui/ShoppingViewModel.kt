@@ -5,6 +5,8 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.skyplus.shopping.R
 import com.skyplus.shopping.data.ChatMessage
+import com.skyplus.shopping.data.Expense
+import com.skyplus.shopping.data.ExpenseShare
 import com.skyplus.shopping.data.HouseholdMember
 import com.skyplus.shopping.data.ChatRepository
 import com.skyplus.shopping.data.HouseholdCodes
@@ -18,6 +20,7 @@ import com.skyplus.shopping.data.ShoppingRepository
 import com.skyplus.shopping.data.ShoppingUnit
 import com.skyplus.shopping.data.StapleItem
 import com.skyplus.shopping.data.StapleRepository
+import com.skyplus.shopping.data.SplitCalculator
 import com.skyplus.shopping.data.SyncConfig
 import com.skyplus.shopping.auth.CognitoClaims
 import com.skyplus.shopping.data.sync.AppSyncClient
@@ -100,6 +103,8 @@ data class ShoppingUiState(
     val notificationSound: String = "default",
     val members: List<HouseholdMember> = emptyList(),
     val biometricLock: Boolean = false,
+    val expenses: List<Expense> = emptyList(),
+    val sharesByExpense: Map<String, List<ExpenseShare>> = emptyMap(),
 ) {
     val isSetupDone: Boolean
         get() = memberName.isNotBlank() && householdCode.isNotBlank()
@@ -194,7 +199,9 @@ class ShoppingViewModel(application: Application) : AndroidViewModel(application
         val pendingSync: Int,
         val members: List<HouseholdMember>,
         val chat: List<ChatMessage>,
-        val staples: List<StapleItem>
+        val staples: List<StapleItem>,
+        val expenses: List<Expense>,
+        val shares: Map<String, List<ExpenseShare>>
     )
 
     private val database = ShoppingDatabase.get(application)
@@ -202,6 +209,7 @@ class ShoppingViewModel(application: Application) : AndroidViewModel(application
     private val chatDao = database.chatMessageDao()
     private val stapleDao = database.stapleItemDao()
     private val memberDao = database.householdMemberDao()
+    private val expenseDao = database.expenseDao()
 
     private val repository = ShoppingRepository(itemDao)
     private val chatRepository = ChatRepository(chatDao)
@@ -299,6 +307,15 @@ class ShoppingViewModel(application: Application) : AndroidViewModel(application
         }
 
     @OptIn(ExperimentalCoroutinesApi::class)
+    private val expenseFlow: Flow<List<Expense>> =
+        settings.householdCode.flatMapLatest { code ->
+            if (code.isBlank()) flowOf(emptyList<Expense>()) else expenseDao.observe(code)
+        }
+
+    private val sharesFlow: Flow<Map<String, List<ExpenseShare>>> =
+        expenseDao.observeAllShares().map { shares -> shares.groupBy { it.expenseId } }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
     private val memberFlow: Flow<List<HouseholdMember>> =
         settings.householdCode.flatMapLatest { code ->
             if (code.isBlank()) flowOf(emptyList<HouseholdMember>())
@@ -321,11 +338,21 @@ class ShoppingViewModel(application: Application) : AndroidViewModel(application
         pendingSyncFlow,
         chatFlow,
         stapleFlow,
-        memberFlow
-    ) { pending, chat, staples, members ->
-        // Named arguments: the Extras fields are declared in a different order from the flows, and
-        // positional construction silently passed a list of messages where members were expected.
-        Extras(pendingSync = pending, members = members, chat = chat, staples = staples)
+        memberFlow,
+        expenseFlow,
+        sharesFlow
+    ) { values ->
+        // The array form: combine() has no six-argument overload, and this keeps the mapping in one
+        // readable place instead of nesting two combines.
+        @Suppress("UNCHECKED_CAST")
+        Extras(
+            pendingSync = values[0] as Int,
+            chat = values[1] as List<ChatMessage>,
+            staples = values[2] as List<StapleItem>,
+            members = values[3] as List<HouseholdMember>,
+            expenses = values[4] as List<Expense>,
+            shares = values[5] as Map<String, List<ExpenseShare>>,
+        )
     }
 
     init {
@@ -349,6 +376,8 @@ class ShoppingViewModel(application: Application) : AndroidViewModel(application
             chatMessages = extras.chat,
             staples = extras.staples,
             members = extras.members,
+            expenses = extras.expenses,
+            sharesByExpense = extras.shares,
             budget = profile.budget,
             memberName = profile.member,
             householdCode = profile.code,
@@ -666,6 +695,44 @@ class ShoppingViewModel(application: Application) : AndroidViewModel(application
      */
     fun setThemeMode(mode: String) {
         viewModelScope.launch { settings.setThemeMode(mode) }
+    }
+
+    /**
+     * Records a shared expense and divides it equally among everyone in the household.
+     *
+     * Equal by default because that is what a household actually does; custom shares can come later
+     * without changing the storage, since the shares table already holds an amount per person.
+     */
+    fun addExpense(description: String, amountMinor: Long, paidBy: String) {
+        val current = uiState.value
+        val code = current.householdCode
+        if (code.isBlank() || description.isBlank() || amountMinor <= 0 || paidBy.isBlank()) return
+        viewModelScope.launch {
+            val participants =
+                current.members.map { it.memberKey }.ifEmpty { listOf(paidBy) }
+            val splits = SplitCalculator.splitEqually(amountMinor, participants)
+            val expense =
+                Expense(
+                    householdId = code,
+                    description = description.trim(),
+                    amountMinor = amountMinor,
+                    paidBy = paidBy,
+                )
+            expenseDao.save(
+                expense,
+                splits.map { (member, amount) ->
+                    ExpenseShare(expenseId = expense.id, memberKey = member, shareMinor = amount)
+                }
+            )
+            scheduleSync()
+        }
+    }
+
+    fun deleteExpense(expense: Expense) {
+        viewModelScope.launch {
+            expenseDao.delete(expense.id)
+            scheduleSync()
+        }
     }
 
     fun setBiometricLock(enabled: Boolean) {

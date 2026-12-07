@@ -86,6 +86,8 @@ jobs:
           # The run number is the version: monotonic, unique, and visible on the phone.
           GRADLE_ARGS="$GRADLE_ARGS -Pskyplus.versionCode=${{ github.run_number }}"
           GRADLE_ARGS="$GRADLE_ARGS -Pskyplus.versionName=1.8.${{ github.run_number }}"
+          # Tests first: the split arithmetic is the one place a silent mistake costs money.
+          gradle :app:testDebugUnitTest --no-daemon --stacktrace $GRADLE_ARGS
           gradle :app:assembleDebug --no-daemon --stacktrace $GRADLE_ARGS
 
       - name: Report cloud sync configuration
