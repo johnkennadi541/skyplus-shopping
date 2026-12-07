@@ -83,6 +83,9 @@ jobs:
           if [ -n "$SKYPLUS_SYNC_API_KEY" ]; then
             GRADLE_ARGS="$GRADLE_ARGS -Pskyplus.sync.apiKey=$SKYPLUS_SYNC_API_KEY"
           fi
+          # The run number is the version: monotonic, unique, and visible on the phone.
+          GRADLE_ARGS="$GRADLE_ARGS -Pskyplus.versionCode=${{ github.run_number }}"
+          GRADLE_ARGS="$GRADLE_ARGS -Pskyplus.versionName=1.8.${{ github.run_number }}"
           gradle :app:assembleDebug --no-daemon --stacktrace $GRADLE_ARGS
 
       - name: Report cloud sync configuration
