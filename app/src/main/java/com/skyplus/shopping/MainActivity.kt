@@ -6,7 +6,8 @@ import com.skyplus.shopping.auth.CognitoSignIn
 import com.skyplus.shopping.auth.AuthTokenStore
 import androidx.activity.ComponentActivity
 import androidx.fragment.app.FragmentActivity
-import com.skyplus.shopping.ui.components.AppLock
+import com.skyplus.shopping.ui.components.AppLockScreen
+import com.skyplus.shopping.ui.components.rememberAppLock
 import androidx.activity.compose.setContent
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.tween
@@ -152,7 +153,14 @@ private fun ShoppingRoot(
 
     // The lock sits in front of everything, including sign-in: they are different questions and
     // confusing them is how people get locked out of an account they can still authenticate.
-    AppLock(enabled = state.biometricLock, activity = activity) {
+    // Deliberately not a wrapper lambda - the early returns below are the whole routing, and a
+    // lambda would forbid them.
+    val lock = rememberAppLock(enabled = state.biometricLock, activity = activity)
+    if (lock.locked) {
+        AppLockScreen(lock)
+        return
+    }
+
     if (!signedIn) {
         AuthScreen(
             store = tokenStore,
@@ -401,6 +409,5 @@ private fun ShoppingRoot(
                 showBudgetDialog = false
             }
         )
-    }
     }
 }

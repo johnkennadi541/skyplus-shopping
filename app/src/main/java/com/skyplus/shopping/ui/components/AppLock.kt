@@ -12,6 +12,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -21,38 +22,46 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
-import androidx.fragment.app.FragmentActivity
 import androidx.core.content.ContextCompat
+import androidx.fragment.app.FragmentActivity
 import com.skyplus.shopping.R
 import com.skyplus.shopping.ui.theme.SkySpacing
 
 /**
  * The app lock, when the user has asked for one.
  *
- * Three rules it follows, because an app lock that gets these wrong is worse than no lock:
+ * Three rules it follows, because a lock that gets these wrong is worse than no lock:
  *
- * 1. **It never traps anyone.** If the phone has no biometric hardware, nothing enrolled, or the
- *    prompt fails, there is always a way in — the device PIN, or the button on this screen. An app
- *    that can be permanently locked out by a wet finger is a support call, not a security feature.
- * 2. **It is off by default.** Turning it on is a deliberate act in Settings, and it is stored so
- *    the choice survives a restart.
- * 3. **It sits in front of the app, not inside the sign-in.** Signing in and unlocking are different
- *    questions, and confusing them is how people end up locked out of an account they can still
+ * 1. **It never traps anyone.** No biometric hardware, nothing enrolled, or a failed scan still
+ *    leaves the device PIN and this screen's own button. An app that can be locked out permanently
+ *    by a wet finger is a support call, not a security feature.
+ * 2. **It is off until asked for**, and the choice survives a restart.
+ * 3. **It is separate from sign-in.** Signing in says who you are; unlocking says this is your
+ *    phone. Merging the two is how people end up locked out of an account they can still
  *    authenticate against.
  */
-@Composable
-fun AppLock(
-    enabled: Boolean,
-    activity: FragmentActivity?,
-    content: @Composable () -> Unit,
+class AppLockState internal constructor(
+    val enabled: Boolean,
+    val locked: Boolean,
+    val problem: String?,
+    internal val prompt: () -> Unit,
 ) {
-    if (!enabled || activity == null) {
-        content()
-        return
-    }
+    /** Retry, or fall back to the device PIN, from the lock screen's button. */
+    fun unlock() = prompt()
+}
 
-    var unlocked by remember { mutableStateOf(false) }
-    var problem by remember { mutableStateOf<String?>(null) }
+/**
+ * Builds the lock state. Returns an always-unlocked state when the lock is off or there is no
+ * activity to host the prompt, so the caller needs no special case.
+ */
+@Composable
+fun rememberAppLock(enabled: Boolean, activity: FragmentActivity?): AppLockState {
+    var unlocked by remember(enabled) { mutableStateOf(false) }
+    var problem by remember(enabled) { mutableStateOf<String?>(null) }
+
+    if (!enabled || activity == null) {
+        return AppLockState(enabled = false, locked = false, problem = null, prompt = {})
+    }
 
     fun prompt() {
         problem = null
@@ -60,10 +69,10 @@ fun AppLock(
         val allowed =
             BiometricManager.Authenticators.BIOMETRIC_WEAK or
                 BiometricManager.Authenticators.DEVICE_CREDENTIAL
-        val can = manager.canAuthenticate(allowed)
 
-        // No hardware and no PIN means there is nothing to check against. Saying so is honest;
-        // silently unlocking would be a lie, and blocking forever would be a trap.
+        // Nothing to check against means there is nothing to protect. Saying so is honest;
+        // silently unlocking would be a lie and blocking forever would be a trap.
+        val can = manager.canAuthenticate(allowed)
         if (can == BiometricManager.BIOMETRIC_ERROR_NO_HARDWARE ||
             can == BiometricManager.BIOMETRIC_ERROR_NONE_ENROLLED
         ) {
@@ -71,18 +80,17 @@ fun AppLock(
             return
         }
 
-        val executor = ContextCompat.getMainExecutor(activity)
         val biometricPrompt =
             BiometricPrompt(
                 activity,
-                executor,
+                ContextCompat.getMainExecutor(activity),
                 object : BiometricPrompt.AuthenticationCallback() {
                     override fun onAuthenticationSucceeded(result: AuthenticationResult) {
                         unlocked = true
                     }
 
                     override fun onAuthenticationError(code: Int, message: CharSequence) {
-                        // Cancelling is not an error worth shouting about: the screen stays, the
+                        // Cancelling is not a failure worth shouting about: the screen stays, the
                         // button stays, and the user can try again.
                         problem = message.toString()
                     }
@@ -99,14 +107,23 @@ fun AppLock(
         biometricPrompt.authenticate(info)
     }
 
-    if (unlocked) {
-        content()
-        return
-    }
+    val state =
+        AppLockState(
+            enabled = true,
+            locked = !unlocked,
+            problem = problem,
+            prompt = { prompt() }
+        )
 
-    // Ask once as soon as the screen appears; the button below is for the second attempt.
-    remember(enabled) { prompt(); true }
+    // Ask once when the lock first appears; the button is for the second attempt.
+    LaunchedEffect(Unit) { if (!unlocked) prompt() }
 
+    return state
+}
+
+/** The screen shown while locked. Its only job is to get out of the way. */
+@Composable
+fun AppLockScreen(state: AppLockState) {
     Surface(color = MaterialTheme.colorScheme.background) {
         Column(
             modifier = Modifier
@@ -121,12 +138,12 @@ fun AppLock(
                 textAlign = TextAlign.Center,
             )
             Text(
-                text = problem ?: stringResource(R.string.app_lock_subtitle),
+                text = state.problem ?: stringResource(R.string.app_lock_subtitle),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center,
             )
-            Button(onClick = { prompt() }, modifier = Modifier.fillMaxWidth()) {
+            Button(onClick = { state.unlock() }, modifier = Modifier.fillMaxWidth()) {
                 Text(stringResource(R.string.app_lock_unlock))
             }
         }
