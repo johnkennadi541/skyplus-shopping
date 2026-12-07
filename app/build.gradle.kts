@@ -19,6 +19,8 @@ val cognitoDomain: String =
         ?: "ap-south-1roeuf0l9s.auth.ap-south-1.amazoncognito.com"
 val cognitoClientId: String =
     (project.findProperty("skyplus.cognito.clientId") as String?) ?: "788s2lpvnh5dh7vkk9p5o5altm"
+val cognitoRegion: String =
+    (project.findProperty("skyplus.cognito.region") as String?) ?: "ap-south-1"
 
 // Stable signing: the keystore never lives in the repository. CI writes it to a temp
 // path and passes the four values through the environment. When they are absent the
@@ -54,6 +56,7 @@ android {
         buildConfigField("String", "APPSYNC_REGION", "\"$appSyncRegion\"")
         buildConfigField("String", "COGNITO_DOMAIN", "\"$cognitoDomain\"")
         buildConfigField("String", "COGNITO_CLIENT_ID", "\"$cognitoClientId\"")
+        buildConfigField("String", "COGNITO_REGION", "\"$cognitoRegion\"")
     }
 
     signingConfigs {

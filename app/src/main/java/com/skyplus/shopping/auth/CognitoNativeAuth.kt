@@ -30,7 +30,7 @@ import org.json.JSONObject
 object CognitoNativeAuth {
 
     private const val TAG = "SkyplusCognito"
-    private const val REGION = "ap-south-1"
+    private val REGION: String = BuildConfig.COGNITO_REGION
     private const val CLIENT_ID = BuildConfig.COGNITO_CLIENT_ID
 
     private val endpoint: String
@@ -256,6 +256,23 @@ object CognitoNativeAuth {
             )
     }
 
+    /**
+     * What may be written to logcat, and what may not.
+     *
+     * The rule is simple and absolute: **the OTP never appears in a log**, and neither does a token.
+     * The response body is included only for its error type, because a Cognito error message can
+     * echo the request, and the request contains the code.
+     */
+    private fun safeDetail(text: String): String {
+        val type =
+            runCatching { JSONObject(text).optString("__type") }.getOrDefault("").substringAfterLast("#")
+        val message =
+            runCatching { JSONObject(text).optString("message") }.getOrDefault("")
+        // The message is kept only if it is short and contains no digits that could be a code.
+        val safeMessage = message.take(120).replace(Regex("\\d{4,}"), "****")
+        return listOf(type, safeMessage).filter { it.isNotBlank() }.joinToString(": ")
+    }
+
     private suspend fun call(target: String, body: JSONObject): Step =
         withContext(Dispatchers.IO) {
             val connection =
@@ -276,7 +293,7 @@ object CognitoNativeAuth {
                 if (status !in 200..299) return@withContext failureFrom(status, text, target)
                 parseSuccess(target, JSONObject(text), body)
             } catch (error: Exception) {
-                Log.w(TAG, "$target failed: ${error.message}")
+                Log.w(TAG, "$target failed: ${error.javaClass.simpleName}")
                 Step.Failed(Reason.NETWORK, error.message)
             } finally {
                 connection.disconnect()
@@ -342,7 +359,7 @@ object CognitoNativeAuth {
             runCatching { JSONObject(text).optString("__type") }
                 .getOrDefault("")
                 .substringAfterLast("#")
-        Log.w(TAG, "$target failed ($status): $type ${text.take(160)}")
+        Log.w(TAG, "$target failed ($status): ${safeDetail(text)}")
         val reason =
             when {
                 type.contains("UserNotFoundException") -> Reason.USER_NOT_FOUND
