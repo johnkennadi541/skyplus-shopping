@@ -262,7 +262,10 @@ fun AuthScreen(
                 )
                 OutlinedTextField(
                     value = code,
-                    onValueChange = { input -> code = input.filter { it.isDigit() }.take(6) },
+                    // Cognito's email code is not always six digits - this pool sends eight. The
+                    // field accepts up to ten and the button enables at four, so the app never
+                    // argues with a code the server actually issued.
+                    onValueChange = { input -> code = input.filter { it.isDigit() }.take(10) },
                     label = { Text(stringResource(R.string.auth_code_label)) },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
@@ -270,7 +273,7 @@ fun AuthScreen(
                 )
                 Button(
                     onClick = { verify() },
-                    enabled = !busy && code.length == 6,
+                    enabled = !busy && code.length >= 4,
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     if (busy) {
