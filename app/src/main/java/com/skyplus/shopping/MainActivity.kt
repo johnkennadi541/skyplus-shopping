@@ -17,6 +17,8 @@ import androidx.compose.material.icons.filled.Chat
 import androidx.compose.material.icons.filled.List
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.ShoppingCart
+import androidx.compose.foundation.isSystemInDarkTheme
+import com.skyplus.shopping.data.SettingsStore
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExtendedFloatingActionButton
@@ -76,7 +78,17 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContent {
-            SkyPlusShoppingTheme {
+            // The saved choice has to be read before the first frame, or the app flashes light and
+            // then switches to dark - which looks like a bug even though nothing is wrong.
+            val themeStore = remember { SettingsStore(applicationContext) }
+            val mode by themeStore.themeMode.collectAsStateWithLifecycle(initialValue = "system")
+            val dark =
+                when (mode) {
+                    "light" -> false
+                    "dark" -> true
+                    else -> isSystemInDarkTheme()
+                }
+            SkyPlusShoppingTheme(darkTheme = dark) {
                 ShoppingRoot()
             }
         }
@@ -254,6 +266,10 @@ private fun ShoppingRoot(viewModel: ShoppingViewModel = viewModel()) {
                     buildShareText = viewModel::buildShareText,
                     isSignInAvailable = CognitoNativeAuth.isConfigured,
                     isSignedIn = signedIn,
+                    themeMode = state.themeMode,
+                    onThemeChange = viewModel::setThemeMode,
+                    notificationSound = state.notificationSound,
+                    onNotificationSoundChange = viewModel::setNotificationSound,
                     accountIdentifier = claims?.identifier.orEmpty(),
                     accountIsVerified = !claims?.identifier.isNullOrBlank(),
                     onSignIn = { signedIn = false },

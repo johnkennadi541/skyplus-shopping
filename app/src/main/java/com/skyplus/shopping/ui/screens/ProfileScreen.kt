@@ -28,7 +28,11 @@ fun ProfileScreen(
     isSignedIn: Boolean = false,
     isSignInAvailable: Boolean = false,
     accountIdentifier: String = "",
-    accountIsVerified: Boolean = false
+    accountIsVerified: Boolean = false,
+    themeMode: String = "system",
+    onThemeChange: (String) -> Unit = {},
+    notificationSound: String = "default",
+    onNotificationSoundChange: (String) -> Unit = {}
 ) {
     var name by rememberSaveable(state.memberName) { mutableStateOf(state.memberName) }
     var mobile by rememberSaveable(state.mobileNumber) { mutableStateOf(state.mobileNumber) }
@@ -116,6 +120,64 @@ fun ProfileScreen(
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.secondary
             )
+        }
+
+        // Settings live on Profile rather than a sixth tab: they are opened rarely, and a tab that
+        // is visited once a month costs a permanent slot on every screen.
+        Card(modifier = Modifier.fillMaxWidth()) {
+            Column(
+                modifier = Modifier.padding(SkySpacing.lg),
+                verticalArrangement = Arrangement.spacedBy(SkySpacing.sm)
+            ) {
+                Text(
+                    text = stringResource(R.string.settings_title),
+                    style = MaterialTheme.typography.titleMedium
+                )
+
+                Text(
+                    text = stringResource(R.string.settings_theme),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(SkySpacing.sm)) {
+                    listOf(
+                        "system" to R.string.settings_theme_system,
+                        "light" to R.string.settings_theme_light,
+                        "dark" to R.string.settings_theme_dark
+                    ).forEach { (key, label) ->
+                        FilterChip(
+                            selected = themeMode == key,
+                            onClick = { onThemeChange(key) },
+                            label = { Text(stringResource(label)) }
+                        )
+                    }
+                }
+
+                HorizontalDivider()
+
+                Text(
+                    text = stringResource(R.string.settings_sound),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(SkySpacing.sm)) {
+                    FilterChip(
+                        selected = notificationSound == "default",
+                        onClick = { onNotificationSoundChange("default") },
+                        label = { Text(stringResource(R.string.settings_sound_default)) }
+                    )
+                    FilterChip(
+                        selected = notificationSound == "silent",
+                        onClick = { onNotificationSoundChange("silent") },
+                        label = { Text(stringResource(R.string.settings_sound_silent)) }
+                    )
+                }
+                Text(
+                    text = stringResource(R.string.settings_sound_hint),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
         }
 
         Card(modifier = Modifier.fillMaxWidth()) {
