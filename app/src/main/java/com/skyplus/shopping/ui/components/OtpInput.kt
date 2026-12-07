@@ -26,19 +26,17 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
 /**
- * The code as separate boxes, one digit each.
+ * The code as six boxes, exactly one digit each.
  *
- * Three details make this behave the way a person expects:
+ * Strict one-digit-per-box is enforced in the change handler, not just the keyboard: an IME that
+ * composes several characters at once, a clipboard paste and an autofill suggestion all arrive as
+ * one multi-character change, and without this a box would happily hold "035". The handler takes the
+ * digits, drops anything past the last box, and lays them out from the box that received them.
  *
- * - **The last box takes the rest.** This pool issues an eight-digit code, not six, so a fixed
- *   six-box field would make the real code impossible to enter. The last box accepts the remaining
- *   digits, which means a six-digit code behaves like six boxes and an eight-digit one still fits.
- *   Nothing about the layout says so; it simply works either way.
- * - **A paste lands anywhere and fills everything.** Android's SMS/email autofill and a clipboard
- *   paste both arrive as one multi-character change, and distributing it across the boxes is what
- *   makes autofill useful instead of inserting eight characters into box one.
- * - **Backspace at an empty box moves back**, rather than doing nothing, because a field that
- *   ignores a key press feels broken.
+ * Three interactions are handled because a field that gets them wrong feels broken:
+ * - the first box takes focus when the step opens, so nobody has to aim before typing;
+ * - a digit advances to the next box, and the keyboard closes on the last one;
+ * - backspace on an empty box moves back and clears the previous one.
  */
 @Composable
 fun OtpInput(
@@ -49,15 +47,13 @@ fun OtpInput(
 ) {
     val focusRequesters = remember(boxCount) { List(boxCount) { FocusRequester() } }
     val keyboard = LocalSoftwareKeyboardController.current
+
+    // One source of truth: the boxes render from the string, so they can never disagree with the
+    // value being verified.
     val digits = remember(code, boxCount) {
-        List(boxCount) { index ->
-            // Boxes before the last hold one digit; the last holds everything left over.
-            if (index == boxCount - 1) code.drop(index).take(8)
-            else code.drop(index).take(1)
-        }
+        List(boxCount) { index -> code.getOrNull(index)?.toString().orEmpty() }
     }
 
-    // Focus the first box as soon as the step opens, so the user can type without aiming.
     LaunchedEffect(Unit) {
         runCatching { focusRequesters.first().requestFocus() }
     }
@@ -67,11 +63,10 @@ fun OtpInput(
         horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
     ) {
         digits.forEachIndexed { index, value ->
-            val isLast = index == boxCount - 1
             Surface(
                 shape = MaterialTheme.shapes.small,
                 color = MaterialTheme.colorScheme.surfaceVariant,
-                modifier = Modifier.size(width = if (isLast) 58.dp else 42.dp, height = 54.dp),
+                modifier = Modifier.size(width = 42.dp, height = 54.dp),
             ) {
                 Box(contentAlignment = Alignment.Center) {
                     BasicTextField(
@@ -79,21 +74,37 @@ fun OtpInput(
                         enabled = enabled,
                         onValueChange = { input ->
                             val typed = input.filter { it.isDigit() }
-                            val rebuilt =
-                                buildString {
-                                    append(code.take(index))
-                                    append(typed)
-                                }.take(boxCount - 1 + 8)
+
+                            if (typed.isEmpty()) {
+                                // Backspace. Clear this box and step back if it was already empty.
+                                val updated = code.toMutableList()
+                                if (index < updated.size) updated[index] = ' '
+                                val rebuilt = String(updated.toCharArray()).trimEnd()
+                                onCodeChange(rebuilt)
+                                if (value.isEmpty() && index > 0) {
+                                    runCatching { focusRequesters[index - 1].requestFocus() }
+                                }
+                                return@BasicTextField
+                            }
+
+                            // Typing or pasting: fill from this box onward, one digit per box,
+                            // and drop anything that does not fit.
+                            val chars = code.padEnd(boxCount, ' ').toCharArray()
+                            var cursor = index
+                            typed.forEach { digit ->
+                                if (cursor < boxCount) {
+                                    chars[cursor] = digit
+                                    cursor += 1
+                                }
+                            }
+                            val rebuilt = String(chars).replace(" ", "").take(boxCount)
                             onCodeChange(rebuilt)
 
                             when {
-                                // A paste or autofill: everything arrived at once.
+                                // A paste filled several boxes: no more typing to do.
                                 typed.length > 1 -> keyboard?.hide()
-                                typed.isNotEmpty() && index < boxCount - 1 ->
-                                    runCatching { focusRequesters[index + 1].requestFocus() }
-                                // Backspace on an empty box: go back and clear that one too.
-                                typed.isEmpty() && index > 0 ->
-                                    runCatching { focusRequesters[index - 1].requestFocus() }
+                                cursor >= boxCount -> keyboard?.hide()
+                                else -> runCatching { focusRequesters[cursor].requestFocus() }
                             }
                         },
                         singleLine = true,
@@ -112,7 +123,8 @@ fun OtpInput(
                                 Text(
                                     text = "•",
                                     style = MaterialTheme.typography.titleMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f),
+                                    color =
+                                        MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f),
                                 )
                             }
                             inner()
