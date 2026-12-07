@@ -18,6 +18,7 @@ import com.skyplus.shopping.data.ShoppingUnit
 import com.skyplus.shopping.data.StapleItem
 import com.skyplus.shopping.data.StapleRepository
 import com.skyplus.shopping.data.SyncConfig
+import com.skyplus.shopping.auth.CognitoClaims
 import com.skyplus.shopping.data.sync.AppSyncClient
 import com.skyplus.shopping.data.sync.SyncEngine
 import com.skyplus.shopping.data.sync.SyncResult
