@@ -30,6 +30,8 @@ fun SetupScreen(
     var joinMode by rememberSaveable { mutableStateOf(false) }
     var code by rememberSaveable { mutableStateOf("") }
     var scanError by remember { mutableStateOf<String?>(null) }
+    var showError by rememberSaveable { mutableStateOf(false) }
+
 
     // The capture activity asks for the camera itself, so there is no permission plumbing here and
     // no way for the app to end up in a state where it thinks it has permission and does not.
@@ -44,7 +46,6 @@ fun SetupScreen(
                 scanError = "That is not a SkyPlus household code."
             }
         }
-    var showError by rememberSaveable { mutableStateOf(false) }
 
     Column(
         modifier = Modifier
