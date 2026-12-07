@@ -71,6 +71,8 @@ object CognitoNativeAuth {
     enum class Reason {
         USER_NOT_FOUND,
         ALREADY_EXISTS,
+        /** The account exists but the code was never entered — Cognito will not sign it in yet. */
+        NOT_CONFIRMED,
         CODE_WRONG,
         CODE_EXPIRED,
         RATE_LIMITED,
@@ -277,6 +279,8 @@ object CognitoNativeAuth {
             when {
                 type.contains("UserNotFoundException") -> Reason.USER_NOT_FOUND
                 type.contains("UsernameExistsException") -> Reason.ALREADY_EXISTS
+                type.contains("UserNotConfirmedException") -> Reason.NOT_CONFIRMED
+                type.contains("AliasExistsException") -> Reason.ALREADY_EXISTS
                 type.contains("CodeMismatchException") -> Reason.CODE_WRONG
                 type.contains("ExpiredCodeException") -> Reason.CODE_EXPIRED
                 type.contains("TooManyRequests") || type.contains("LimitExceeded") ->
