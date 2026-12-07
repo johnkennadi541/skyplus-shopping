@@ -54,6 +54,13 @@ object CognitoNativeAuth {
             val signUp: Boolean,
             val challengeName: String? = null,
             val session: String? = null,
+            /**
+             * The masked address Cognito says it sent to, straight from the response.
+             *
+             * Shown on screen because it is the one fact that separates "Cognito sent it somewhere
+             * else" from "the mail was lost after Cognito". Without it, both look identical.
+             */
+            val destination: String? = null,
         ) : Step
 
         data class SignedIn(val tokens: CognitoAuth.Tokens) : Step
@@ -266,6 +273,7 @@ object CognitoNativeAuth {
             }
 
         val challenge = json.optString("ChallengeName")
+        val destination = destinationOf(json)
         if (challenge.isNotBlank()) {
             return Step.CodeSent(
                 identifier = identifier,
@@ -273,18 +281,23 @@ object CognitoNativeAuth {
                 signUp = false,
                 challengeName = challenge,
                 session = json.optString("Session").takeIf { it.isNotBlank() },
+                destination = destination,
             )
         }
 
         return when (target) {
             // Cognito returns UserConfirmed=false here and sends the code itself.
-            "SignUp" -> Step.CodeSent(identifier, channel, signUp = true)
+            "SignUp" -> Step.CodeSent(identifier, channel, signUp = true, destination = destination)
             "ResendConfirmationCode" ->
-                Step.CodeSent(identifier, channel, signUp = true)
+                Step.CodeSent(identifier, channel, signUp = true, destination = destination)
             "ConfirmSignUp" -> Step.CodeSent(identifier, channel, signUp = true)
             else -> Step.Failed(Reason.UNKNOWN, "Unexpected response from Cognito")
         }
     }
+
+    /** The masked destination from `CodeDeliveryDetails`, when Cognito includes one. */
+    private fun destinationOf(json: JSONObject): String? =
+        json.optJSONObject("CodeDeliveryDetails")?.optString("Destination")?.takeIf { it.isNotBlank() }
 
     private fun failureFrom(status: Int, text: String, target: String): Step {
         val type =

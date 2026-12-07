@@ -255,7 +255,9 @@ fun AuthScreen(
                 }
             } else {
                 Text(
-                    text = stringResource(R.string.auth_code_sent, identifier),
+                    text =
+                        pending?.destination?.let { stringResource(R.string.auth_code_sent_to, it) }
+                            ?: stringResource(R.string.auth_code_sent, identifier),
                     style = MaterialTheme.typography.bodyMedium,
                 )
                 OutlinedTextField(
