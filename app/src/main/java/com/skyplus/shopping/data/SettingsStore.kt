@@ -41,6 +41,13 @@ class SettingsStore(context: Context) {
     val ownerSubject: Flow<String> = safeData.map { prefs -> prefs[OWNER_SUBJECT_KEY] ?: "" }
     val ownerIdentifier: Flow<String> = safeData.map { prefs -> prefs[OWNER_ID_KEY] ?: "" }
 
+    /** "system", "light" or "dark". Stored as a string so a new mode needs no migration. */
+    val themeMode: Flow<String> = safeData.map { prefs -> prefs[THEME_KEY] ?: "system" }
+
+    /** The alert tone for notifications: "default", "silent", or a ringtone URI. */
+    val notificationSound: Flow<String> =
+        safeData.map { prefs -> prefs[SOUND_KEY] ?: "default" }
+
     suspend fun setBudget(value: Double) {
         store.edit { prefs -> prefs[BUDGET_KEY] = value }
     }
@@ -68,6 +75,14 @@ class SettingsStore(context: Context) {
         }
     }
 
+    suspend fun setThemeMode(value: String) {
+        store.edit { prefs -> prefs[THEME_KEY] = value }
+    }
+
+    suspend fun setNotificationSound(value: String) {
+        store.edit { prefs -> prefs[SOUND_KEY] = value }
+    }
+
     suspend fun setSort(value: String) {
         store.edit { prefs -> prefs[SORT_KEY] = value }
     }
@@ -77,6 +92,8 @@ class SettingsStore(context: Context) {
         val MEMBER_KEY = stringPreferencesKey("member_name")
         val OWNER_SUBJECT_KEY = stringPreferencesKey("owner_subject")
         val OWNER_ID_KEY = stringPreferencesKey("owner_identifier")
+        val THEME_KEY = stringPreferencesKey("theme_mode")
+        val SOUND_KEY = stringPreferencesKey("notification_sound")
         val HOUSEHOLD_KEY = stringPreferencesKey("household_code")
         val MOBILE_KEY = stringPreferencesKey("mobile_number")
         val FILTER_KEY = stringPreferencesKey("item_filter")

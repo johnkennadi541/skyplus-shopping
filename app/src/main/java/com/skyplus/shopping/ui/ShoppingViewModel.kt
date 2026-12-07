@@ -95,6 +95,8 @@ data class ShoppingUiState(
     val isLoading: Boolean = true,
     /** The account this household belongs to, empty until it has been linked. */
     val ownerIdentifier: String = "",
+    val themeMode: String = "system",
+    val notificationSound: String = "default",
 ) {
     val isSetupDone: Boolean
         get() = memberName.isNotBlank() && householdCode.isNotBlank()
@@ -179,7 +181,9 @@ class ShoppingViewModel(application: Application) : AndroidViewModel(application
         val mobile: String,
         val filterKey: String,
         val sortKey: String,
-        val ownerIdentifier: String
+        val ownerIdentifier: String,
+        val themeMode: String,
+        val notificationSound: String
     )
 
     private data class Extras(
@@ -237,10 +241,22 @@ class ShoppingViewModel(application: Application) : AndroidViewModel(application
         settings.mobileNumber
     ) { budget, member, code, mobile -> Base(budget, member, code, mobile) }
 
+    private data class ViewPrefs(
+        val filter: String,
+        val sort: String,
+        val owner: String,
+        val theme: String,
+        val sound: String
+    )
+
     private val viewPrefsFlow =
-        combine(settings.filter, settings.sort, settings.ownerIdentifier) { filter, sort, owner ->
-            Triple(filter, sort, owner)
-        }
+        combine(
+            settings.filter,
+            settings.sort,
+            settings.ownerIdentifier,
+            settings.themeMode,
+            settings.notificationSound
+        ) { filter, sort, owner, theme, sound -> ViewPrefs(filter, sort, owner, theme, sound) }
 
     private val profileFlow = combine(baseFlow, viewPrefsFlow) { base, prefs ->
         Profile(
@@ -248,9 +264,11 @@ class ShoppingViewModel(application: Application) : AndroidViewModel(application
             member = base.member,
             code = base.code,
             mobile = base.mobile,
-            filterKey = prefs.first,
-            sortKey = prefs.second,
-            ownerIdentifier = prefs.third
+            filterKey = prefs.filter,
+            sortKey = prefs.sort,
+            ownerIdentifier = prefs.owner,
+            themeMode = prefs.theme,
+            notificationSound = prefs.sound
         )
     }
 
@@ -307,6 +325,8 @@ class ShoppingViewModel(application: Application) : AndroidViewModel(application
             query = query,
             sort = SortOrder.fromKey(profile.sortKey),
             ownerIdentifier = profile.ownerIdentifier,
+            themeMode = profile.themeMode,
+            notificationSound = profile.notificationSound,
             pendingSyncCount = extras.pendingSync,
             isSyncing = sync.isSyncing,
             lastSyncedAt = sync.lastSyncedAt,
@@ -611,6 +631,14 @@ class ShoppingViewModel(application: Application) : AndroidViewModel(application
      * The display name is filled from the account only when it is still blank, so someone who has
      * already typed "Amma" is not renamed to their email address.
      */
+    fun setThemeMode(mode: String) {
+        viewModelScope.launch { settings.setThemeMode(mode) }
+    }
+
+    fun setNotificationSound(value: String) {
+        viewModelScope.launch { settings.setNotificationSound(value) }
+    }
+
     fun linkHouseholdToAccount(claims: CognitoClaims) {
         if (claims.subject.isBlank()) return
         viewModelScope.launch {
