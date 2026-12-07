@@ -96,7 +96,6 @@ fun AuthScreen(
                 is CognitoNativeAuth.Step.Failed -> error = messageFor(context, result)
                 is CognitoNativeAuth.Step.SignedIn -> {
                     store.save(result.tokens)
-                    store.rememberIdentifier(clean)
                     onSignedIn()
                 }
             }
@@ -121,7 +120,6 @@ fun AuthScreen(
             when (result) {
                 is CognitoNativeAuth.Step.SignedIn -> {
                     store.save(result.tokens)
-                    store.rememberIdentifier(current.identifier)
                     onSignedIn()
                 }
                 is CognitoNativeAuth.Step.Failed -> error = messageFor(context, result)
