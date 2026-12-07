@@ -85,13 +85,20 @@ object CognitoNativeAuth {
     /**
      * Sends a code, whichever kind of account this is.
      *
-     * One entry point for the button, because the user does not know or care whether they already
-     * have an account — the app finds out and takes the right path.
+     * **Sign-up is tried first, deliberately.** This pool has "prevent user existence errors" on, so
+     * `InitiateAuth` for an address with no account does not return `UserNotFoundException` — it
+     * returns a perfectly normal-looking `EMAIL_OTP` challenge and sends nothing. An app that asked
+     * Cognito first would therefore show the code screen to a brand-new user and leave them waiting
+     * for an email that was never sent.
+     *
+     * `SignUp` is the honest question: it creates the account and sends the code, or it says
+     * `UsernameExistsException` — and only then do we sign in. One extra call buys a deterministic
+     * answer, whatever that privacy setting is set to.
      */
     suspend fun requestCode(identifier: String, channel: Channel): Step =
-        when (val attempt = signIn(identifier, channel)) {
+        when (val attempt = signUp(identifier, channel)) {
             is Step.Failed ->
-                if (attempt.reason == Reason.USER_NOT_FOUND) signUp(identifier, channel) else attempt
+                if (attempt.reason == Reason.ALREADY_EXISTS) signIn(identifier, channel) else attempt
             else -> attempt
         }
 
