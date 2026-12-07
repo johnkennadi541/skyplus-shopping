@@ -38,8 +38,10 @@ object CognitoNativeAuth {
 
     /** Which code Cognito should send. */
     enum class Channel(val challenge: String, val attribute: String, val responseKey: String) {
-        EMAIL("EMAIL_OTP", "email", "EMAIL_OTP_CODE"),
-        SMS("SMS_OTP", "phone_number", "SMS_OTP_CODE"),
+        // Custom auth: the Lambda issues CUSTOM_CHALLENGE and expects the answer under ANSWER.
+        // Email only, because the custom flow sends through SES itself.
+        EMAIL("CUSTOM_CHALLENGE", "email", "ANSWER"),
+        SMS("CUSTOM_CHALLENGE", "phone_number", "ANSWER"),
     }
 
     /** What the caller should do next. The flow is a conversation, so the reply names the step. */
@@ -201,13 +203,10 @@ object CognitoNativeAuth {
             "InitiateAuth",
             JSONObject()
                 .put("ClientId", CLIENT_ID)
-                .put("AuthFlow", "USER_AUTH")
-                .put(
-                    "AuthParameters",
-                    JSONObject()
-                        .put("USERNAME", identifier)
-                        .put("PREFERRED_CHALLENGE", channel.challenge),
-                ),
+                // CUSTOM_AUTH hands the whole challenge to our Lambdas, which is the only way to
+                // control the code's length: Cognito's own email OTP is eight digits.
+                .put("AuthFlow", "CUSTOM_AUTH")
+                .put("AuthParameters", JSONObject().put("USERNAME", identifier)),
         )
 
     private suspend fun respondToChallenge(
