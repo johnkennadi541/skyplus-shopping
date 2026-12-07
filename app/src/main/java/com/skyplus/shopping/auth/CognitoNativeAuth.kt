@@ -192,8 +192,13 @@ object CognitoNativeAuth {
         session: String?,
         channel: Channel,
         challengeName: String?,
-    ): Step =
-        call(
+    ): Step {
+        if (identifier.isBlank()) {
+            // Better to say this plainly than to send an empty username and let Cognito answer with
+            // a parameter error that names nothing.
+            return Step.Failed(Reason.INVALID_INPUT, "missing username for the challenge")
+        }
+        return call(
             "RespondToAuthChallenge",
             JSONObject()
                 .put("ClientId", CLIENT_ID)
@@ -203,11 +208,12 @@ object CognitoNativeAuth {
                 .put(
                     "ChallengeResponses",
                     JSONObject()
-                        .put("USERNAME", identifier)
-                        .put(channel.challenge, code),
+                        .put("USERNAME", identifier.trim())
+                        .put(channel.challenge, code.trim()),
                 )
                 .apply { if (!session.isNullOrBlank()) put("Session", session) },
         )
+    }
 
     // --- Transport -------------------------------------------------------------------------
 
@@ -264,7 +270,13 @@ object CognitoNativeAuth {
             )
         }
 
-        val identifier = request.optString("Username")
+        // SignUp puts the name at the top level; InitiateAuth puts it inside AuthParameters. Reading
+        // only the top level gave an empty identifier for every sign-in, so the challenge response
+        // went out with USERNAME="" and Cognito answered InvalidParameterException. That was the bug
+        // behind "Check what you typed and try again" on a perfectly good code.
+        val identifier =
+            request.optString("Username").takeIf { it.isNotBlank() }
+                ?: request.optJSONObject("AuthParameters")?.optString("USERNAME").orEmpty()
         val channel =
             if (request.toString().contains("phone_number") || request.toString().contains("SMS_OTP")) {
                 Channel.SMS
