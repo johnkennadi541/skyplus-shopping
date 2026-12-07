@@ -1,0 +1,284 @@
+package com.skyplus.shopping.auth
+
+import android.util.Log
+import com.skyplus.shopping.BuildConfig
+import java.net.HttpURLConnection
+import java.net.URL
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import org.json.JSONArray
+import org.json.JSONObject
+
+/**
+ * Native Cognito sign-up and passwordless sign-in, without Amplify and without the Hosted UI.
+ *
+ * The user-facing Cognito operations (`SignUp`, `ConfirmSignUp`, `ResendConfirmationCode`,
+ * `InitiateAuth`, `RespondToAuthChallenge`) are **public** endpoints: they are secured by the app
+ * client id, not by AWS credentials, so this needs no SigV4 signing and no AWS SDK. The call is a
+ * JSON POST with an `X-Amz-Target` header, which is all this file does.
+ *
+ * Choice-based sign-in (`USER_AUTH`, enabled on this app client as `ALLOW_USER_AUTH`) is what makes
+ * a passwordless flow possible:
+ * - New account: `SignUp` with a random password the user never sees, then `ConfirmSignUp` with the
+ *   emailed or texted code.
+ * - Existing account: `InitiateAuth` with `USER_AUTH` and `PREFERRED_CHALLENGE`, then
+ *   `RespondToAuthChallenge` with the code.
+ *
+ * The random password is deliberate: Cognito still requires one at sign-up, and a generated one
+ * means the account cannot be entered by password at all — the code is the only way in.
+ */
+object CognitoNativeAuth {
+
+    private const val TAG = "SkyplusCognito"
+    private const val REGION = "ap-south-1"
+    private const val CLIENT_ID = BuildConfig.COGNITO_CLIENT_ID
+
+    private val endpoint: String
+        get() = "https://cognito-idp.$REGION.amazonaws.com/"
+
+    /** Which code Cognito should send. */
+    enum class Channel(val challenge: String, val attribute: String) {
+        EMAIL("EMAIL_OTP", "email"),
+        SMS("SMS_OTP", "phone_number"),
+    }
+
+    /** What the caller should do next. The flow is a conversation, so the reply names the step. */
+    sealed interface Step {
+        /**
+         * A code was sent. [signUp] says which call confirms it, and [challengeName] is what
+         * Cognito asked for — passing it back unchanged is what makes the second call match.
+         */
+        data class CodeSent(
+            val identifier: String,
+            val channel: Channel,
+            val signUp: Boolean,
+            val challengeName: String? = null,
+            val session: String? = null,
+        ) : Step
+
+        data class SignedIn(val tokens: CognitoAuth.Tokens) : Step
+
+        data class Failed(val reason: Reason, val detail: String?) : Step
+    }
+
+    /**
+     * Failure reasons that need different words on screen.
+     *
+     * `USER_NOT_FOUND` and `ALREADY_EXISTS` are the two the flow branches on: the first means "sign
+     * up instead", the second means "sign in instead". Collapsing them into one message would leave
+     * the user stuck on a screen with no way forward.
+     */
+    enum class Reason {
+        USER_NOT_FOUND,
+        ALREADY_EXISTS,
+        CODE_WRONG,
+        CODE_EXPIRED,
+        RATE_LIMITED,
+        INVALID_INPUT,
+        NETWORK,
+        UNKNOWN,
+    }
+
+    val isConfigured: Boolean
+        get() = CLIENT_ID.isNotBlank()
+
+    /**
+     * Sends a code, whichever kind of account this is.
+     *
+     * One entry point for the button, because the user does not know or care whether they already
+     * have an account — the app finds out and takes the right path.
+     */
+    suspend fun requestCode(identifier: String, channel: Channel): Step =
+        when (val attempt = signIn(identifier, channel)) {
+            is Step.Failed ->
+                if (attempt.reason == Reason.USER_NOT_FOUND) signUp(identifier, channel) else attempt
+            else -> attempt
+        }
+
+    /** Re-sends for whichever path is in progress. */
+    suspend fun resendCode(identifier: String, channel: Channel, signUp: Boolean): Step =
+        if (signUp) signUpResend(identifier) else requestCode(identifier, channel)
+
+    /** Verifies the code by whichever call this account needs. */
+    suspend fun verifyCode(
+        identifier: String,
+        code: String,
+        channel: Channel,
+        signUp: Boolean,
+        challengeName: String?,
+        session: String?,
+    ): Step =
+        if (signUp) confirmSignUp(identifier, code, channel)
+        else respondToChallenge(identifier, code, session, channel, challengeName)
+
+    // --- Sign up ---------------------------------------------------------------------------
+
+    private suspend fun signUp(identifier: String, channel: Channel): Step =
+        call("SignUp", signUpBody(identifier, channel))
+
+    private suspend fun signUpResend(identifier: String): Step =
+        call(
+            "ResendConfirmationCode",
+            JSONObject().put("ClientId", CLIENT_ID).put("Username", identifier),
+        )
+
+    private suspend fun confirmSignUp(identifier: String, code: String, channel: Channel): Step {
+        val confirmed =
+            call(
+                "ConfirmSignUp",
+                JSONObject()
+                    .put("ClientId", CLIENT_ID)
+                    .put("Username", identifier)
+                    .put("ConfirmationCode", code),
+            )
+        if (confirmed is Step.Failed) return confirmed
+        // Straight into a session: making the user type the same code twice would be cruel.
+        return signIn(identifier, channel)
+    }
+
+    // --- Sign in ---------------------------------------------------------------------------
+
+    /** Starts a passwordless sign-in. `USER_AUTH` is the choice-based flow. */
+    private suspend fun signIn(identifier: String, channel: Channel): Step =
+        call(
+            "InitiateAuth",
+            JSONObject()
+                .put("ClientId", CLIENT_ID)
+                .put("AuthFlow", "USER_AUTH")
+                .put(
+                    "AuthParameters",
+                    JSONObject()
+                        .put("USERNAME", identifier)
+                        .put("PREFERRED_CHALLENGE", channel.challenge),
+                ),
+        )
+
+    private suspend fun respondToChallenge(
+        identifier: String,
+        code: String,
+        session: String?,
+        channel: Channel,
+        challengeName: String?,
+    ): Step =
+        call(
+            "RespondToAuthChallenge",
+            JSONObject()
+                .put("ClientId", CLIENT_ID)
+                // Cognito tells us which challenge it issued; echoing it back is what makes the
+                // answer land on the right challenge.
+                .put("ChallengeName", challengeName ?: channel.challenge)
+                .put(
+                    "ChallengeResponses",
+                    JSONObject()
+                        .put("USERNAME", identifier)
+                        .put(channel.challenge, code),
+                )
+                .apply { if (!session.isNullOrBlank()) put("Session", session) },
+        )
+
+    // --- Transport -------------------------------------------------------------------------
+
+    private fun signUpBody(identifier: String, channel: Channel): JSONObject {
+        // A password Cognito accepts but nobody knows: the account can only be entered by code.
+        val throwaway = java.util.UUID.randomUUID().toString() + "Aa1!"
+        return JSONObject()
+            .put("ClientId", CLIENT_ID)
+            .put("Username", identifier)
+            .put("Password", throwaway)
+            .put(
+                "UserAttributes",
+                JSONArray().put(JSONObject().put("Name", channel.attribute).put("Value", identifier)),
+            )
+    }
+
+    private suspend fun call(target: String, body: JSONObject): Step =
+        withContext(Dispatchers.IO) {
+            val connection =
+                (URL(endpoint).openConnection() as HttpURLConnection).apply {
+                    requestMethod = "POST"
+                    doOutput = true
+                    connectTimeout = 20_000
+                    readTimeout = 20_000
+                    setRequestProperty("Content-Type", "application/x-amz-json-1.1")
+                    setRequestProperty("X-Amz-Target", "AWSCognitoIdentityProviderService.$target")
+                }
+            try {
+                connection.outputStream.use { it.write(body.toString().toByteArray(Charsets.UTF_8)) }
+                val status = connection.responseCode
+                val stream = if (status in 200..299) connection.inputStream else connection.errorStream
+                val text = stream?.bufferedReader()?.use { it.readText() }.orEmpty()
+
+                if (status !in 200..299) return@withContext failureFrom(status, text, target)
+                parseSuccess(target, JSONObject(text), body)
+            } catch (error: Exception) {
+                Log.w(TAG, "$target failed: ${error.message}")
+                Step.Failed(Reason.NETWORK, error.message)
+            } finally {
+                connection.disconnect()
+            }
+        }
+
+    private fun parseSuccess(target: String, json: JSONObject, request: JSONObject): Step {
+        json.optJSONObject("AuthenticationResult")?.let { result ->
+            return Step.SignedIn(
+                CognitoAuth.Tokens(
+                    idToken = result.getString("IdToken"),
+                    accessToken = result.getString("AccessToken"),
+                    refreshToken = result.optString("RefreshToken").takeIf { it.isNotBlank() },
+                    expiresAtMillis =
+                        System.currentTimeMillis() + result.optLong("ExpiresIn", 3600L) * 1000L,
+                ),
+            )
+        }
+
+        val identifier = request.optString("Username")
+        val channel =
+            if (request.toString().contains("phone_number") || request.toString().contains("SMS_OTP")) {
+                Channel.SMS
+            } else {
+                Channel.EMAIL
+            }
+
+        val challenge = json.optString("ChallengeName")
+        if (challenge.isNotBlank()) {
+            return Step.CodeSent(
+                identifier = identifier,
+                channel = channel,
+                signUp = false,
+                challengeName = challenge,
+                session = json.optString("Session").takeIf { it.isNotBlank() },
+            )
+        }
+
+        return when (target) {
+            // Cognito returns UserConfirmed=false here and sends the code itself.
+            "SignUp" -> Step.CodeSent(identifier, channel, signUp = true)
+            "ResendConfirmationCode" ->
+                Step.CodeSent(identifier, channel, signUp = true)
+            "ConfirmSignUp" -> Step.CodeSent(identifier, channel, signUp = true)
+            else -> Step.Failed(Reason.UNKNOWN, "Unexpected response from Cognito")
+        }
+    }
+
+    private fun failureFrom(status: Int, text: String, target: String): Step {
+        val type =
+            runCatching { JSONObject(text).optString("__type") }
+                .getOrDefault("")
+                .substringAfterLast("#")
+        Log.w(TAG, "$target failed ($status): $type ${text.take(160)}")
+        val reason =
+            when {
+                type.contains("UserNotFoundException") -> Reason.USER_NOT_FOUND
+                type.contains("UsernameExistsException") -> Reason.ALREADY_EXISTS
+                type.contains("CodeMismatchException") -> Reason.CODE_WRONG
+                type.contains("ExpiredCodeException") -> Reason.CODE_EXPIRED
+                type.contains("TooManyRequests") || type.contains("LimitExceeded") ->
+                    Reason.RATE_LIMITED
+                type.contains("InvalidParameter") || type.contains("InvalidPassword") ->
+                    Reason.INVALID_INPUT
+                status >= 500 -> Reason.NETWORK
+                else -> Reason.UNKNOWN
+            }
+        return Step.Failed(reason, type.ifBlank { text.take(160) })
+    }
+}

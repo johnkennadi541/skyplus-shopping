@@ -12,7 +12,7 @@ import java.net.URL
  * Minimal AppSync GraphQL client: one HTTPS POST, with whichever credential is available.
  *
  * Two ways in, because the app has two kinds of user:
- * - **Signed in with Google** sends `Authorization: <Cognito ID token>`, which AppSync accepts
+ * - **Signed in with a code** sends `Authorization: <Cognito ID token>`, which AppSync accepts
  *   when the API is authorised by the user pool. This is the path that makes an account mean
  *   something.
  * - **No account** sends `x-api-key`, so the household-code flow keeps working for family members

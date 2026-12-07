@@ -1,9 +1,9 @@
 package com.skyplus.shopping
 
 import android.os.Bundle
+import com.skyplus.shopping.auth.CognitoNativeAuth
 import com.skyplus.shopping.auth.CognitoSignIn
 import com.skyplus.shopping.auth.AuthTokenStore
-import android.net.Uri
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.animation.Crossfade
@@ -50,6 +50,7 @@ import com.skyplus.shopping.data.ShoppingItem
 import com.skyplus.shopping.ui.Motion
 import com.skyplus.shopping.ui.ShoppingViewModel
 import com.skyplus.shopping.ui.motionDuration
+import com.skyplus.shopping.ui.screens.AuthScreen
 import com.skyplus.shopping.ui.screens.BudgetDialog
 import com.skyplus.shopping.ui.screens.ChatScreen
 import com.skyplus.shopping.ui.screens.ItemEditorDialog
@@ -72,22 +73,8 @@ private data class DuplicateDraft(
 
 class MainActivity : ComponentActivity() {
 
-    /**
-     * The Cognito redirect arrives as an intent, possibly while the app is already open (the
-     * browser comes back to a running task), so it is held here and read by the Compose tree rather
-     * than consumed once in onCreate and lost on the second attempt.
-     */
-    private val signInRedirect = mutableStateOf<Uri?>(null)
-
-    override fun onNewIntent(intent: Intent) {
-        super.onNewIntent(intent)
-        setIntent(intent)
-        signInRedirect.value = intent.data
-    }
-
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        signInRedirect.value = intent?.data
         setContent {
             SkyPlusShoppingTheme {
                 ShoppingRoot()
@@ -104,34 +91,11 @@ private fun ShoppingRoot(viewModel: ShoppingViewModel = viewModel()) {
     val snackbarHostState = remember { SnackbarHostState() }
     val context = LocalContext.current
 
-    // Cognito: one store, one scope, and a redirect that may arrive long after the browser opened.
+    // Cognito: one store, one scope, and a sheet that opens over whatever the user was doing.
     val tokenStore = remember { AuthTokenStore(context) }
     val scope = rememberCoroutineScope()
-    val redirect = signInRedirect.value
-
-    LaunchedEffect(redirect) {
-        if (redirect != null) {
-            // Consume it: a code works once, and exchanging it twice fails the second time.
-            signInRedirect.value = null
-            // Each failure says what to do about it, because the causes need different actions.
-            val message =
-                when (val result = CognitoSignIn.complete(context, tokenStore, redirect)) {
-                    is CognitoSignIn.Outcome.Success -> context.getString(R.string.signin_done)
-                    is CognitoSignIn.Outcome.Failed ->
-                        when (result.failure) {
-                            CognitoSignIn.Failure.ATTEMPT_EXPIRED ->
-                                context.getString(R.string.signin_error_expired)
-                            CognitoSignIn.Failure.REFUSED ->
-                                context.getString(R.string.signin_error_refused)
-                            CognitoSignIn.Failure.NETWORK ->
-                                context.getString(R.string.signin_error_network)
-                            CognitoSignIn.Failure.NOT_A_REDIRECT ->
-                                context.getString(R.string.signin_failed)
-                        }
-                }
-            snackbarHostState.showSnackbar(message = message, duration = SnackbarDuration.Long)
-        }
-    }
+    var showAuth by remember { mutableStateOf(false) }
+    var signedIn by remember { mutableStateOf(CognitoSignIn.isSignedIn(tokenStore)) }
 
     var selectedTab by rememberSaveable { mutableIntStateOf(0) }
     var showEditor by rememberSaveable { mutableStateOf(false) }
@@ -265,20 +229,12 @@ private fun ShoppingRoot(viewModel: ShoppingViewModel = viewModel()) {
                     onSaveName = viewModel::saveMemberName,
                     onSaveMobile = viewModel::setMobileNumber,
                     buildShareText = viewModel::buildShareText,
-                    isSignInAvailable = CognitoSignIn.isConfigured(),
-                    isSignedIn = tokenStore.tokens() != null,
-                    onSignIn = {
-                        val started = CognitoSignIn.start(context, tokenStore)
-                        if (!started) {
-                            scope.launch {
-                                snackbarHostState.showSnackbar(
-                                    message = context.getString(R.string.signin_failed)
-                                )
-                            }
-                        }
-                    },
+                    isSignInAvailable = CognitoNativeAuth.isConfigured,
+                    isSignedIn = signedIn,
+                    onSignIn = { showAuth = true },
                     onSignOut = {
                         CognitoSignIn.signOut(tokenStore)
+                        signedIn = false
                         scope.launch {
                             snackbarHostState.showSnackbar(
                                 message = context.getString(R.string.signin_out)
@@ -289,6 +245,22 @@ private fun ShoppingRoot(viewModel: ShoppingViewModel = viewModel()) {
             }
             }
         }
+    }
+
+    if (showAuth) {
+        AuthScreen(
+            store = tokenStore,
+            onClose = { showAuth = false },
+            onSignedIn = {
+                showAuth = false
+                signedIn = true
+                scope.launch {
+                    snackbarHostState.showSnackbar(
+                        message = context.getString(R.string.signin_done)
+                    )
+                }
+            }
+        )
     }
 
     if (showEditor) {

@@ -28,15 +28,6 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
-
-            <!-- Cognito sends the browser back here after Google sign-in. Without this filter the
-                 redirect lands on nothing and the user is left staring at a blank browser page. -->
-            <intent-filter>
-                <action android:name="android.intent.action.VIEW" />
-                <category android:name="android.intent.category.DEFAULT" />
-                <category android:name="android.intent.category.BROWSABLE" />
-                <data android:scheme="skyplus" android:host="callback" />
-            </intent-filter>
         </activity>
     </application>
 
