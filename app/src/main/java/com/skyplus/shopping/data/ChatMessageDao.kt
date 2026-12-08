@@ -23,8 +23,18 @@ interface ChatMessageDao {
     @Query("SELECT * FROM chat_messages WHERE householdId = :householdId")
     suspend fun getAll(householdId: String): List<ChatMessage>
 
-    @Query("UPDATE chat_messages SET isSynced = 1 WHERE id = :id")
+    /**
+     * Clears the failed mark as well as the pending flag.
+     *
+     * A message that finally goes up is no longer failed, and leaving the flag set would push
+     * isFailed = true to the other phone for a message that arrived perfectly well.
+     */
+    @Query("UPDATE chat_messages SET isSynced = 1, isFailed = 0 WHERE id = :id")
     suspend fun markSynced(id: String)
+
+    /** Records that this message could not be sent. It stays pending, so the next sync retries. */
+    @Query("UPDATE chat_messages SET isFailed = 1 WHERE id = :id")
+    suspend fun markFailed(id: String)
 
     @Upsert
     suspend fun upsert(message: ChatMessage)
