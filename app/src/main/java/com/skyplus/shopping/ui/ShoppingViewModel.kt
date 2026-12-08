@@ -1008,6 +1008,7 @@ class ShoppingViewModel(application: Application) : AndroidViewModel(application
                     ChatMessage(
                         householdId = current.householdCode,
                         senderName = current.memberName,
+                        text = "",
                         createdAt = System.currentTimeMillis(),
                         mediaType = MediaType.AUDIO,
                         mediaUrl = url,
