@@ -227,7 +227,17 @@ fun ProfileScreen(
                 )
                 when {
                     isSignedIn ->
-                        OutlinedButton(onClick = onSignOut, modifier = Modifier.fillMaxWidth()) {
+                        // An outlined button inherits the outline colour, which on this surface
+                        // rendered as dark blue on dark grey - present, unreadable, and easy to
+                        // mistake for a disabled control.
+                        OutlinedButton(
+                            onClick = onSignOut,
+                            modifier = Modifier.fillMaxWidth(),
+                            colors =
+                                ButtonDefaults.outlinedButtonColors(
+                                    contentColor = MaterialTheme.colorScheme.error
+                                )
+                        ) {
                             Text(stringResource(R.string.signin_out))
                         }
                     isSignInAvailable ->

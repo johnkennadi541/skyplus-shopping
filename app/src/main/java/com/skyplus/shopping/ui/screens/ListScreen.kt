@@ -400,7 +400,10 @@ private fun BudgetCard(state: ShoppingUiState, onEditBudget: () -> Unit) {
                 }
             }
 
-            Text(text = state.spent.asRupees(), style = MaterialTheme.typography.headlineMedium)
+            // The card is titled Budget, so its big number is the budget. It used to be the amount
+            // spent, unlabelled - which meant a card reading "Budget ... Rs 0.00" sat above a line
+            // reading "Remaining Rs 1,000.00". Both were right and together they read as a bug.
+            Text(text = state.budget.asRupees(), style = MaterialTheme.typography.headlineMedium)
 
             LinearProgressIndicator(
                 progress = { animatedProgress },
