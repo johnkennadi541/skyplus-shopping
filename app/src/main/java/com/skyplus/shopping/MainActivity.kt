@@ -315,6 +315,7 @@ private fun ShoppingRoot(
                     onOpenPlans = { showPlans = true },
                     onChatOpened = viewModel::markChatRead,
                     onSendPhoto = viewModel::sendPhoto,
+                    onSendVideo = viewModel::sendVideo,
                     photoUpload = photoUpload,
                     onDismissPhotoError = viewModel::clearPhotoUploadState
                 )
