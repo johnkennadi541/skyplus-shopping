@@ -75,6 +75,7 @@ jobs:
           SKYPLUS_KEY_PASSWORD: ${{ secrets.SKYPLUS_KEY_PASSWORD }}
           SKYPLUS_SYNC_ENDPOINT: ${{ secrets.SKYPLUS_SYNC_ENDPOINT }}
           SKYPLUS_SYNC_API_KEY: ${{ secrets.SKYPLUS_SYNC_API_KEY }}
+          SKYPLUS_MEDIA_UPLOAD_URL: ${{ secrets.SKYPLUS_MEDIA_UPLOAD_URL }}
         run: |
           GRADLE_ARGS=""
           if [ -n "$SKYPLUS_SYNC_ENDPOINT" ]; then
@@ -83,12 +84,25 @@ jobs:
           if [ -n "$SKYPLUS_SYNC_API_KEY" ]; then
             GRADLE_ARGS="$GRADLE_ARGS -Pskyplus.sync.apiKey=$SKYPLUS_SYNC_API_KEY"
           fi
+          if [ -n "$SKYPLUS_MEDIA_UPLOAD_URL" ]; then
+            GRADLE_ARGS="$GRADLE_ARGS -Pskyplus.media.uploadUrl=$SKYPLUS_MEDIA_UPLOAD_URL"
+          fi
           # The run number is the version: monotonic, unique, and visible on the phone.
           GRADLE_ARGS="$GRADLE_ARGS -Pskyplus.versionCode=${{ github.run_number }}"
           GRADLE_ARGS="$GRADLE_ARGS -Pskyplus.versionName=1.8.${{ github.run_number }}"
           # Tests first: the split arithmetic is the one place a silent mistake costs money.
           gradle :app:testDebugUnitTest --no-daemon --stacktrace $GRADLE_ARGS
           gradle :app:assembleDebug --no-daemon --stacktrace $GRADLE_ARGS
+
+      - name: Report media upload configuration
+        if: success()
+        run: |
+          BUILD_CONFIG=app/build/generated/source/buildConfig/debug/com/skyplus/shopping/BuildConfig.java
+          if grep -q 'MEDIA_UPLOAD_URL = ""' "$BUILD_CONFIG"; then
+            echo "Media upload: NOT configured - photo, video and voice notes will say so"
+          else
+            echo "Media upload: configured"
+          fi
 
       - name: Report cloud sync configuration
         if: success()

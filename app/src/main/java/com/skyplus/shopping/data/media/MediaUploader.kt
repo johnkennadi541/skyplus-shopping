@@ -75,7 +75,7 @@ class HttpMediaUploader(
             doOutput = true
             connectTimeout = connectTimeoutMillis
             readTimeout = readTimeoutMillis
-            setRequestProperty("Content-Type", "multipart/form-data; boundary=$boundary")
+            setRequestProperty("Content-Type", MultipartBody.contentType(boundary))
             runCatching { authTokenProvider() }.getOrNull()?.let {
                 setRequestProperty("Authorization", it)
             }
@@ -83,22 +83,15 @@ class HttpMediaUploader(
 
         try {
             DataOutputStream(connection.outputStream).use { out ->
-                fun write(text: String) = out.write(text.toByteArray(Charsets.UTF_8))
-
-                write("--$boundary\r\n")
-                write("Content-Disposition: form-data; name=\"file\"; filename=\"$fileName\"\r\n")
-                write("Content-Type: $mimeType\r\n\r\n")
-
-                // Chunked so progress is real rather than a spinner that means nothing.
-                val chunk = 16 * 1024
-                var written = 0
-                while (written < bytes.size) {
-                    val end = minOf(written + chunk, bytes.size)
-                    out.write(bytes, written, end - written)
-                    written = end
-                    onProgress(written.toFloat() / bytes.size.toFloat())
-                }
-                write("\r\n--$boundary--\r\n")
+                // The body shape lives in MultipartBody so it can be tested without a server.
+                MultipartBody.write(
+                    boundary = boundary,
+                    fileName = fileName,
+                    mimeType = mimeType,
+                    bytes = bytes,
+                    sink = { part -> out.write(part) },
+                    onProgress = onProgress
+                )
                 out.flush()
             }
 
@@ -109,10 +102,8 @@ class HttpMediaUploader(
             }
 
             val body = connection.inputStream.bufferedReader().use { it.readText() }
-            val url = runCatching { JSONObject(body).optString("url") }.getOrNull()
-            if (url.isNullOrBlank()) {
-                throw SyncException("Upload succeeded but returned no url")
-            }
+            val url = MultipartBody.parseUrl(body)
+                ?: throw SyncException("Upload succeeded but returned no url")
             url
         } catch (error: SyncException) {
             throw error
