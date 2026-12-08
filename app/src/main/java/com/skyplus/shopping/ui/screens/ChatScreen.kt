@@ -26,6 +26,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -70,6 +71,7 @@ fun ChatScreen(
     var actionTarget by remember { mutableStateOf<ChatMessage?>(null) }
     var convertedNotice by remember { mutableStateOf<String?>(null) }
     val listState = rememberLazyListState()
+    val context = LocalContext.current
     val motion = motionDuration(Motion.NORMAL)
 
     LaunchedEffect(convertedNotice) {
@@ -280,10 +282,24 @@ fun ChatScreen(
                 }) { Text(stringResource(R.string.chat_convert_item)) }
             },
             dismissButton = {
-                TextButton(onClick = {
-                    onDelete(message)
-                    actionTarget = null
-                }) { Text(stringResource(R.string.chat_delete)) }
+                Row {
+                    // Copy first: it is the harmless action, and the one people reach for when a
+                    // message contains an address or a price they need elsewhere.
+                    TextButton(onClick = {
+                        val clipboard =
+                            context.getSystemService(android.content.Context.CLIPBOARD_SERVICE)
+                                as android.content.ClipboardManager
+                        clipboard.setPrimaryClip(
+                            android.content.ClipData.newPlainText("message", message.text)
+                        )
+                        actionTarget = null
+                    }) { Text(stringResource(R.string.chat_copy)) }
+
+                    TextButton(onClick = {
+                        onDelete(message)
+                        actionTarget = null
+                    }) { Text(stringResource(R.string.chat_delete)) }
+                }
             }
         )
     }
