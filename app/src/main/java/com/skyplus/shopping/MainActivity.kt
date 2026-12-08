@@ -140,6 +140,16 @@ private fun ShoppingRoot(
         }
     }
 
+    val notice by viewModel.notice.collectAsStateWithLifecycle()
+
+    LaunchedEffect(notice) {
+        val text = notice
+        if (text != null) {
+            snackbarHostState.showSnackbar(message = text, duration = SnackbarDuration.Short)
+            viewModel.consumeNotice()
+        }
+    }
+
     LaunchedEffect(undoAction) {
         val action = undoAction
         if (action != null) {
@@ -271,6 +281,7 @@ private fun ShoppingRoot(
                     onEditBudget = { showBudgetDialog = true },
                     onQuickAdd = viewModel::quickAdd,
                     onAddStaple = viewModel::addStapleToList,
+                    onAddAllStaples = viewModel::addAllStaplesToList,
                     onSyncNow = viewModel::syncNow,
                     onQuantityChange = viewModel::changeQuantity,
                     onImport = viewModel::importItems

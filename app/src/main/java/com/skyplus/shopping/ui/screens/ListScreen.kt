@@ -61,6 +61,7 @@ fun ListScreen(
     onEditBudget: () -> Unit,
     onQuickAdd: (String) -> Unit,
     onAddStaple: (StapleItem) -> Unit,
+    onAddAllStaples: () -> Unit = {},
     onSyncNow: () -> Unit,
     onQuantityChange: (ShoppingItem, Boolean) -> Unit,
     onImport: (String) -> Unit
@@ -189,11 +190,20 @@ fun ListScreen(
         if (state.staples.isNotEmpty()) {
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(SkySpacing.xs)) {
-                    Text(
-                        text = stringResource(R.string.staples_title),
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = stringResource(R.string.staples_title),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        TextButton(onClick = onAddAllStaples) {
+                            Text(stringResource(R.string.staples_add_all))
+                        }
+                    }
                     FlowRow(
                         horizontalArrangement = Arrangement.spacedBy(SkySpacing.sm),
                         verticalArrangement = Arrangement.spacedBy(SkySpacing.xs)
