@@ -243,20 +243,7 @@ fun ChatScreen(
                         onRetry = { onRetryMessage(message) },
                         onLongPress = { actionTarget = message },
                         onOpenMedia = {
-                            if (message.mediaType == com.skyplus.shopping.data.media.MediaType.AUDIO) {
-                    VoiceBubble(
-                        url = message.mediaUrl,
-                        durationMs = message.durationMs,
-                        isPlaying = voicePlayback.messageId == message.id && voicePlayback.isPlaying,
-                        progress = if (voicePlayback.messageId == message.id) {
-                            voicePlayback.progress
-                        } else {
-                            0f
-                        },
-                        onToggle = { onToggleVoice(message.id, message.mediaUrl) }
-                    )
-                }
-                if (message.mediaType == com.skyplus.shopping.data.media.MediaType.VIDEO) {
+                            if (message.mediaType == com.skyplus.shopping.data.media.MediaType.VIDEO) {
                                 playerUrl = message.mediaUrl
                             } else {
                                 viewerUrl = message.mediaUrl
@@ -664,6 +651,19 @@ private fun MessageBubble(
                         onTap = onOpenMedia
                     )
                 }
+                if (message.mediaType == com.skyplus.shopping.data.media.MediaType.AUDIO) {
+                    VoiceBubble(
+                        url = message.mediaUrl,
+                        durationMs = message.durationMs,
+                        isPlaying = voicePlayback.messageId == message.id && voicePlayback.isPlaying,
+                        progress = if (voicePlayback.messageId == message.id) {
+                            voicePlayback.progress
+                        } else {
+                            0f
+                        },
+                        onToggle = { onToggleVoice(message.id, message.mediaUrl) }
+                    )
+                }
                 if (message.text.isNotBlank()) {
                     Text(text = message.text, style = MaterialTheme.typography.bodyMedium)
                 }
@@ -964,7 +964,7 @@ private fun VoiceBubble(
                 )
             } else {
                 Icon(
-                    imageVector = Icons.Filled.PlayArrow,
+                    imageVector = Icons.Rounded.PlayArrow,
                     contentDescription = stringResource(R.string.voice_play)
                 )
             }
