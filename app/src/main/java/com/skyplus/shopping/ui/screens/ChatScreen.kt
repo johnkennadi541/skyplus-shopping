@@ -82,6 +82,42 @@ fun ChatScreen(
     var input by rememberSaveable { mutableStateOf("") }
     var attached by remember { mutableStateOf<ShoppingItem?>(null) }
     var showAttachDialog by remember { mutableStateOf(false) }
+    val cameraContext = LocalContext.current
+
+    val takePhoto = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.TakePicture()
+    ) { saved ->
+        val file = pendingPhoto
+        pendingPhoto = null
+        // A cancel leaves an empty file behind; delete it rather than letting the cache fill.
+        if (saved && file != null) {
+            val uri = androidx.core.content.FileProvider.getUriForFile(
+                cameraContext,
+                cameraContext.packageName + ".fileprovider",
+                file
+            )
+            onSendPhoto(uri)
+        } else {
+            com.skyplus.shopping.data.media.CameraFiles.discard(file)
+        }
+    }
+
+    val recordVideo = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.CaptureVideo()
+    ) { saved ->
+        val file = pendingVideo
+        pendingVideo = null
+        if (saved && file != null) {
+            val uri = androidx.core.content.FileProvider.getUriForFile(
+                cameraContext,
+                cameraContext.packageName + ".fileprovider",
+                file
+            )
+            onSendVideo(uri)
+        } else {
+            com.skyplus.shopping.data.media.CameraFiles.discard(file)
+        }
+    }
     var viewerUrl by remember { mutableStateOf<String?>(null) }
     val photoPicker = androidx.activity.compose.rememberLauncherForActivityResult(
         androidx.activity.result.contract.ActivityResultContracts.GetContent()
@@ -90,6 +126,10 @@ fun ChatScreen(
         androidx.activity.result.contract.ActivityResultContracts.GetContent()
     ) { uri -> if (uri != null) onSendVideo(uri) }
     var playerUrl by remember { mutableStateOf<String?>(null) }
+    // The file the camera app is writing into, held so a cancel can delete it.
+    var pendingPhoto by remember { mutableStateOf<java.io.File?>(null) }
+    var pendingVideo by remember { mutableStateOf<java.io.File?>(null) }
+    var captureError by remember { mutableStateOf<String?>(null) }
     var actionTarget by remember { mutableStateOf<ChatMessage?>(null) }
     var convertedNotice by remember { mutableStateOf<String?>(null) }
     val listState = rememberLazyListState()
@@ -243,6 +283,23 @@ fun ChatScreen(
                 onSend = onSend
             )
 
+            captureError?.let { message ->
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = SkySpacing.sm),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = message,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.error,
+                        modifier = Modifier.weight(1f)
+                    )
+                    TextButton(onClick = { captureError = null }) { Text("OK") }
+                }
+            }
+
             when (photoUpload) {
                 is com.skyplus.shopping.data.media.PhotoUploadState.Uploading -> {
                     val percent = (photoUpload as com.skyplus.shopping.data.media.PhotoUploadState.Uploading)
@@ -322,6 +379,40 @@ fun ChatScreen(
             title = { Text(stringResource(R.string.chat_attach_title)) },
             text = {
                 Column {
+                    TextButton(
+                        onClick = {
+                            showAttachDialog = false
+                            val capture = com.skyplus.shopping.data.media.CameraFiles.newCapture(
+                                cameraContext,
+                                com.skyplus.shopping.data.media.CameraFiles
+                                    .photoFileName(System.currentTimeMillis())
+                            )
+                            if (capture != null) {
+                                pendingPhoto = capture.first
+                                takePhoto.launch(capture.second)
+                            } else {
+                                captureError = "The camera could not be opened"
+                            }
+                        },
+                        modifier = Modifier.fillMaxWidth()
+                    ) { Text(stringResource(R.string.chat_take_photo)) }
+                    TextButton(
+                        onClick = {
+                            showAttachDialog = false
+                            val capture = com.skyplus.shopping.data.media.CameraFiles.newCapture(
+                                cameraContext,
+                                com.skyplus.shopping.data.media.CameraFiles
+                                    .videoFileName(System.currentTimeMillis())
+                            )
+                            if (capture != null) {
+                                pendingVideo = capture.first
+                                recordVideo.launch(capture.second)
+                            } else {
+                                captureError = "The camera could not be opened"
+                            }
+                        },
+                        modifier = Modifier.fillMaxWidth()
+                    ) { Text(stringResource(R.string.chat_record_video)) }
                     TextButton(
                         onClick = {
                             showAttachDialog = false
