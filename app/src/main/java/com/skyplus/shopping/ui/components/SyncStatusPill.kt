@@ -32,7 +32,9 @@ fun SyncStatusPill(
 ) {
     val label =
         when {
-            !state.cloudEnabled -> stringResource(R.string.sync_local_only)
+            // Readiness first: an app with no backend credentials is offline on purpose, and a red
+            // "failed" pill for that is a lie the user cannot act on.
+            !state.syncReady -> stringResource(R.string.sync_local_only)
             state.isSyncing -> stringResource(R.string.sync_running)
             state.lastSyncError != null -> stringResource(R.string.sync_failed)
             state.pendingSyncCount > 0 ->
