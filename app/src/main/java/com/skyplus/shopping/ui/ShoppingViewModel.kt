@@ -107,6 +107,8 @@ data class ShoppingUiState(
     val notificationSound: String = "default",
     val members: List<HouseholdMember> = emptyList(),
     val biometricLock: Boolean = false,
+    /** Whether this build can actually reach a backend. Off is a state, not a failure. */
+    val syncReady: Boolean = false,
     val expenses: List<Expense> = emptyList(),
     val sharesByExpense: Map<String, List<ExpenseShare>> = emptyMap(),
     val plans: List<Plan> = emptyList(),
@@ -418,6 +420,7 @@ class ShoppingViewModel(application: Application) : AndroidViewModel(application
             themeMode = profile.themeMode,
             notificationSound = profile.notificationSound,
             biometricLock = profile.lock,
+            syncReady = syncEngine.isConfigured,
             pendingSyncCount = extras.pendingSync,
             isSyncing = sync.isSyncing,
             lastSyncedAt = sync.lastSyncedAt,
@@ -590,9 +593,10 @@ class ShoppingViewModel(application: Application) : AndroidViewModel(application
     private suspend fun performSync() {
         if (syncState.value.isSyncing) return
         if (!syncEngine.isConfigured) {
-            syncState.value = syncState.value.copy(
-                lastError = "Cloud sync is not configured"
-            )
+            // Deliberately no error. Nothing failed: sync is switched off because the build has no
+            // backend credentials. Calling that a failure sent people looking for a network fault
+            // that was never there.
+            syncState.value = syncState.value.copy(isSyncing = false, lastError = null)
             return
         }
 
@@ -611,7 +615,7 @@ class ShoppingViewModel(application: Application) : AndroidViewModel(application
 
             SyncResult.NotConfigured -> syncState.value = syncState.value.copy(
                 isSyncing = false,
-                lastError = "Cloud sync is not configured"
+                lastError = null
             )
         }
     }

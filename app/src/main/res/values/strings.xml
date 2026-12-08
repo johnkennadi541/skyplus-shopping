@@ -155,7 +155,7 @@
     <string name="estimate_title">Estimated time</string>
     <string name="estimate_value">~%1$d min shop</string>
     <string name="estimate_hint">%1$d items · %2$d categories</string>
-    <string name="sync_local_only">Cloud sync off</string>
+    <string name="sync_local_only">Saved on this phone · cloud sync not set up</string>
     <string name="sync_pending">%1$d changes not synced</string>
     <string name="sync_ready">Sync ready</string>
     <string name="undo">Undo</string>
