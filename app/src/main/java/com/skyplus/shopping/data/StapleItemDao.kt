@@ -17,6 +17,9 @@ interface StapleItemDao {
     @Query("DELETE FROM staple_items WHERE id = :id")
     suspend fun delete(id: String)
 
+    @Query("SELECT * FROM staple_items WHERE householdId = :householdId")
+    suspend fun getAll(householdId: String): List<StapleItem>
+
     @Query("SELECT * FROM staple_items WHERE isSynced = 0")
     suspend fun getPending(): List<StapleItem>
 

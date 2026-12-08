@@ -32,6 +32,8 @@ data class ShoppingItem(
     val householdId: String = "",
     val createdAt: Long = System.currentTimeMillis(),
     val updatedAt: Long = System.currentTimeMillis(),
+    /** The server's own stamp for the last write it accepted. 0 until this row has been up. */
+    val serverUpdatedAt: Long = 0,
     val isDeleted: Boolean = false,
     val isSynced: Boolean = false
 ) {

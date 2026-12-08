@@ -18,7 +18,9 @@ data class StapleItem(
     val unit: String = ShoppingUnit.PCS.key,
     val category: String = ShoppingCategory.PANTRY.key,
     val createdAt: Long = System.currentTimeMillis(),
-    val isSynced: Boolean = false
+    val isSynced: Boolean = false,
+    /** The server's own stamp for the last write it accepted. 0 until this row has been up. */
+    val serverUpdatedAt: Long = 0
 )
 
 /**

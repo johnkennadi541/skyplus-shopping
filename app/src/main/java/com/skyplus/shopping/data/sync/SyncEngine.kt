@@ -149,8 +149,15 @@ class SyncEngine(
             // The list query may return other households' rows, so keep only ours.
             if (row.householdId.isNotBlank() && row.householdId != householdId) continue
             val local = localById[row.id]
-            val keepLocal = local != null && !local.isSynced && local.updatedAt >= row.updatedAt
-            if (!keepLocal) {
+            val decision = SyncMerge.decide(
+                localExists = local != null,
+                localSynced = local?.isSynced ?: true,
+                localUpdatedAt = local?.updatedAt ?: 0L,
+                localServerUpdatedAt = local?.serverUpdatedAt ?: 0L,
+                remoteUpdatedAt = row.updatedAt,
+                remoteServerUpdatedAt = row.serverUpdatedAt,
+            )
+            if (decision == SyncMerge.Decision.TAKE_REMOTE) {
                 itemDao.upsert(row)
                 count++
             }
@@ -174,9 +181,18 @@ class SyncEngine(
             val row = remote.optJSONObject(index)?.toChatMessage() ?: continue
             if (row.householdId.isNotBlank() && row.householdId != householdId) continue
             val local = localById[row.id]
-            val keepLocal = local != null && !local.isSynced
-            if (!keepLocal) {
-                chatDao.upsert(row)
+            val decision = SyncMerge.decide(
+                localExists = local != null,
+                localSynced = local?.isSynced ?: true,
+                localUpdatedAt = local?.createdAt ?: 0L,
+                localServerUpdatedAt = local?.serverUpdatedAt ?: 0L,
+                remoteUpdatedAt = row.createdAt,
+                remoteServerUpdatedAt = row.serverUpdatedAt,
+            )
+            if (decision == SyncMerge.Decision.TAKE_REMOTE) {
+                // The receipt is the one thing a merge must not erase: a message read on this phone
+                // would otherwise look unread again because the other phone edited something.
+                chatDao.upsert(row.copy(readBy = SyncMerge.mergedReadBy(local?.readBy ?: "", row.readBy)))
                 count++
             }
         }
@@ -193,12 +209,27 @@ class SyncEngine(
             ?.optJSONArray("listStapleItems")
             ?: return 0
 
+        val localById = stapleDao.getAll(householdId).associateBy { it.id }
         var count = 0
         for (index in 0 until remote.length()) {
             val row = remote.optJSONObject(index)?.toStapleItem() ?: continue
             if (row.householdId.isNotBlank() && row.householdId != householdId) continue
-            stapleDao.upsert(row)
-            count++
+            val local = localById[row.id]
+            // Staples used to be overwritten unconditionally, so a staple edited on this phone while
+            // offline was replaced by the server's older copy the moment the network came back.
+            val decision = SyncMerge.decide(
+                localExists = local != null,
+                localSynced = local?.isSynced ?: true,
+                // Staples carry no updatedAt, so createdAt is the only change time there is.
+                localUpdatedAt = local?.createdAt ?: 0L,
+                localServerUpdatedAt = local?.serverUpdatedAt ?: 0L,
+                remoteUpdatedAt = row.createdAt,
+                remoteServerUpdatedAt = row.serverUpdatedAt,
+            )
+            if (decision == SyncMerge.Decision.TAKE_REMOTE) {
+                stapleDao.upsert(row)
+                count++
+            }
         }
         return count
     }

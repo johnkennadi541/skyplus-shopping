@@ -19,7 +19,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         PlanOption::class,
         PlanVote::class
     ],
-    version = 7,
+    version = 8,
     exportSchema = false
 )
 abstract class ShoppingDatabase : RoomDatabase() {
@@ -66,6 +66,23 @@ abstract class ShoppingDatabase : RoomDatabase() {
          * Additive: three new tables, nothing altered. A household that never makes a plan sees
          * nothing different.
          */
+        /**
+         * Adds the server's own revision stamp to the three synced tables.
+         *
+         * Additive, and every existing row starts at 0 - which reads correctly as "the server has
+         * never confirmed this row", because until now it never had a way to say so.
+         */
+        private val MIGRATION_7_8: Migration =
+            object : Migration(7, 8) {
+                override fun migrate(db: SupportSQLiteDatabase) {
+                    listOf("shopping_items", "staple_items", "chat_messages").forEach { table ->
+                        db.execSQL(
+                            "ALTER TABLE `$table` ADD COLUMN `serverUpdatedAt` INTEGER NOT NULL DEFAULT 0"
+                        )
+                    }
+                }
+            }
+
         private val MIGRATION_6_7: Migration =
             object : Migration(6, 7) {
                 override fun migrate(db: SupportSQLiteDatabase) {
@@ -210,7 +227,9 @@ abstract class ShoppingDatabase : RoomDatabase() {
                     // Pre-release only: no real user data exists yet, so a schema
                     // change wipes and rebuilds. The first Play Store release must
                     // replace this with written migrations.
-                    .addMigrations(MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7)
+                    .addMigrations(
+                        MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8
+                    )
                     .fallbackToDestructiveMigration()
                     .build()
                     .also { instance = it }
