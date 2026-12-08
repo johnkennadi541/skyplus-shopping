@@ -103,7 +103,6 @@ fun ChatScreen(
         if (granted) {
             if (!onStartRecording()) captureError = "The microphone could not be opened"
         } else {
-            // Said once, politely, and never repeated as a dialog.
             micDenied = true
         }
     }
@@ -160,7 +159,6 @@ fun ChatScreen(
     // A receipt is recorded because the conversation is on screen, and only then.
     LaunchedEffect(Unit) { onChatOpened() }
 
-    // The sound must stop when the screen does, not when the player is collected.
     DisposableEffect(Unit) { onDispose { onReleasePlayer() } }
     val context = LocalContext.current
     val motion = motionDuration(Motion.NORMAL)
@@ -247,7 +245,6 @@ fun ChatScreen(
                         onOpenMedia = {
                             if (message.mediaType == com.skyplus.shopping.data.media.MediaType.AUDIO) {
                     VoiceBubble(
-                        messageId = message.id,
                         url = message.mediaUrl,
                         durationMs = message.durationMs,
                         isPlaying = voicePlayback.messageId == message.id && voicePlayback.isPlaying,
@@ -322,72 +319,6 @@ fun ChatScreen(
                 attached = attached,
                 onSend = onSend
             )
-
-            when (recording) {
-                is com.skyplus.shopping.data.media.RecordingState.Recording -> {
-                    val elapsed = (recording as com.skyplus.shopping.data.media.RecordingState.Recording)
-                        .elapsedMs
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = SkySpacing.sm),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(SkySpacing.sm)
-                    ) {
-                        Text(
-                            text = com.skyplus.shopping.data.media.VoiceRules.recordingLabel(elapsed),
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.error
-                        )
-                        Text(
-                            text = stringResource(R.string.voice_recording),
-                            style = MaterialTheme.typography.labelSmall,
-                            modifier = Modifier.weight(1f)
-                        )
-                        TextButton(onClick = onCancelRecording) {
-                            Text(stringResource(R.string.voice_cancel))
-                        }
-                        Button(onClick = onStopRecording) {
-                            Text(stringResource(R.string.voice_send))
-                        }
-                    }
-                }
-                is com.skyplus.shopping.data.media.RecordingState.Failed -> {
-                    val message = (recording as com.skyplus.shopping.data.media.RecordingState.Failed)
-                        .message
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = SkySpacing.sm),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            text = message,
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.error,
-                            modifier = Modifier.weight(1f)
-                        )
-                        TextButton(onClick = onClearRecordingError) { Text("OK") }
-                    }
-                }
-                else -> Unit
-            }
-
-            if (micDenied) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = SkySpacing.sm),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = stringResource(R.string.voice_permission_denied),
-                        style = MaterialTheme.typography.labelSmall,
-                        modifier = Modifier.weight(1f)
-                    )
-                    TextButton(onClick = { micDenied = false }) { Text("OK") }
-                }
-            }
 
             captureError?.let { message ->
                 Row(
@@ -472,7 +403,7 @@ fun ChatScreen(
                     enabled = recording !is com.skyplus.shopping.data.media.RecordingState.Recording
                 ) {
                     Icon(
-                        Icons.Filled.Mic,
+                        painter = androidx.compose.ui.res.painterResource(R.drawable.ic_mic),
                         contentDescription = stringResource(R.string.voice_record)
                     )
                 }
@@ -1006,14 +937,12 @@ private fun VideoThumb(
 }
 
 /**
- * A voice note: play/pause, a progress bar, and how long it runs.
+ * A voice note: play/pause, progress, duration.
  *
- * Only one plays at a time because the player is shared, not per bubble. Two clips over each other is
- * the bug that always follows a player owned by each bubble.
+ * The player is shared rather than one per bubble, so two clips can never play over each other.
  */
 @Composable
 private fun VoiceBubble(
-    messageId: String,
     url: String,
     durationMs: Long,
     isPlaying: Boolean,
@@ -1028,12 +957,17 @@ private fun VoiceBubble(
         horizontalArrangement = Arrangement.spacedBy(SkySpacing.sm)
     ) {
         IconButton(onClick = onToggle, enabled = url.isNotBlank()) {
-            Icon(
-                imageVector = if (isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow,
-                contentDescription = stringResource(
-                    if (isPlaying) R.string.voice_pause else R.string.voice_play
+            if (isPlaying) {
+                Icon(
+                    painter = androidx.compose.ui.res.painterResource(R.drawable.ic_pause),
+                    contentDescription = stringResource(R.string.voice_pause)
                 )
-            )
+            } else {
+                Icon(
+                    imageVector = Icons.Filled.PlayArrow,
+                    contentDescription = stringResource(R.string.voice_play)
+                )
+            }
         }
         LinearProgressIndicator(
             progress = { progress },
