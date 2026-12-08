@@ -1,9 +1,18 @@
 package com.skyplus.shopping.ui
 
 import android.app.Application
+import com.skyplus.shopping.BuildConfig
+import android.net.Uri
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.skyplus.shopping.R
+import com.skyplus.shopping.data.media.HttpMediaUploader
+import com.skyplus.shopping.data.media.MediaType
+import com.skyplus.shopping.data.media.MediaUploader
+import com.skyplus.shopping.data.media.NotConfiguredUploader
+import com.skyplus.shopping.data.media.PhotoCompressor
+import com.skyplus.shopping.data.media.PhotoUploadState
+import com.skyplus.shopping.data.sync.SyncException
 import com.skyplus.shopping.data.ChatMessage
 import com.skyplus.shopping.data.Expense
 import com.skyplus.shopping.data.ExpenseShare
@@ -185,6 +194,8 @@ data class ShoppingUiState(
 
 class ShoppingViewModel(application: Application) : AndroidViewModel(application) {
 
+    private val appContext: android.content.Context = application.applicationContext
+
     private data class Base(
         val budget: Double,
         val member: String,
@@ -249,6 +260,20 @@ class ShoppingViewModel(application: Application) : AndroidViewModel(application
         chatDao = chatDao,
         stapleDao = stapleDao
     )
+
+    /** Progress for the photo being sent, so the composer can show it. */
+    private val photoUploadState = MutableStateFlow<PhotoUploadState>(PhotoUploadState.Idle)
+    val photoUpload: StateFlow<PhotoUploadState> = photoUploadState.asStateFlow()
+
+    /** Photo upload, configured from the build or absent. The UI asks before offering the action. */
+    val mediaUploader: MediaUploader = if (BuildConfig.MEDIA_UPLOAD_URL.isNotBlank()) {
+        HttpMediaUploader(
+            endpoint = BuildConfig.MEDIA_UPLOAD_URL,
+            authTokenProvider = { com.skyplus.shopping.auth.CognitoSignIn.validIdToken(tokenStore) }
+        )
+    } else {
+        NotConfiguredUploader()
+    }
 
     private data class SyncUiState(
         val isSyncing: Boolean = false,
@@ -777,6 +802,56 @@ class ShoppingViewModel(application: Application) : AndroidViewModel(application
      * The message is not recreated: it keeps its id, its position in the conversation and its time.
      * A retry that produced a second copy of the same message would be worse than the failure.
      */
+    /**
+     * Sends a photo: compress, upload, then create the message.
+     *
+     * In that order, and the message is only created once the upload has a URL. A message that
+     * appears before its file exists would show a broken image to everyone else and look, from this
+     * phone, like it had worked.
+     */
+    fun sendPhoto(uri: Uri, caption: String = "") {
+        val current = uiState.value
+        viewModelScope.launch {
+            photoUploadState.value = PhotoUploadState.Uploading(0f)
+            try {
+                val compressed = PhotoCompressor.compress(appContext, uri)
+                    ?: throw SyncException("That photo could not be read")
+                val name = "photo-" + System.currentTimeMillis() + ".jpg"
+                val url = mediaUploader.upload(
+                    bytes = compressed.bytes,
+                    fileName = name,
+                    mimeType = compressed.mimeType,
+                    onProgress = { progress -> photoUploadState.value = PhotoUploadState.Uploading(progress) }
+                )
+                chatRepository.send(
+                    ChatMessage(
+                        householdId = current.householdCode,
+                        senderName = current.memberName,
+                        text = caption,
+                        createdAt = System.currentTimeMillis(),
+                        mediaType = MediaType.IMAGE,
+                        mediaUrl = url,
+                        thumbnailUrl = url,
+                        mediaName = name,
+                        mediaMimeType = compressed.mimeType,
+                        mediaSize = compressed.bytes.size.toLong()
+                    )
+                )
+                photoUploadState.value = PhotoUploadState.Idle
+                scheduleSync()
+            } catch (error: Exception) {
+                // The message is not created, so there is nothing half-sent to explain.
+                photoUploadState.value = PhotoUploadState.Failed(
+                    error.message ?: "The photo could not be sent"
+                )
+            }
+        }
+    }
+
+    fun clearPhotoUploadState() {
+        photoUploadState.value = PhotoUploadState.Idle
+    }
+
     fun retryMessage(message: ChatMessage) {
         viewModelScope.launch {
             chatRepository.send(message.copy(isFailed = false))

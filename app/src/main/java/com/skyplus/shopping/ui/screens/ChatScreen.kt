@@ -43,6 +43,13 @@ import com.skyplus.shopping.data.ShoppingItem
 import com.skyplus.shopping.ui.Motion
 import com.skyplus.shopping.ui.components.SyncStatusPill
 import com.skyplus.shopping.ui.formatQuantity
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
 import com.skyplus.shopping.ui.unitLabelRes
 import com.skyplus.shopping.ui.ShoppingUiState
 import com.skyplus.shopping.ui.motionDuration
@@ -63,12 +70,20 @@ fun ChatScreen(
     onSyncNow: () -> Unit = {},
     onOpenPlans: () -> Unit = {},
     onChatOpened: () -> Unit = {},
+    onSendPhoto: (android.net.Uri) -> Unit = {},
+    photoUpload: com.skyplus.shopping.data.media.PhotoUploadState =
+        com.skyplus.shopping.data.media.PhotoUploadState.Idle,
+    onDismissPhotoError: () -> Unit = {},
     onDelete: (ChatMessage) -> Unit,
     onConvert: (ChatMessage) -> Unit
 ) {
     var input by rememberSaveable { mutableStateOf("") }
     var attached by remember { mutableStateOf<ShoppingItem?>(null) }
     var showAttachDialog by remember { mutableStateOf(false) }
+    var viewerUrl by remember { mutableStateOf<String?>(null) }
+    val photoPicker = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.GetContent()
+    ) { uri -> if (uri != null) onSendPhoto(uri) }
     var actionTarget by remember { mutableStateOf<ChatMessage?>(null) }
     var convertedNotice by remember { mutableStateOf<String?>(null) }
     val listState = rememberLazyListState()
@@ -131,13 +146,33 @@ fun ChatScreen(
                     )
                 }
             } else {
-                items(state.chatMessages, key = { it.id }) { message ->
+                val ordered = state.chatMessages
+                itemsIndexed(ordered, key = { _, m -> m.id }) { index, message ->
+                    val previous = ordered.getOrNull(index - 1)
+                    // A date divider whenever the day changes, so a long conversation has a spine.
+                    if (previous == null || !sameDay(previous.createdAt, message.createdAt)) {
+                        Text(
+                            text = dayLabel(message.createdAt),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = SkySpacing.sm)
+                        )
+                    }
                     MessageBubble(
                         message = message,
                         isMine = message.senderName == state.memberName,
+                        // The name is printed once per run of messages from the same person: a
+                        // header on every bubble is noise, and no header at all loses who spoke.
+                        showSender = previous == null ||
+                            previous.senderName != message.senderName ||
+                            !sameDay(previous.createdAt, message.createdAt),
                         modifier = Modifier.animateItem(),
                         onRetry = { onRetryMessage(message) },
-                        onLongPress = { actionTarget = message }
+                        onLongPress = { actionTarget = message },
+                        onOpenMedia = { viewerUrl = message.mediaUrl }
                     )
                 }
             }
@@ -196,6 +231,48 @@ fun ChatScreen(
                 onSend = onSend
             )
 
+            when (photoUpload) {
+                is com.skyplus.shopping.data.media.PhotoUploadState.Uploading -> {
+                    val percent = (photoUpload as com.skyplus.shopping.data.media.PhotoUploadState.Uploading)
+                        .progress
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = SkySpacing.sm),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(SkySpacing.sm)
+                    ) {
+                        LinearProgressIndicator(
+                            progress = { percent },
+                            modifier = Modifier.weight(1f)
+                        )
+                        Text(
+                            text = stringResource(R.string.chat_uploading, (percent * 100).toInt()),
+                            style = MaterialTheme.typography.labelSmall
+                        )
+                    }
+                }
+                is com.skyplus.shopping.data.media.PhotoUploadState.Failed -> {
+                    val message = (photoUpload as com.skyplus.shopping.data.media.PhotoUploadState.Failed)
+                        .message
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = SkySpacing.sm),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = message,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.error,
+                            modifier = Modifier.weight(1f)
+                        )
+                        TextButton(onClick = onDismissPhotoError) { Text("OK") }
+                    }
+                }
+                else -> Unit
+            }
+
             Row(verticalAlignment = Alignment.CenterVertically) {
                 IconButton(onClick = { showAttachDialog = true }) {
                     Icon(
@@ -232,6 +309,16 @@ fun ChatScreen(
             onDismissRequest = { showAttachDialog = false },
             title = { Text(stringResource(R.string.chat_attach_title)) },
             text = {
+                Column {
+                    TextButton(
+                        onClick = {
+                            showAttachDialog = false
+                            photoPicker.launch("image/*")
+                        },
+                        modifier = Modifier.fillMaxWidth()
+                    ) { Text(stringResource(R.string.chat_send_photo)) }
+                    HorizontalDivider()
+                }
                 if (candidates.isEmpty()) {
                     Text(stringResource(R.string.list_empty_to_buy))
                 } else {
@@ -271,6 +358,23 @@ fun ChatScreen(
                 }
             }
         )
+    }
+
+    viewerUrl?.let { url ->
+        androidx.compose.ui.window.Dialog(
+            onDismissRequest = { viewerUrl = null },
+            properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)
+        ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(androidx.compose.ui.graphics.Color.Black)
+                    .clickable { viewerUrl = null },
+                contentAlignment = Alignment.Center
+            ) {
+                RemotePhoto(url = url, contentDescription = stringResource(R.string.chat_photo), onTap = {})
+            }
+        }
     }
 
     actionTarget?.let { message ->
@@ -314,9 +418,11 @@ fun ChatScreen(
 private fun MessageBubble(
     message: ChatMessage,
     isMine: Boolean,
+    showSender: Boolean = true,
     modifier: Modifier = Modifier,
     onRetry: () -> Unit = {},
-    onLongPress: () -> Unit
+    onLongPress: () -> Unit,
+    onOpenMedia: () -> Unit = {}
 ) {
     Row(
         modifier = Modifier.fillMaxWidth(),
@@ -334,13 +440,31 @@ private fun MessageBubble(
             )
         ) {
             Column(modifier = Modifier.padding(SkySpacing.md)) {
+                if (showSender && !isMine) {
+                    Text(
+                        text = message.senderName,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                }
                 if (message.isStatus) {
                     Text(
                         text = stringResource(R.string.chat_status_heading),
                         style = MaterialTheme.typography.labelSmall
                     )
                 }
-                Text(text = message.text, style = MaterialTheme.typography.bodyMedium)
+                if (message.mediaType == com.skyplus.shopping.data.media.MediaType.IMAGE &&
+                    message.mediaUrl.isNotBlank()
+                ) {
+                    RemotePhoto(
+                        url = message.mediaUrl,
+                        contentDescription = stringResource(R.string.chat_photo),
+                        onTap = onOpenMedia
+                    )
+                }
+                if (message.text.isNotBlank()) {
+                    Text(text = message.text, style = MaterialTheme.typography.bodyMedium)
+                }
                 if (message.hasLinkedItem) {
                     Text(
                         text = stringResource(R.string.chat_attached_to, message.linkedItemName),
@@ -496,6 +620,71 @@ private fun MessageTickIndicator(tick: MessageTick, onRetry: () -> Unit) {
                     )
                 }
             }
+        }
+    }
+}
+
+/** True when two timestamps fall on the same calendar day. */
+private fun sameDay(a: Long, b: Long): Boolean {
+    val first = java.util.Calendar.getInstance().apply { timeInMillis = a }
+    val second = java.util.Calendar.getInstance().apply { timeInMillis = b }
+    return first.get(java.util.Calendar.YEAR) == second.get(java.util.Calendar.YEAR) &&
+        first.get(java.util.Calendar.DAY_OF_YEAR) == second.get(java.util.Calendar.DAY_OF_YEAR)
+}
+
+/** "Today", "Yesterday", or a date. A divider that says 09/12/2026 every time helps nobody. */
+private fun dayLabel(millis: Long): String {
+    val now = java.util.Calendar.getInstance()
+    val then = java.util.Calendar.getInstance().apply { timeInMillis = millis }
+    val sameYear = now.get(java.util.Calendar.YEAR) == then.get(java.util.Calendar.YEAR)
+    return when {
+        sameDay(millis, System.currentTimeMillis()) -> "Today"
+        sameDay(millis, System.currentTimeMillis() - 86_400_000L) -> "Yesterday"
+        sameYear -> java.text.SimpleDateFormat("d MMM", Locale.getDefault()).format(Date(millis))
+        else -> java.text.SimpleDateFormat("d MMM yyyy", Locale.getDefault()).format(Date(millis))
+    }
+}
+
+/**
+ * A photo in a bubble, decoded off the main thread.
+ *
+ * Deliberately not a library: one bitmap, one size, no cache. Coil would be a dependency and a few
+ * megabytes for something a shopping list needs exactly once per photo.
+ */
+@Composable
+private fun RemotePhoto(url: String, contentDescription: String, onTap: () -> Unit) {
+    val context = LocalContext.current
+    var bitmap by remember(url) { mutableStateOf<android.graphics.Bitmap?>(null) }
+    LaunchedEffect(url) {
+        bitmap = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            runCatching {
+                java.net.URL(url).openStream().use { android.graphics.BitmapFactory.decodeStream(it) }
+            }.getOrNull()
+        }
+    }
+    val image = bitmap
+    if (image != null) {
+        androidx.compose.foundation.Image(
+            bitmap = image.asImageBitmap(),
+            contentDescription = contentDescription,
+            contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+            modifier = Modifier
+                .padding(top = SkySpacing.xs)
+                .size(width = 220.dp, height = 160.dp)
+                .clip(MaterialTheme.shapes.medium)
+                .clickable(onClick = onTap)
+        )
+    } else {
+        // A placeholder rather than nothing: an empty space reads as a broken message.
+        Box(
+            modifier = Modifier
+                .padding(top = SkySpacing.xs)
+                .size(width = 220.dp, height = 160.dp)
+                .clip(MaterialTheme.shapes.medium)
+                .background(MaterialTheme.colorScheme.surfaceVariant),
+            contentAlignment = Alignment.Center
+        ) {
+            CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
         }
     }
 }

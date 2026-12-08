@@ -19,7 +19,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         PlanOption::class,
         PlanVote::class
     ],
-    version = 8,
+    version = 9,
     exportSchema = false
 )
 abstract class ShoppingDatabase : RoomDatabase() {
@@ -72,6 +72,23 @@ abstract class ShoppingDatabase : RoomDatabase() {
          * Additive, and every existing row starts at 0 - which reads correctly as "the server has
          * never confirmed this row", because until now it never had a way to say so.
          */
+        /**
+         * Adds the media columns to chat. All additive and all defaulted, so every existing message
+         * stays a plain text message.
+         */
+        private val MIGRATION_8_9: Migration =
+            object : Migration(8, 9) {
+                override fun migrate(db: SupportSQLiteDatabase) {
+                    db.execSQL("ALTER TABLE `chat_messages` ADD COLUMN `mediaType` TEXT NOT NULL DEFAULT ''")
+                    db.execSQL("ALTER TABLE `chat_messages` ADD COLUMN `mediaUrl` TEXT NOT NULL DEFAULT ''")
+                    db.execSQL("ALTER TABLE `chat_messages` ADD COLUMN `thumbnailUrl` TEXT NOT NULL DEFAULT ''")
+                    db.execSQL("ALTER TABLE `chat_messages` ADD COLUMN `mediaName` TEXT NOT NULL DEFAULT ''")
+                    db.execSQL("ALTER TABLE `chat_messages` ADD COLUMN `mediaMimeType` TEXT NOT NULL DEFAULT ''")
+                    db.execSQL("ALTER TABLE `chat_messages` ADD COLUMN `mediaSize` INTEGER NOT NULL DEFAULT 0")
+                    db.execSQL("ALTER TABLE `chat_messages` ADD COLUMN `durationMs` INTEGER NOT NULL DEFAULT 0")
+                }
+            }
+
         private val MIGRATION_7_8: Migration =
             object : Migration(7, 8) {
                 override fun migrate(db: SupportSQLiteDatabase) {
@@ -228,7 +245,7 @@ abstract class ShoppingDatabase : RoomDatabase() {
                     // change wipes and rebuilds. The first Play Store release must
                     // replace this with written migrations.
                     .addMigrations(
-                        MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8
+                        MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9
                     )
                     .fallbackToDestructiveMigration()
                     .build()
