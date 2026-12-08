@@ -153,7 +153,7 @@
 
     <!-- Estimate + sync + undo -->
     <string name="estimate_title">Estimated time</string>
-    <string name="estimate_value">About %1$d min</string>
+    <string name="estimate_value">~%1$d min shop</string>
     <string name="estimate_hint">%1$d items · %2$d categories</string>
     <string name="sync_local_only">Cloud sync off</string>
     <string name="sync_pending">%1$d changes not synced</string>
@@ -281,6 +281,13 @@
     <string name="plans_decided">Decided</string>
     <string name="plans_open">Plans</string>
     <string name="close">Close</string>
+    <string name="sync_reason_auth">Your sign-in has expired. Sign in again and the changes will go up.</string>
+    <string name="sync_reason_network">No connection to the server. Your changes are saved here and will go up when the phone is online.</string>
+    <string name="sync_reason_server">The server could not be reached. Nothing is lost — try again in a minute.</string>
+    <string name="sync_reason_conflict">Someone else changed the same item. Try again and the latest version wins.</string>
+    <string name="sync_reason_unknown">Sync did not complete. Nothing is lost; the details below name the cause.</string>
+    <string name="sync_last_attempt">Showing the last attempt. Tap Retry to try again.</string>
+    <string name="estimate_label">Shop time</string>
     <string name="sync_details_title">Sync details</string>
     <string name="sync_retry">Retry</string>
     <string name="sync_no_error">No errors.</string>
