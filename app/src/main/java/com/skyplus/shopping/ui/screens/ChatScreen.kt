@@ -248,7 +248,9 @@ fun ChatScreen(
                             } else {
                                 viewerUrl = message.mediaUrl
                             }
-                        }
+                        },
+                        voicePlayback = voicePlayback,
+                        onToggleVoice = onToggleVoice
                     )
                 }
             }
@@ -603,7 +605,10 @@ private fun MessageBubble(
     modifier: Modifier = Modifier,
     onRetry: () -> Unit = {},
     onLongPress: () -> Unit,
-    onOpenMedia: () -> Unit = {}
+    onOpenMedia: () -> Unit = {},
+    voicePlayback: com.skyplus.shopping.data.media.VoicePlayer.State =
+        com.skyplus.shopping.data.media.VoicePlayer.State(),
+    onToggleVoice: (String, String) -> Unit = { _, _ -> }
 ) {
     Row(
         modifier = Modifier.fillMaxWidth(),
