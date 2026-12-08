@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Only the folder this app writes captures into. Nothing else is exposed, so the provider cannot be
+  used to hand another app a database or a preferences file by guessing a path.
+-->
+<paths>
+    <cache-path name="captures" path="captures/" />
+</paths>
