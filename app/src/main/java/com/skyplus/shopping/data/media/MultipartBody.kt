@@ -81,6 +81,11 @@ object MultipartBody {
      * The endpoint answers `{"url": "https://..."}`. Anything else is reported as a contract
      * mismatch rather than stored as a message pointing nowhere.
      */
-    fun parseUrl(body: String): String? =
-        runCatching { org.json.JSONObject(body).optString("url") }.getOrNull()?.takeIf { it.isNotBlank() }
+    fun parseUrl(body: String): String? {
+        // Deliberately not org.json: in a JVM unit test that class is an Android stub that throws,
+        // so a parser built on it cannot be tested at all. The reply is one key, and a regex reads
+        // it without pretending to be a full JSON parser.
+        val match = Regex("\"url\"\\s*:\\s*\"([^\"]+)\"").find(body) ?: return null
+        return match.groupValues.getOrNull(1)?.takeIf { it.isNotBlank() }
+    }
 }
