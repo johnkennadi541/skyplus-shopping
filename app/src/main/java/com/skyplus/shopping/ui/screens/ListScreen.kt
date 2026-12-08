@@ -264,10 +264,30 @@ fun ListScreen(
             onDismissRequest = { showSyncDetails = false },
             title = { Text(stringResource(R.string.sync_details_title)) },
             text = {
-                Text(
-                    text = error ?: stringResource(R.string.sync_no_error),
-                    style = MaterialTheme.typography.bodySmall
-                )
+                Column(verticalArrangement = Arrangement.spacedBy(SkySpacing.sm)) {
+                    // A sentence first, then the raw text. "HTTP 401" tells the person nothing;
+                    // "your sign-in expired" tells them what to do about it.
+                    Text(
+                        text =
+                            if (error == null) stringResource(R.string.sync_no_error)
+                            else stringResource(syncReasonRes(error)),
+                        style = MaterialTheme.typography.bodyMedium
+                    )
+                    if (error != null) {
+                        Text(
+                            text = error.take(200),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    if (state.lastSyncedAt > 0L) {
+                        Text(
+                            text = stringResource(R.string.sync_last_attempt),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
             },
             confirmButton = {
                 TextButton(onClick = {
@@ -748,4 +768,25 @@ private fun ImportDialog(
             TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) }
         }
     )
+}
+
+/**
+ * Turns whatever the sync layer recorded into a sentence a person can act on.
+ *
+ * The raw text is still shown underneath, because when this mapping is wrong the raw text is the
+ * only way to find out - and a wrong friendly message is worse than a correct technical one.
+ */
+private fun syncReasonRes(error: String): Int {
+    val text = error.lowercase()
+    return when {
+        "401" in text || "unauthor" in text || "token" in text ->
+            R.string.sync_reason_auth
+        "timeout" in text || "unable to resolve" in text || "connect" in text ||
+            "network" in text || "unknownhost" in text ->
+            R.string.sync_reason_network
+        "500" in text || "502" in text || "503" in text || "server" in text ->
+            R.string.sync_reason_server
+        "conflict" in text -> R.string.sync_reason_conflict
+        else -> R.string.sync_reason_unknown
+    }
 }
