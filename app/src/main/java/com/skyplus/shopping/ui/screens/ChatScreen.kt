@@ -82,6 +82,11 @@ fun ChatScreen(
     var input by rememberSaveable { mutableStateOf("") }
     var attached by remember { mutableStateOf<ShoppingItem?>(null) }
     var showAttachDialog by remember { mutableStateOf(false) }
+    // Declared before the launchers: their callbacks read these, and a local must exist first.
+    var pendingPhoto by remember { mutableStateOf<java.io.File?>(null) }
+    var pendingVideo by remember { mutableStateOf<java.io.File?>(null) }
+    var captureError by remember { mutableStateOf<String?>(null) }
+
     val cameraContext = LocalContext.current
 
     val takePhoto = androidx.activity.compose.rememberLauncherForActivityResult(
@@ -126,10 +131,7 @@ fun ChatScreen(
         androidx.activity.result.contract.ActivityResultContracts.GetContent()
     ) { uri -> if (uri != null) onSendVideo(uri) }
     var playerUrl by remember { mutableStateOf<String?>(null) }
-    // The file the camera app is writing into, held so a cancel can delete it.
-    var pendingPhoto by remember { mutableStateOf<java.io.File?>(null) }
-    var pendingVideo by remember { mutableStateOf<java.io.File?>(null) }
-    var captureError by remember { mutableStateOf<String?>(null) }
+
     var actionTarget by remember { mutableStateOf<ChatMessage?>(null) }
     var convertedNotice by remember { mutableStateOf<String?>(null) }
     val listState = rememberLazyListState()
