@@ -12,6 +12,7 @@ import com.skyplus.shopping.data.ChatRepository
 import com.skyplus.shopping.data.HouseholdCodes
 import com.skyplus.shopping.data.ListParser
 import com.skyplus.shopping.data.SettingsStore
+import com.skyplus.shopping.data.toShoppingItem
 import com.skyplus.shopping.data.ShoppingCategory
 import com.skyplus.shopping.data.ShoppingDatabase
 import com.skyplus.shopping.data.ShoppingItem
