@@ -62,6 +62,7 @@ fun ChatScreen(
     onRetryMessage: (ChatMessage) -> Unit = {},
     onSyncNow: () -> Unit = {},
     onOpenPlans: () -> Unit = {},
+    onChatOpened: () -> Unit = {},
     onDelete: (ChatMessage) -> Unit,
     onConvert: (ChatMessage) -> Unit
 ) {
@@ -71,6 +72,9 @@ fun ChatScreen(
     var actionTarget by remember { mutableStateOf<ChatMessage?>(null) }
     var convertedNotice by remember { mutableStateOf<String?>(null) }
     val listState = rememberLazyListState()
+
+    // A receipt is recorded because the conversation is on screen, and only then.
+    LaunchedEffect(Unit) { onChatOpened() }
     val context = LocalContext.current
     val motion = motionDuration(Motion.NORMAL)
 

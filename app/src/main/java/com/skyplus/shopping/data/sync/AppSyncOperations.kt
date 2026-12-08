@@ -18,7 +18,7 @@ object AppSyncOperations {
         "mutation PutItem(\$input: ShoppingItemInput!) { putShoppingItem(input: \$input) { id updatedAt } }"
 
     const val LIST_CHAT =
-        "query ListChat(\$householdId: ID!) { listChatMessages(householdId: \$householdId) { id householdId senderName text linkedItemId linkedItemName isStatus createdAt isDeleted } }"
+        "query ListChat(\$householdId: ID!) { listChatMessages(householdId: \$householdId) { id householdId senderName text linkedItemId linkedItemName isStatus readBy isFailed createdAt isDeleted } }"
 
     const val PUT_CHAT =
         "mutation PutChat(\$input: ChatMessageInput!) { putChatMessage(input: \$input) { id createdAt } }"
@@ -88,6 +88,10 @@ fun ChatMessage.toGraphQlInput(): JSONObject = JSONObject().apply {
     put("linkedItemId", linkedItemId)
     put("linkedItemName", linkedItemName)
     put("isStatus", isStatus)
+    // Both are optional in the schema, so an older backend ignores them rather than rejecting the
+    // write. They are what makes a read receipt and a failed send travel between phones.
+    put("readBy", readBy)
+    put("isFailed", isFailed)
     put("createdAt", createdAt / MILLIS_PER_SECOND)
     put("isDeleted", isDeleted)
 }
@@ -100,6 +104,10 @@ fun JSONObject.toChatMessage(): ChatMessage = ChatMessage(
     linkedItemId = optString("linkedItemId", ""),
     linkedItemName = optString("linkedItemName", ""),
     isStatus = optBoolean("isStatus", false),
+    // Absent on rows written before these fields existed: the defaults keep the tick honest
+    // instead of claiming a message was read when nobody ever said so.
+    readBy = optString("readBy", ""),
+    isFailed = optBoolean("isFailed", false),
     createdAt = optLong("createdAt", 0L) * MILLIS_PER_SECOND,
     isDeleted = optBoolean("isDeleted", false),
     isSynced = true
