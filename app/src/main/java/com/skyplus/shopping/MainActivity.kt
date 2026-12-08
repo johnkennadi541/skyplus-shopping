@@ -142,6 +142,8 @@ private fun ShoppingRoot(
 
     val notice by viewModel.notice.collectAsStateWithLifecycle()
     val photoUpload by viewModel.photoUpload.collectAsStateWithLifecycle()
+    val recording by viewModel.recording.collectAsStateWithLifecycle()
+    val voicePlayback by viewModel.voicePlayer.playback.collectAsStateWithLifecycle()
 
     LaunchedEffect(notice) {
         val text = notice
@@ -317,7 +319,15 @@ private fun ShoppingRoot(
                     onSendPhoto = viewModel::sendPhoto,
                     onSendVideo = viewModel::sendVideo,
                     photoUpload = photoUpload,
-                    onDismissPhotoError = viewModel::clearPhotoUploadState
+                    onDismissPhotoError = viewModel::clearPhotoUploadState,
+                    recording = recording,
+                    voicePlayback = voicePlayback,
+                    onStartRecording = viewModel::startRecording,
+                    onStopRecording = viewModel::stopAndSendRecording,
+                    onCancelRecording = viewModel::cancelRecording,
+                    onClearRecordingError = viewModel::clearRecordingError,
+                    onToggleVoice = viewModel.voicePlayer::toggle,
+                    onReleasePlayer = viewModel.voicePlayer::release
                 )
 
                 2 ->
