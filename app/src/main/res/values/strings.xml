@@ -89,6 +89,15 @@
     <string name="summary_by_category">By category</string>
 
     <!-- Profile -->
+    <string name="share_with_qr">Share with QR code</string>
+    <string name="profile_no_name">Add your name</string>
+    <string name="greeting_anonymous_morning">Good morning</string>
+    <string name="greeting_anonymous_afternoon">Good afternoon</string>
+    <string name="greeting_anonymous_evening">Good evening</string>
+    <string name="greeting_morning">Good morning, %1$s</string>
+    <string name="greeting_afternoon">Good afternoon, %1$s</string>
+    <string name="greeting_evening">Good evening, %1$s</string>
+    <string name="greeting_anonymous">Good %1$s</string>
     <string name="profile_title">Profile</string>
     <string name="mobile_number">Mobile number</string>
     <string name="mobile_hint">10-digit number</string>
@@ -131,6 +140,7 @@
     <string name="chat_attach_item">Attach an item</string>
     <string name="chat_attach_title">Which item?</string>
     <string name="chat_convert_item">Add to list</string>
+    <string name="chat_copy">Copy</string>
     <string name="chat_delete">Delete message</string>
     <string name="chat_attached_to">Item: %1$s</string>
     <string name="chat_status_heading">Quick status</string>

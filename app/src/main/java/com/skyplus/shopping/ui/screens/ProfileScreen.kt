@@ -1,11 +1,13 @@
 package com.skyplus.shopping.ui.screens
 
 import android.content.Intent
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.Image
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.graphics.asImageBitmap
@@ -46,6 +48,10 @@ fun ProfileScreen(
     var name by rememberSaveable(state.memberName) { mutableStateOf(state.memberName) }
     var mobile by rememberSaveable(state.mobileNumber) { mutableStateOf(state.mobileNumber) }
     var saved by rememberSaveable { mutableStateOf(false) }
+    // Read mode by default. An editable field that is always open makes a finished profile look
+    // unfinished, and leaves the user unsure whether their name was ever saved.
+    var editing by rememberSaveable(state.memberName) { mutableStateOf(state.memberName.isBlank()) }
+    var showQr by rememberSaveable { mutableStateOf(false) }
     val context = LocalContext.current
     val isMobileValid = mobile.isEmpty() || mobile.length == 10
 
@@ -61,16 +67,25 @@ fun ProfileScreen(
             style = MaterialTheme.typography.headlineSmall
         )
 
-        OutlinedTextField(
-            value = name,
-            onValueChange = { input ->
-                name = input.take(30)
-                saved = false
-            },
-            label = { Text(stringResource(R.string.profile_display_name)) },
-            singleLine = true,
-            modifier = Modifier.fillMaxWidth()
-        )
+        if (!editing) {
+            ProfileHeader(
+                name = state.memberName.ifBlank { stringResource(R.string.profile_no_name) },
+                account = accountIdentifier,
+                verified = accountIsVerified,
+                onEdit = { editing = true }
+            )
+        } else {
+            OutlinedTextField(
+                value = name,
+                onValueChange = { input ->
+                    name = input.take(30)
+                    saved = false
+                },
+                label = { Text(stringResource(R.string.profile_display_name)) },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth()
+            )
+        }
 
         if (accountIsVerified && accountIdentifier.isNotBlank()) {
             // The account is the source of truth: Cognito has already proved the user controls this
@@ -113,15 +128,20 @@ fun ProfileScreen(
             )
         }
 
-        Button(
-            onClick = {
-                onSaveName(name)
-                onSaveMobile(mobile)
-                saved = true
-            },
-            enabled = name.isNotBlank() && isMobileValid,
-            modifier = Modifier.fillMaxWidth()
-        ) { Text(stringResource(R.string.save)) }
+        if (editing) {
+            Button(
+                onClick = {
+                    onSaveName(name)
+                    onSaveMobile(mobile)
+                    saved = true
+                    // Collapse back to the card: saving should end the edit, not leave the user
+                    // wondering whether it took.
+                    editing = false
+                },
+                enabled = name.isNotBlank() && isMobileValid,
+                modifier = Modifier.fillMaxWidth()
+            ) { Text(stringResource(R.string.save)) }
+        }
 
         if (saved) {
             Text(
@@ -296,26 +316,10 @@ fun ProfileScreen(
                     }
                 }
 
-                // The QR carries the same six characters, so it is not a secret - it is a faster
-                // way to hand them to someone standing next to you.
-                val qr = remember(state.householdCode) {
-                    if (state.householdCode.isBlank()) null
-                    else HouseholdQr.bitmap(state.householdCode, 512)
-                }
-                qr?.let {
-                    Image(
-                        bitmap = it.asImageBitmap(),
-                        contentDescription = stringResource(R.string.qr_household_description),
-                        modifier = Modifier
-                            .size(180.dp)
-                            .align(Alignment.CenterHorizontally)
-                    )
-                    Text(
-                        text = stringResource(R.string.qr_scan_hint),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
+                // The QR is not shown here any more. A code sitting open on the profile screen is
+                // a screen someone can photograph across a room, and it pushed everything else
+                // down. It opens on request instead.
+                Spacer(Modifier.height(SkySpacing.xs))
 
                 Text(
                     text = stringResource(R.string.household_created),
@@ -325,18 +329,44 @@ fun ProfileScreen(
             }
         }
 
-        OutlinedButton(
-            onClick = {
-                val intent = Intent(Intent.ACTION_SEND).apply {
-                    type = "text/plain"
-                    putExtra(Intent.EXTRA_TEXT, buildShareText())
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(SkySpacing.sm)
+        ) {
+            OutlinedButton(
+                onClick = { showQr = true },
+                modifier = Modifier.weight(1f)
+            ) { Text(stringResource(R.string.share_with_qr)) }
+
+            OutlinedButton(
+                onClick = {
+                    val intent = Intent(Intent.ACTION_SEND).apply {
+                        type = "text/plain"
+                        putExtra(Intent.EXTRA_TEXT, buildShareText())
+                    }
+                    context.startActivity(
+                        Intent.createChooser(intent, context.getString(R.string.share_sheet_title))
+                    )
+                },
+                modifier = Modifier.weight(1f)
+            ) { Text(stringResource(R.string.share_list)) }
+        }
+
+        if (showQr) {
+            QrDialog(
+                code = state.householdCode,
+                onDismiss = { showQr = false },
+                onShare = {
+                    val intent = Intent(Intent.ACTION_SEND).apply {
+                        type = "text/plain"
+                        putExtra(Intent.EXTRA_TEXT, buildShareText())
+                    }
+                    context.startActivity(
+                        Intent.createChooser(intent, context.getString(R.string.share_sheet_title))
+                    )
                 }
-                context.startActivity(
-                    Intent.createChooser(intent, context.getString(R.string.share_sheet_title))
-                )
-            },
-            modifier = Modifier.fillMaxWidth()
-        ) { Text(stringResource(R.string.share_list)) }
+            )
+        }
 
         if (!state.cloudEnabled) {
             Card(
@@ -367,4 +397,114 @@ fun ProfileScreen(
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
     }
+}
+
+/**
+ * The profile as it reads once it is set: a name, a verified account, and one way to change either.
+ *
+ * Read mode exists because an always-open text field makes a finished profile look unfinished — the
+ * user cannot tell whether what they typed months ago was ever saved.
+ */
+@Composable
+private fun ProfileHeader(
+    name: String,
+    account: String,
+    verified: Boolean,
+    onEdit: () -> Unit,
+) {
+    Card(modifier = Modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier.padding(SkySpacing.lg),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(SkySpacing.md),
+        ) {
+            // Initials rather than a photo: there is no upload, and a grey circle with two letters
+            // is honest about that.
+            Surface(
+                shape = MaterialTheme.shapes.large,
+                color = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(56.dp),
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Text(
+                        text = initialsOf(name),
+                        style = MaterialTheme.typography.titleLarge,
+                        color = MaterialTheme.colorScheme.onPrimary,
+                    )
+                }
+            }
+            Column(modifier = Modifier.weight(1f)) {
+                Text(text = name, style = MaterialTheme.typography.titleMedium)
+                if (account.isNotBlank()) {
+                    Text(
+                        text = account,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                if (verified) {
+                    Text(
+                        text = stringResource(R.string.profile_verified),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.secondary
+                    )
+                }
+            }
+            TextButton(onClick = onEdit) { Text(stringResource(R.string.edit)) }
+        }
+    }
+}
+
+/** "John Kennadi" becomes "JK"; one word becomes its first letter; nothing becomes "?". */
+private fun initialsOf(name: String): String {
+    val parts = name.trim().split(' ').filter { it.isNotBlank() }
+    return when {
+        parts.isEmpty() -> "?"
+        parts.size == 1 -> parts.first().take(1).uppercase()
+        else -> (parts.first().take(1) + parts.last().take(1)).uppercase()
+    }
+}
+
+/** The QR on request: big enough to scan, with the code and a share action beside it. */
+@Composable
+private fun QrDialog(code: String, onDismiss: () -> Unit, onShare: () -> Unit) {
+    val qr = remember(code) {
+        if (code.isBlank()) null else HouseholdQr.bitmap(code, 512)
+    }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.share_with_qr)) },
+        text = {
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(SkySpacing.md),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                qr?.let {
+                    Image(
+                        bitmap = it.asImageBitmap(),
+                        contentDescription = stringResource(R.string.qr_household_description),
+                        modifier = Modifier.size(220.dp)
+                    )
+                }
+                Text(
+                    text = code,
+                    style = MaterialTheme.typography.headlineSmall,
+                    color = MaterialTheme.colorScheme.primary
+                )
+                Text(
+                    text = stringResource(R.string.qr_scan_hint),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center
+                )
+            }
+        },
+        confirmButton = {
+            Button(onClick = onShare) { Text(stringResource(R.string.share_list)) }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.close)) }
+        },
+    )
 }

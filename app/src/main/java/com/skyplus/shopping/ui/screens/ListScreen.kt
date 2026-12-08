@@ -83,13 +83,16 @@ fun ListScreen(
         verticalArrangement = Arrangement.spacedBy(SkySpacing.sm)
     ) {
         item {
-            OutlinedTextField(
-                value = state.query,
-                onValueChange = onQuery,
-                leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
-                placeholder = { Text(stringResource(R.string.search_hint)) },
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth()
+            Text(
+                // Time-based, and it falls back to a bare greeting rather than "Good morning, ",
+                // which reads like a bug.
+                text =
+                    if (state.memberName.isBlank()) {
+                        stringResource(partOfDayRes())
+                    } else {
+                        stringResource(greetingRes(), state.memberName)
+                    },
+                style = MaterialTheme.typography.headlineSmall
             )
         }
 
@@ -133,6 +136,19 @@ fun ListScreen(
         }
 
         item { BudgetCard(state = state, onEditBudget = onEditBudget) }
+
+        // Search sits below the overview: the top of the screen answers "how am I doing", and the
+        // search answers "where is that item" - a question asked second.
+        item {
+            OutlinedTextField(
+                value = state.query,
+                onValueChange = onQuery,
+                leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
+                placeholder = { Text(stringResource(R.string.search_hint)) },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth()
+            )
+        }
 
         item {
             StatusRow(
@@ -791,5 +807,26 @@ private fun syncReasonRes(error: String): Int {
             R.string.sync_reason_server
         "conflict" in text -> R.string.sync_reason_conflict
         else -> R.string.sync_reason_unknown
+    }
+}
+
+/** Morning before noon, afternoon until six, evening after. */
+@Composable
+private fun greetingRes(): Int {
+    val hour = java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY)
+    return when {
+        hour < 12 -> R.string.greeting_morning
+        hour < 18 -> R.string.greeting_afternoon
+        else -> R.string.greeting_evening
+    }
+}
+
+@Composable
+private fun partOfDayRes(): Int {
+    val hour = java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY)
+    return when {
+        hour < 12 -> R.string.greeting_anonymous_morning
+        hour < 18 -> R.string.greeting_anonymous_afternoon
+        else -> R.string.greeting_anonymous_evening
     }
 }
