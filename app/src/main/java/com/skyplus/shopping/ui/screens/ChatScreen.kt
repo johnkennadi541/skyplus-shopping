@@ -71,6 +71,7 @@ fun ChatScreen(
     onOpenPlans: () -> Unit = {},
     onChatOpened: () -> Unit = {},
     onSendPhoto: (android.net.Uri) -> Unit = {},
+    onSendVideo: (android.net.Uri) -> Unit = {},
     photoUpload: com.skyplus.shopping.data.media.PhotoUploadState =
         com.skyplus.shopping.data.media.PhotoUploadState.Idle,
     onDismissPhotoError: () -> Unit = {},
@@ -84,6 +85,10 @@ fun ChatScreen(
     val photoPicker = androidx.activity.compose.rememberLauncherForActivityResult(
         androidx.activity.result.contract.ActivityResultContracts.GetContent()
     ) { uri -> if (uri != null) onSendPhoto(uri) }
+    val videoPicker = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.GetContent()
+    ) { uri -> if (uri != null) onSendVideo(uri) }
+    var playerUrl by remember { mutableStateOf<String?>(null) }
     var actionTarget by remember { mutableStateOf<ChatMessage?>(null) }
     var convertedNotice by remember { mutableStateOf<String?>(null) }
     val listState = rememberLazyListState()
@@ -172,7 +177,13 @@ fun ChatScreen(
                         modifier = Modifier.animateItem(),
                         onRetry = { onRetryMessage(message) },
                         onLongPress = { actionTarget = message },
-                        onOpenMedia = { viewerUrl = message.mediaUrl }
+                        onOpenMedia = {
+                            if (message.mediaType == com.skyplus.shopping.data.media.MediaType.VIDEO) {
+                                playerUrl = message.mediaUrl
+                            } else {
+                                viewerUrl = message.mediaUrl
+                            }
+                        }
                     )
                 }
             }
@@ -317,6 +328,13 @@ fun ChatScreen(
                         },
                         modifier = Modifier.fillMaxWidth()
                     ) { Text(stringResource(R.string.chat_send_photo)) }
+                    TextButton(
+                        onClick = {
+                            showAttachDialog = false
+                            videoPicker.launch("video/*")
+                        },
+                        modifier = Modifier.fillMaxWidth()
+                    ) { Text(stringResource(R.string.chat_send_video)) }
                     HorizontalDivider()
                 }
                 if (candidates.isEmpty()) {
@@ -373,6 +391,32 @@ fun ChatScreen(
                 contentAlignment = Alignment.Center
             ) {
                 RemotePhoto(url = url, contentDescription = stringResource(R.string.chat_photo), onTap = {})
+            }
+        }
+    }
+
+    playerUrl?.let { url ->
+        androidx.compose.ui.window.Dialog(
+            onDismissRequest = { playerUrl = null },
+            properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)
+        ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(androidx.compose.ui.graphics.Color.Black)
+                    .clickable { playerUrl = null },
+                contentAlignment = Alignment.Center
+            ) {
+                androidx.compose.ui.viewinterop.AndroidView(
+                    factory = { ctx ->
+                        android.widget.VideoView(ctx).apply {
+                            setMediaController(android.widget.MediaController(ctx).also { it.setAnchorView(this) })
+                            setVideoURI(android.net.Uri.parse(url))
+                            setOnPreparedListener { it.isLooping = false; start() }
+                        }
+                    },
+                    modifier = Modifier.fillMaxSize()
+                )
             }
         }
     }
@@ -459,6 +503,14 @@ private fun MessageBubble(
                     RemotePhoto(
                         url = message.mediaUrl,
                         contentDescription = stringResource(R.string.chat_photo),
+                        onTap = onOpenMedia
+                    )
+                }
+                if (message.mediaType == com.skyplus.shopping.data.media.MediaType.VIDEO) {
+                    VideoThumb(
+                        thumbnailUrl = message.thumbnailUrl,
+                        durationMs = message.durationMs,
+                        sizeBytes = message.mediaSize,
                         onTap = onOpenMedia
                     )
                 }
@@ -686,5 +738,50 @@ private fun RemotePhoto(url: String, contentDescription: String, onTap: () -> Un
         ) {
             CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
         }
+    }
+}
+
+/**
+ * A video in a bubble: its first frame, a play badge, and how long and how big it is.
+ *
+ * The duration and size are shown because they are the two things that decide whether it is worth
+ * opening on a mobile connection.
+ */
+@Composable
+private fun VideoThumb(
+    thumbnailUrl: String,
+    durationMs: Long,
+    sizeBytes: Long,
+    onTap: () -> Unit,
+) {
+    Box(
+        modifier = Modifier
+            .padding(top = SkySpacing.xs)
+            .size(width = 220.dp, height = 160.dp)
+            .clip(MaterialTheme.shapes.medium)
+            .background(androidx.compose.ui.graphics.Color.Black)
+            .clickable(onClick = onTap)
+    ) {
+        if (thumbnailUrl.isNotBlank()) {
+            RemotePhoto(url = thumbnailUrl, contentDescription = null, onTap = onTap)
+        }
+        Icon(
+            imageVector = Icons.Filled.PlayArrow,
+            contentDescription = stringResource(R.string.chat_play_video),
+            tint = androidx.compose.ui.graphics.Color.White,
+            modifier = Modifier
+                .align(Alignment.Center)
+                .size(44.dp)
+        )
+        Text(
+            text = com.skyplus.shopping.data.media.VideoRules.duration(durationMs) + " · " +
+                com.skyplus.shopping.data.media.VideoRules.humanSize(sizeBytes),
+            style = MaterialTheme.typography.labelSmall,
+            color = androidx.compose.ui.graphics.Color.White,
+            modifier = Modifier
+                .align(Alignment.BottomStart)
+                .background(androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.55f))
+                .padding(horizontal = SkySpacing.xs, vertical = 2.dp)
+        )
     }
 }

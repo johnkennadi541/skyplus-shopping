@@ -12,6 +12,8 @@ import com.skyplus.shopping.data.media.MediaUploader
 import com.skyplus.shopping.data.media.NotConfiguredUploader
 import com.skyplus.shopping.data.media.PhotoCompressor
 import com.skyplus.shopping.data.media.PhotoUploadState
+import com.skyplus.shopping.data.media.VideoInspector
+import com.skyplus.shopping.data.media.VideoRules
 import com.skyplus.shopping.data.sync.SyncException
 import com.skyplus.shopping.data.ChatMessage
 import com.skyplus.shopping.data.Expense
@@ -843,6 +845,82 @@ class ShoppingViewModel(application: Application) : AndroidViewModel(application
                 // The message is not created, so there is nothing half-sent to explain.
                 photoUploadState.value = PhotoUploadState.Failed(
                     error.message ?: "The photo could not be sent"
+                )
+            }
+        }
+    }
+
+    /**
+     * Sends a video: inspect, refuse if it is too big or too long, upload the clip and one frame,
+     * then create the message.
+     *
+     * The order is the same as photos and for the same reason: no message exists until both uploads
+     * have returned a URL. A video bubble whose clip never landed would look sent on this phone and
+     * broken on every other.
+     */
+    fun sendVideo(uri: Uri, caption: String = "") {
+        val current = uiState.value
+        viewModelScope.launch {
+            photoUploadState.value = PhotoUploadState.Uploading(0f)
+            try {
+                val meta = VideoInspector.inspect(appContext, uri)
+                    ?: throw SyncException("That video could not be read")
+
+                when (val check = VideoRules.check(meta.sizeBytes, meta.durationMs)) {
+                    is VideoRules.Check.Rejected -> {
+                        // Refused before a single byte is uploaded, which is the point of the limit.
+                        photoUploadState.value = PhotoUploadState.Failed(check.message)
+                        return@launch
+                    }
+                    VideoRules.Check.Ok -> Unit
+                }
+
+                val bytes = appContext.contentResolver.openInputStream(uri)?.use { it.readBytes() }
+                    ?: throw SyncException("That video could not be read")
+
+                val videoUrl = mediaUploader.upload(
+                    bytes = bytes,
+                    fileName = meta.displayName,
+                    mimeType = meta.mimeType,
+                    onProgress = { p -> photoUploadState.value = PhotoUploadState.Uploading(p * 0.8f) }
+                )
+
+                // The frame is uploaded after the clip so its progress does not jump backwards.
+                val thumbBytes = VideoInspector.thumbnail(appContext, uri)
+                val thumbUrl = if (thumbBytes != null) {
+                    mediaUploader.upload(
+                        bytes = thumbBytes,
+                        fileName = meta.displayName + "-thumb.jpg",
+                        mimeType = "image/jpeg",
+                        onProgress = { p ->
+                            photoUploadState.value = PhotoUploadState.Uploading(0.8f + p * 0.2f)
+                        }
+                    )
+                } else {
+                    // A video without a preview still plays; it just shows a placeholder.
+                    ""
+                }
+
+                chatRepository.send(
+                    ChatMessage(
+                        householdId = current.householdCode,
+                        senderName = current.memberName,
+                        text = caption,
+                        createdAt = System.currentTimeMillis(),
+                        mediaType = MediaType.VIDEO,
+                        mediaUrl = videoUrl,
+                        thumbnailUrl = thumbUrl,
+                        mediaName = meta.displayName,
+                        mediaMimeType = meta.mimeType,
+                        mediaSize = meta.sizeBytes,
+                        durationMs = meta.durationMs
+                    )
+                )
+                photoUploadState.value = PhotoUploadState.Idle
+                scheduleSync()
+            } catch (error: Exception) {
+                photoUploadState.value = PhotoUploadState.Failed(
+                    error.message ?: "The video could not be sent"
                 )
             }
         }
