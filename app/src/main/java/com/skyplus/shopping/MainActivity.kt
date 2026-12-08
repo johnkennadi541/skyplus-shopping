@@ -300,7 +300,8 @@ private fun ShoppingRoot(
                     onConvert = viewModel::convertMessageToItem,
                     onRetryMessage = viewModel::retryMessage,
                     onSyncNow = viewModel::syncNow,
-                    onOpenPlans = { showPlans = true }
+                    onOpenPlans = { showPlans = true },
+                    onChatOpened = viewModel::markChatRead
                 )
 
                 2 ->

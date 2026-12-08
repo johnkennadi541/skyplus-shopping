@@ -34,4 +34,16 @@ interface ChatMessageDao {
 
     @Query("UPDATE chat_messages SET isDeleted = 1, isSynced = 0 WHERE id = :id")
     suspend fun softDelete(id: String)
+
+    /**
+     * Marks an incoming message read by this member, and unsyncs it so the receipt travels.
+     *
+     * Guarded on readBy being empty: a receipt, once given, is not taken back by whoever opens the
+     * chat next. The first reader keeps it.
+     */
+    @Query(
+        "UPDATE chat_messages SET readBy = :name, isSynced = 0 " +
+            "WHERE id = :id AND readBy = '' AND isDeleted = 0"
+    )
+    suspend fun markRead(id: String, name: String)
 }
