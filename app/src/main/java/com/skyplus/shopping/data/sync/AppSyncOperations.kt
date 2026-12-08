@@ -77,7 +77,9 @@ fun JSONObject.toShoppingItem(): ShoppingItem = ShoppingItem(
     createdAt = optLong("createdAt", 0L) * MILLIS_PER_SECOND,
     updatedAt = optLong("updatedAt", 0L) * MILLIS_PER_SECOND,
     isDeleted = optBoolean("isDeleted", false),
-    isSynced = true
+    isSynced = true,
+    // Absent on rows written before the server stamped them, and 0 means "never confirmed".
+    serverUpdatedAt = optLong("serverUpdatedAt", 0L)
 )
 
 fun ChatMessage.toGraphQlInput(): JSONObject = JSONObject().apply {
@@ -110,7 +112,8 @@ fun JSONObject.toChatMessage(): ChatMessage = ChatMessage(
     isFailed = optBoolean("isFailed", false),
     createdAt = optLong("createdAt", 0L) * MILLIS_PER_SECOND,
     isDeleted = optBoolean("isDeleted", false),
-    isSynced = true
+    isSynced = true,
+    serverUpdatedAt = optLong("serverUpdatedAt", 0L)
 )
 
 fun StapleItem.toGraphQlInput(): JSONObject = JSONObject().apply {
@@ -131,5 +134,6 @@ fun JSONObject.toStapleItem(): StapleItem = StapleItem(
     unit = optString("unit", "pcs"),
     category = optString("category", "pantry"),
     createdAt = optLong("createdAt", 0L) * MILLIS_PER_SECOND,
-    isSynced = true
+    isSynced = true,
+    serverUpdatedAt = optLong("serverUpdatedAt", 0L)
 )

@@ -24,6 +24,8 @@ data class ChatMessage(
     val isStatus: Boolean = false,
     val createdAt: Long = System.currentTimeMillis(),
     val isSynced: Boolean = false,
+    /** The server's own stamp for the last write it accepted. 0 until this row has been up. */
+    val serverUpdatedAt: Long = 0,
     val isDeleted: Boolean = false,
     /** Name of the household member who read it. Blank means nobody has read it yet. */
     val readBy: String = "",
