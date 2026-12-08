@@ -30,13 +30,25 @@ class AppSyncClient(
     private val apiKey: String,
     /** Supplies a fresh ID token, or null when nobody is signed in. */
     private val idTokenProvider: suspend () -> String? = { null },
+    /**
+     * True when a Cognito session is possible in this build. Defaults to true when a token provider
+     * is supplied, which is what the app always does.
+     */
+    private val hasCognitoSession: Boolean = true,
     private val connectTimeoutMillis: Int = 15_000,
     private val readTimeoutMillis: Int = 20_000
 ) {
 
-    /** Configured when there is an endpoint and at least one way to authenticate. */
+    /**
+     * Configured when there is an endpoint and at least one way to authenticate.
+     *
+     * The API key is not required any more. Requiring it meant that the moment you removed the key
+     * from the AppSync console - which is exactly what you should do before sharing the APK - sync
+     * would silently switch off and the app would say "not set up" while a perfectly good Cognito
+     * session sat unused.
+     */
     val isConfigured: Boolean
-        get() = endpoint.isNotBlank() && apiKey.isNotBlank()
+        get() = endpoint.isNotBlank() && (apiKey.isNotBlank() || hasCognitoSession)
 
     /**
      * Runs one operation. Throws [SyncException] for a transport, HTTP or
@@ -51,6 +63,9 @@ class AppSyncClient(
             // Ask for a token first: it is the stronger credential, and it is refreshed on demand
             // so a 60-minute expiry never turns into a failed sync.
             val token = runCatching { idTokenProvider() }.getOrNull()
+            if (token.isNullOrBlank() && apiKey.isBlank()) {
+                throw SyncException("Sign in again to sync - no credentials are available")
+            }
 
             val connection = (URL(endpoint).openConnection() as HttpURLConnection).apply {
                 requestMethod = "POST"
