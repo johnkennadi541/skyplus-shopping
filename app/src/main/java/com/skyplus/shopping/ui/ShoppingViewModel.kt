@@ -259,6 +259,14 @@ class ShoppingViewModel(application: Application) : AndroidViewModel(application
     private val syncTrigger = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
 
     private val undoState = MutableStateFlow<UndoAction?>(null)
+
+    /** One-line feedback for actions that change several rows at once. */
+    private val noticeState = MutableStateFlow<String?>(null)
+    val notice: StateFlow<String?> = noticeState.asStateFlow()
+
+    fun consumeNotice() {
+        noticeState.value = null
+    }
     val undo: StateFlow<UndoAction?> = undoState.asStateFlow()
 
     private val baseFlow = combine(
@@ -660,21 +668,65 @@ class ShoppingViewModel(application: Application) : AndroidViewModel(application
         }
     }
 
+    /**
+     * Adds one staple to the list, unless something with the same name is already waiting to be
+     * bought.
+     *
+     * The guard is by name and only among unpurchased items: buying milk last week should not stop
+     * you adding milk this week, but tapping the same chip twice should not produce two rows.
+     */
     fun addStapleToList(staple: StapleItem) {
         val current = uiState.value
         viewModelScope.launch {
-            repository.add(
-                ShoppingItem(
-                    name = staple.name,
-                    quantity = staple.quantity,
-                    unit = staple.unit,
-                    category = staple.category,
-                    addedBy = current.memberName,
-                    householdId = current.householdCode
-                )
-            )
+            if (alreadyOnList(current.items, staple.name)) {
+                noticeState.value = staple.name + " is already on the list"
+                return@launch
+            }
+            repository.add(staple.toShoppingItem(current.memberName, current.householdCode))
             scheduleSync()
         }
+    }
+
+    /**
+     * Adds every staple that is not already waiting on the list, and says how many of each.
+     *
+     * The count matters: "6 added, 2 already there" tells you the action worked and that nothing
+     * was doubled. A silent button that adds an unknown number of rows is a button you stop trusting.
+     */
+    fun addAllStaplesToList() {
+        val current = uiState.value
+        if (current.staples.isEmpty()) return
+        viewModelScope.launch {
+            var added = 0
+            var skipped = 0
+            // One snapshot of the list, updated as we go: two staples with the same name must not
+            // both be added because the check ran against the original list each time.
+            val onList = current.items.filter { !it.isPurchased }.map { it.name.trim().lowercase() }
+                .toMutableSet()
+
+            current.staples.forEach { staple ->
+                val key = staple.name.trim().lowercase()
+                if (key in onList) {
+                    skipped++
+                } else {
+                    repository.add(staple.toShoppingItem(current.memberName, current.householdCode))
+                    onList.add(key)
+                    added++
+                }
+            }
+            noticeState.value =
+                when {
+                    added == 0 -> "All staples are already on the list"
+                    skipped == 0 -> "$added added to the list"
+                    else -> "$added added, $skipped already on the list"
+                }
+            if (added > 0) scheduleSync()
+        }
+    }
+
+    private fun alreadyOnList(items: List<ShoppingItem>, name: String): Boolean {
+        val key = name.trim().lowercase()
+        return items.any { !it.isPurchased && it.name.trim().lowercase() == key }
     }
 
     fun removeStaple(staple: StapleItem) {

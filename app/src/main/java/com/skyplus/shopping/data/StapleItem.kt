@@ -20,3 +20,19 @@ data class StapleItem(
     val createdAt: Long = System.currentTimeMillis(),
     val isSynced: Boolean = false
 )
+
+/**
+ * A staple as a list item, keeping its quantity, unit and category.
+ *
+ * The household comes from the caller rather than from the staple, because a staple is a template
+ * and the list belongs to whichever household is active right now.
+ */
+fun StapleItem.toShoppingItem(memberName: String, householdId: String): ShoppingItem =
+    ShoppingItem(
+        name = name,
+        quantity = quantity,
+        unit = unit,
+        category = category,
+        addedBy = memberName,
+        householdId = householdId
+    )

@@ -39,7 +39,7 @@
     <string name="budget_amount">Budget amount (₹)</string>
     <string name="budget_spent">Spent</string>
     <string name="budget_remaining">Remaining</string>
-    <string name="budget_planned">Planned</string>
+    <string name="budget_planned">Estimated</string>
     <string name="budget_progress_label">Used</string>
     <string name="budget_nearing">Nearing your budget</string>
     <string name="budget_over_by">%1$s over budget</string>
@@ -149,6 +149,7 @@
     <string name="status_out_of_stock">Out of stock — what else?</string>
 
     <!-- Staples -->
+    <string name="staples_add_all">Add all</string>
     <string name="staples_title">Regular items</string>
     <string name="staples_empty">No regular items yet. Open an item and tap "Save as regular".</string>
     <string name="staple_save">Save as regular</string>
