@@ -16,6 +16,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.filled.AttachFile
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Send
@@ -763,10 +764,10 @@ private fun VideoThumb(
             .clickable(onClick = onTap)
     ) {
         if (thumbnailUrl.isNotBlank()) {
-            RemotePhoto(url = thumbnailUrl, contentDescription = null, onTap = onTap)
+            RemotePhoto(url = thumbnailUrl, contentDescription = "", onTap = onTap)
         }
         Icon(
-            imageVector = Icons.Filled.PlayArrow,
+            imageVector = Icons.Rounded.PlayArrow,
             contentDescription = stringResource(R.string.chat_play_video),
             tint = androidx.compose.ui.graphics.Color.White,
             modifier = Modifier
