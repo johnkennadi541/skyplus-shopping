@@ -601,7 +601,7 @@ class ShoppingViewModel(application: Application) : AndroidViewModel(application
         }
 
         syncState.value = syncState.value.copy(isSyncing = true, lastError = null)
-        when (val result = syncEngine.sync(uiState.value.householdCode)) {
+        when (val result = syncEngine.sync(uiState.value.householdCode, uiState.value.memberName)) {
             is SyncResult.Success -> syncState.value = syncState.value.copy(
                 isSyncing = false,
                 lastSyncedAt = result.at,

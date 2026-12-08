@@ -26,6 +26,16 @@ object AppSyncOperations {
     const val LIST_STAPLES =
         "query ListStaples(\$householdId: ID!) { listStapleItems(householdId: \$householdId) { id householdId name quantity unit category createdAt } }"
 
+    /**
+     * Writes this user's membership row.
+     *
+     * The server takes `memberSub` from the Cognito token and ignores whatever is sent, so the
+     * argument here is a placeholder - it exists because the schema requires the field, not because
+     * the client gets a say in who it is.
+     */
+    const val JOIN_HOUSEHOLD =
+        "mutation Join(\$input: MembershipInput!) { joinHousehold(input: \$input) { householdId memberSub displayName } }"
+
     const val PUT_STAPLE =
         "mutation PutStaple(\$input: StapleItemInput!) { putStapleItem(input: \$input) { id createdAt } }"
 }

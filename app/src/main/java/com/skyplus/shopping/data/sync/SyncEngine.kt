@@ -27,11 +27,19 @@ class SyncEngine(
     val isConfigured: Boolean
         get() = client.isConfigured
 
-    suspend fun sync(householdId: String): SyncResult = withContext(Dispatchers.IO) {
+    /**
+     * @param displayName the signed-in user's name, written into the membership row. The server
+     *   takes the identity from the token; this is only the label shown to the other members.
+     */
+    suspend fun sync(householdId: String, displayName: String = ""): SyncResult =
+        withContext(Dispatchers.IO) {
         if (!client.isConfigured) return@withContext SyncResult.NotConfigured
         if (householdId.isBlank()) return@withContext SyncResult.Failure("No household code yet")
 
         try {
+            // Membership first. Every read is gated on it, so syncing items before claiming a place
+            // would pull nothing and look like a data loss.
+            joinHousehold(householdId, displayName)
             val pushed = pushItems() + pushChat() + pushStaples()
             val pulled = pullItems(householdId) + pullChat(householdId) + pullStaples(householdId)
             SyncResult.Success(pushed = pushed, pulled = pulled)
@@ -40,6 +48,27 @@ class SyncEngine(
         } catch (error: Exception) {
             SyncResult.Failure(error.message ?: "Sync failed")
         }
+    }
+
+    // ---- membership ----
+
+    /**
+     * Claims this user's place in the household. Idempotent: the resolver is a PutItem, so running
+     * it on every sync costs one write and never creates a duplicate.
+     */
+    private suspend fun joinHousehold(householdId: String, displayName: String) {
+        client.execute(
+            AppSyncOperations.JOIN_HOUSEHOLD,
+            JSONObject().put(
+                "input",
+                JSONObject()
+                    .put("householdId", householdId)
+                    // Ignored by the resolver, required by the schema.
+                    .put("memberSub", "")
+                    .put("displayName", displayName)
+                    .put("joinedAt", 0)
+            )
+        )
     }
 
     // ---- push ----
