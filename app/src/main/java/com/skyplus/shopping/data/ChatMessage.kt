@@ -26,6 +26,18 @@ data class ChatMessage(
     val isSynced: Boolean = false,
     /** The server's own stamp for the last write it accepted. 0 until this row has been up. */
     val serverUpdatedAt: Long = 0,
+
+    /** IMAGE, VIDEO or AUDIO. Empty for a plain text message. */
+    val mediaType: String = "",
+    /** Where the file lives. Never the bytes themselves - a 2 MB photo does not fit in an item. */
+    val mediaUrl: String = "",
+    val thumbnailUrl: String = "",
+    val mediaName: String = "",
+    val mediaMimeType: String = "",
+    /** Bytes. */
+    val mediaSize: Long = 0,
+    /** Milliseconds, for video and voice notes. */
+    val durationMs: Long = 0,
     val isDeleted: Boolean = false,
     /** Name of the household member who read it. Blank means nobody has read it yet. */
     val readBy: String = "",

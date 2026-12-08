@@ -138,6 +138,9 @@
     <string name="tick_read_by">Read by %1$s</string>
     <string name="chat_send">Send</string>
     <string name="chat_attach_item">Attach an item</string>
+    <string name="chat_photo">Photo</string>
+    <string name="chat_send_photo">Send a photo</string>
+    <string name="chat_uploading">Sending photo… %1$d%%</string>
     <string name="chat_attach_title">Which item?</string>
     <string name="chat_convert_item">Add to list</string>
     <string name="chat_copy">Copy</string>

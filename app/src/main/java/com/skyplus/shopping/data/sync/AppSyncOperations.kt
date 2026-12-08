@@ -18,7 +18,7 @@ object AppSyncOperations {
         "mutation PutItem(\$input: ShoppingItemInput!) { putShoppingItem(input: \$input) { id updatedAt } }"
 
     const val LIST_CHAT =
-        "query ListChat(\$householdId: ID!) { listChatMessages(householdId: \$householdId) { id householdId senderName text linkedItemId linkedItemName isStatus readBy isFailed createdAt isDeleted } }"
+        "query ListChat(\$householdId: ID!) { listChatMessages(householdId: \$householdId) { id householdId senderName text linkedItemId linkedItemName isStatus readBy isFailed mediaType mediaUrl thumbnailUrl mediaName mediaMimeType mediaSize durationMs createdAt isDeleted } }"
 
     const val PUT_CHAT =
         "mutation PutChat(\$input: ChatMessageInput!) { putChatMessage(input: \$input) { id createdAt } }"
@@ -94,6 +94,16 @@ fun ChatMessage.toGraphQlInput(): JSONObject = JSONObject().apply {
     // write. They are what makes a read receipt and a failed send travel between phones.
     put("readBy", readBy)
     put("isFailed", isFailed)
+    // Only sent when present: an empty string would be stored for every text message otherwise.
+    if (mediaType.isNotBlank()) {
+        put("mediaType", mediaType)
+        put("mediaUrl", mediaUrl)
+        put("thumbnailUrl", thumbnailUrl)
+        put("mediaName", mediaName)
+        put("mediaMimeType", mediaMimeType)
+        put("mediaSize", mediaSize)
+        put("durationMs", durationMs)
+    }
     put("createdAt", createdAt / MILLIS_PER_SECOND)
     put("isDeleted", isDeleted)
 }
@@ -110,6 +120,13 @@ fun JSONObject.toChatMessage(): ChatMessage = ChatMessage(
     // instead of claiming a message was read when nobody ever said so.
     readBy = optString("readBy", ""),
     isFailed = optBoolean("isFailed", false),
+    mediaType = optString("mediaType", ""),
+    mediaUrl = optString("mediaUrl", ""),
+    thumbnailUrl = optString("thumbnailUrl", ""),
+    mediaName = optString("mediaName", ""),
+    mediaMimeType = optString("mediaMimeType", ""),
+    mediaSize = optLong("mediaSize", 0L),
+    durationMs = optLong("durationMs", 0L),
     createdAt = optLong("createdAt", 0L) * MILLIS_PER_SECOND,
     isDeleted = optBoolean("isDeleted", false),
     isSynced = true,

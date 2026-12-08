@@ -27,6 +27,11 @@ val cognitoRegion: String =
 // build falls back to the normal debug key, so the pipeline never breaks.
 val stableKeystorePath: String = System.getenv("SKYPLUS_KEYSTORE_PATH") ?: ""
 val stableKeystorePassword: String = System.getenv("SKYPLUS_KEYSTORE_PASSWORD") ?: ""
+val mediaUploadUrl: String =
+    (project.findProperty("skyplus.media.uploadUrl") as String?)
+        ?: System.getenv("SKYPLUS_MEDIA_UPLOAD_URL")
+        ?: ""
+
 val stableKeyAlias: String = System.getenv("SKYPLUS_KEY_ALIAS") ?: "skyplus"
 val stableKeyPassword: String = System.getenv("SKYPLUS_KEY_PASSWORD") ?: stableKeystorePassword
 val stableKeystoreFile: File? =
@@ -52,6 +57,9 @@ android {
 
         // Cloud sync values arrive from gradle.properties or CI secrets, never from git.
         buildConfigField("String", "APPSYNC_ENDPOINT", "\"$appSyncEndpoint\"")
+        // Where photos go before a message references them. Blank until a bucket or upload endpoint
+        // exists, and the app says so plainly rather than failing at the moment you tap send.
+        buildConfigField("String", "MEDIA_UPLOAD_URL", "\"$mediaUploadUrl\"")
         buildConfigField("String", "APPSYNC_API_KEY", "\"$appSyncApiKey\"")
         buildConfigField("String", "APPSYNC_REGION", "\"$appSyncRegion\"")
         buildConfigField("String", "COGNITO_DOMAIN", "\"$cognitoDomain\"")

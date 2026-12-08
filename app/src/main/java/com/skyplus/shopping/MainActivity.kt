@@ -141,6 +141,7 @@ private fun ShoppingRoot(
     }
 
     val notice by viewModel.notice.collectAsStateWithLifecycle()
+    val photoUpload by viewModel.photoUpload.collectAsStateWithLifecycle()
 
     LaunchedEffect(notice) {
         val text = notice
@@ -312,7 +313,10 @@ private fun ShoppingRoot(
                     onRetryMessage = viewModel::retryMessage,
                     onSyncNow = viewModel::syncNow,
                     onOpenPlans = { showPlans = true },
-                    onChatOpened = viewModel::markChatRead
+                    onChatOpened = viewModel::markChatRead,
+                    onSendPhoto = viewModel::sendPhoto,
+                    photoUpload = photoUpload,
+                    onDismissPhotoError = viewModel::clearPhotoUploadState
                 )
 
                 2 ->
