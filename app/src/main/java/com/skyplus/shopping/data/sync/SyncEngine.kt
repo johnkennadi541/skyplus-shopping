@@ -86,15 +86,29 @@ class SyncEngine(
         return count
     }
 
+    /**
+     * Pushes unsent messages, one at a time, and records which ones failed.
+     *
+     * The per-message try is the point. Before this, one message the server refused threw out of
+     * the whole loop: every later message stayed unsent, the sync reported a single failure, and
+     * nothing on screen said which message was the problem. Now a refusal marks that one row as
+     * failed - red tick, tap to retry - and the rest still go.
+     */
     private suspend fun pushChat(): Int {
         var count = 0
         chatDao.getPending().forEach { message ->
-            client.execute(
-                AppSyncOperations.PUT_CHAT,
-                JSONObject().put("input", message.toGraphQlInput())
-            )
-            chatDao.markSynced(message.id)
-            count++
+            try {
+                client.execute(
+                    AppSyncOperations.PUT_CHAT,
+                    JSONObject().put("input", message.toGraphQlInput())
+                )
+                chatDao.markSynced(message.id)
+                count++
+            } catch (error: Exception) {
+                // A failure here is about this message, not about the connection: the sync itself
+                // carries on. The row keeps isSynced = 0, so the next sync retries it anyway.
+                chatDao.markFailed(message.id)
+            }
         }
         return count
     }
