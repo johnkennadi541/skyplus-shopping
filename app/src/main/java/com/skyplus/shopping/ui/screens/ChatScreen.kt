@@ -76,6 +76,16 @@ fun ChatScreen(
     photoUpload: com.skyplus.shopping.data.media.PhotoUploadState =
         com.skyplus.shopping.data.media.PhotoUploadState.Idle,
     onDismissPhotoError: () -> Unit = {},
+    recording: com.skyplus.shopping.data.media.RecordingState =
+        com.skyplus.shopping.data.media.RecordingState.Idle,
+    voicePlayback: com.skyplus.shopping.data.media.VoicePlayer.State =
+        com.skyplus.shopping.data.media.VoicePlayer.State(),
+    onStartRecording: () -> Boolean = { false },
+    onStopRecording: () -> Unit = {},
+    onCancelRecording: () -> Unit = {},
+    onClearRecordingError: () -> Unit = {},
+    onToggleVoice: (String, String) -> Unit = { _, _ -> },
+    onReleasePlayer: () -> Unit = {},
     onDelete: (ChatMessage) -> Unit,
     onConvert: (ChatMessage) -> Unit
 ) {
@@ -86,6 +96,17 @@ fun ChatScreen(
     var pendingPhoto by remember { mutableStateOf<java.io.File?>(null) }
     var pendingVideo by remember { mutableStateOf<java.io.File?>(null) }
     var captureError by remember { mutableStateOf<String?>(null) }
+    var micDenied by remember { mutableStateOf(false) }
+    val micPermission = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        if (granted) {
+            if (!onStartRecording()) captureError = "The microphone could not be opened"
+        } else {
+            // Said once, politely, and never repeated as a dialog.
+            micDenied = true
+        }
+    }
 
     val cameraContext = LocalContext.current
 
@@ -138,6 +159,9 @@ fun ChatScreen(
 
     // A receipt is recorded because the conversation is on screen, and only then.
     LaunchedEffect(Unit) { onChatOpened() }
+
+    // The sound must stop when the screen does, not when the player is collected.
+    DisposableEffect(Unit) { onDispose { onReleasePlayer() } }
     val context = LocalContext.current
     val motion = motionDuration(Motion.NORMAL)
 
@@ -221,7 +245,21 @@ fun ChatScreen(
                         onRetry = { onRetryMessage(message) },
                         onLongPress = { actionTarget = message },
                         onOpenMedia = {
-                            if (message.mediaType == com.skyplus.shopping.data.media.MediaType.VIDEO) {
+                            if (message.mediaType == com.skyplus.shopping.data.media.MediaType.AUDIO) {
+                    VoiceBubble(
+                        messageId = message.id,
+                        url = message.mediaUrl,
+                        durationMs = message.durationMs,
+                        isPlaying = voicePlayback.messageId == message.id && voicePlayback.isPlaying,
+                        progress = if (voicePlayback.messageId == message.id) {
+                            voicePlayback.progress
+                        } else {
+                            0f
+                        },
+                        onToggle = { onToggleVoice(message.id, message.mediaUrl) }
+                    )
+                }
+                if (message.mediaType == com.skyplus.shopping.data.media.MediaType.VIDEO) {
                                 playerUrl = message.mediaUrl
                             } else {
                                 viewerUrl = message.mediaUrl
@@ -284,6 +322,72 @@ fun ChatScreen(
                 attached = attached,
                 onSend = onSend
             )
+
+            when (recording) {
+                is com.skyplus.shopping.data.media.RecordingState.Recording -> {
+                    val elapsed = (recording as com.skyplus.shopping.data.media.RecordingState.Recording)
+                        .elapsedMs
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = SkySpacing.sm),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(SkySpacing.sm)
+                    ) {
+                        Text(
+                            text = com.skyplus.shopping.data.media.VoiceRules.recordingLabel(elapsed),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.error
+                        )
+                        Text(
+                            text = stringResource(R.string.voice_recording),
+                            style = MaterialTheme.typography.labelSmall,
+                            modifier = Modifier.weight(1f)
+                        )
+                        TextButton(onClick = onCancelRecording) {
+                            Text(stringResource(R.string.voice_cancel))
+                        }
+                        Button(onClick = onStopRecording) {
+                            Text(stringResource(R.string.voice_send))
+                        }
+                    }
+                }
+                is com.skyplus.shopping.data.media.RecordingState.Failed -> {
+                    val message = (recording as com.skyplus.shopping.data.media.RecordingState.Failed)
+                        .message
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = SkySpacing.sm),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = message,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.error,
+                            modifier = Modifier.weight(1f)
+                        )
+                        TextButton(onClick = onClearRecordingError) { Text("OK") }
+                    }
+                }
+                else -> Unit
+            }
+
+            if (micDenied) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = SkySpacing.sm),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = stringResource(R.string.voice_permission_denied),
+                        style = MaterialTheme.typography.labelSmall,
+                        modifier = Modifier.weight(1f)
+                    )
+                    TextButton(onClick = { micDenied = false }) { Text("OK") }
+                }
+            }
 
             captureError?.let { message ->
                 Row(
@@ -349,6 +453,27 @@ fun ChatScreen(
                     Icon(
                         Icons.Filled.AttachFile,
                         contentDescription = stringResource(R.string.chat_attach_item)
+                    )
+                }
+                IconButton(
+                    onClick = {
+                        val permission = android.Manifest.permission.RECORD_AUDIO
+                        val granted = androidx.core.content.ContextCompat.checkSelfPermission(
+                            cameraContext, permission
+                        ) == android.content.pm.PackageManager.PERMISSION_GRANTED
+                        if (granted) {
+                            if (!onStartRecording()) {
+                                captureError = "The microphone could not be opened"
+                            }
+                        } else {
+                            micPermission.launch(permission)
+                        }
+                    },
+                    enabled = recording !is com.skyplus.shopping.data.media.RecordingState.Recording
+                ) {
+                    Icon(
+                        Icons.Filled.Mic,
+                        contentDescription = stringResource(R.string.voice_record)
                     )
                 }
                 OutlinedTextField(
@@ -876,6 +1001,47 @@ private fun VideoThumb(
                 .align(Alignment.BottomStart)
                 .background(androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.55f))
                 .padding(horizontal = SkySpacing.xs, vertical = 2.dp)
+        )
+    }
+}
+
+/**
+ * A voice note: play/pause, a progress bar, and how long it runs.
+ *
+ * Only one plays at a time because the player is shared, not per bubble. Two clips over each other is
+ * the bug that always follows a player owned by each bubble.
+ */
+@Composable
+private fun VoiceBubble(
+    messageId: String,
+    url: String,
+    durationMs: Long,
+    isPlaying: Boolean,
+    progress: Float,
+    onToggle: () -> Unit,
+) {
+    Row(
+        modifier = Modifier
+            .padding(top = SkySpacing.xs)
+            .width(220.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(SkySpacing.sm)
+    ) {
+        IconButton(onClick = onToggle, enabled = url.isNotBlank()) {
+            Icon(
+                imageVector = if (isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow,
+                contentDescription = stringResource(
+                    if (isPlaying) R.string.voice_pause else R.string.voice_play
+                )
+            )
+        }
+        LinearProgressIndicator(
+            progress = { progress },
+            modifier = Modifier.weight(1f)
+        )
+        Text(
+            text = com.skyplus.shopping.data.media.VoiceRules.duration(durationMs),
+            style = MaterialTheme.typography.labelSmall
         )
     }
 }

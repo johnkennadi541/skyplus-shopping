@@ -10,6 +10,9 @@
         </intent>
     </queries>
 
+    <!-- Voice notes. Asked for at the moment the mic is tapped, not at launch. -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+
     <application
         android:name=".SkyPlusApp"
         android:allowBackup="true"

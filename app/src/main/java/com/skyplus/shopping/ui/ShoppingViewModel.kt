@@ -13,7 +13,12 @@ import com.skyplus.shopping.data.media.NotConfiguredUploader
 import com.skyplus.shopping.data.media.PhotoCompressor
 import com.skyplus.shopping.data.media.PhotoUploadState
 import com.skyplus.shopping.data.media.VideoInspector
+import com.skyplus.shopping.data.media.RecordingState
 import com.skyplus.shopping.data.media.VideoRules
+import com.skyplus.shopping.data.media.VoicePlayer
+import com.skyplus.shopping.data.media.VoiceRecorder
+import com.skyplus.shopping.data.media.VoiceRules
+import com.skyplus.shopping.data.media.CameraFiles
 import com.skyplus.shopping.data.sync.SyncException
 import com.skyplus.shopping.data.ChatMessage
 import com.skyplus.shopping.data.Expense
@@ -45,6 +50,8 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -924,6 +931,116 @@ class ShoppingViewModel(application: Application) : AndroidViewModel(application
                 )
             }
         }
+    }
+
+    // ---- voice notes ----
+
+    private val recorder = VoiceRecorder(appContext)
+    val voicePlayer = VoicePlayer(viewModelScope)
+
+    private val recordingState = MutableStateFlow<RecordingState>(RecordingState.Idle)
+    val recording: StateFlow<RecordingState> = recordingState.asStateFlow()
+
+    private var recordingTicker: Job? = null
+
+    fun startRecording(): Boolean {
+        if (recorder.isRecording) return true
+        val file = recorder.start() ?: return false
+        recordingState.value = RecordingState.Recording(elapsedMs = 0L)
+        recordingTicker?.cancel()
+        recordingTicker = viewModelScope.launch {
+            while (recorder.isRecording) {
+                val elapsed = recorder.elapsed()
+                recordingState.value = RecordingState.Recording(elapsedMs = elapsed)
+                // Stop at the cap rather than letting a forgotten recording run on.
+                if (elapsed >= VoiceRules.MAX_DURATION_MS) {
+                    stopAndSendRecording()
+                    break
+                }
+                delay(100)
+            }
+        }
+        // The file is held only so a cancel can delete it.
+        lastRecordingFile = file
+        return true
+    }
+
+    private var lastRecordingFile: java.io.File? = null
+
+    /** Stops, validates, uploads, and only then creates the message. */
+    fun stopAndSendRecording() {
+        recordingTicker?.cancel()
+        recordingTicker = null
+        val result = recorder.stop()
+        recordingState.value = RecordingState.Idle
+        if (result == null) {
+            lastRecordingFile?.let { CameraFiles.discard(it) }
+            lastRecordingFile = null
+            recordingState.value = RecordingState.Failed("Nothing was recorded")
+            return
+        }
+        val (file, duration) = result
+        lastRecordingFile = null
+
+        val size = file.length()
+        when (val check = VoiceRules.check(duration, size)) {
+            is VoiceRules.Check.Rejected -> {
+                CameraFiles.discard(file)
+                recordingState.value = RecordingState.Failed(check.message)
+                return
+            }
+            VoiceRules.Check.Ok -> Unit
+        }
+
+        val current = uiState.value
+        viewModelScope.launch {
+            photoUploadState.value = PhotoUploadState.Uploading(0f)
+            try {
+                val bytes = file.readBytes()
+                val name = "voice-" + System.currentTimeMillis() + ".m4a"
+                val url = mediaUploader.upload(
+                    bytes = bytes,
+                    fileName = name,
+                    mimeType = "audio/mp4",
+                    onProgress = { p -> photoUploadState.value = PhotoUploadState.Uploading(p) }
+                )
+                chatRepository.send(
+                    ChatMessage(
+                        householdId = current.householdCode,
+                        senderName = current.memberName,
+                        createdAt = System.currentTimeMillis(),
+                        mediaType = MediaType.AUDIO,
+                        mediaUrl = url,
+                        mediaName = name,
+                        mediaMimeType = "audio/mp4",
+                        mediaSize = size,
+                        durationMs = duration
+                    )
+                )
+                photoUploadState.value = PhotoUploadState.Idle
+                scheduleSync()
+            } catch (error: Exception) {
+                photoUploadState.value = PhotoUploadState.Failed(
+                    error.message ?: "The voice note could not be sent"
+                )
+            } finally {
+                CameraFiles.discard(file)
+            }
+        }
+    }
+
+    /** Throws the recording away: no upload, no message, no trace. */
+    fun cancelRecording() {
+        recordingTicker?.cancel()
+        recordingTicker = null
+        recorder.cancel()
+        lastRecordingFile?.let { CameraFiles.discard(it) }
+        lastRecordingFile = null
+        recordingState.value = RecordingState.Idle
+    }
+
+    fun clearRecordingError() {
+        recordingState.value = RecordingState.Idle
     }
 
     fun clearPhotoUploadState() {
