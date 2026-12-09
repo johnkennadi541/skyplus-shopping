@@ -138,6 +138,10 @@
     <string name="tick_read_by">Read by %1$s</string>
     <string name="chat_send">Send</string>
     <string name="chat_attach_item">Attach an item</string>
+    <string name="notification_channel_chat">Chat messages</string>
+    <string name="notification_channel_chat_description">New messages from your household</string>
+    <string name="notification_permission_ask">Allow notifications so you hear about new messages</string>
+    <string name="notification_blocked">Notifications are off. Turn them on in Settings to be told about new messages.</string>
     <string name="voice_record">Record a voice note</string>
     <string name="voice_recording">Recording…</string>
     <string name="voice_cancel">Cancel</string>

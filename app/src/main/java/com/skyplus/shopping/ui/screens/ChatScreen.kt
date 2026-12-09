@@ -342,6 +342,9 @@ fun ChatScreen(
         Column(
             modifier = Modifier
                 .background(com.skyplus.shopping.ui.theme.ChatColors.Canvas)
+                // The composer has to sit on top of the keyboard, not behind it. Without this the
+                // input is hidden the moment the user starts typing - the "keyboard gap".
+                .imePadding()
                 .padding(SkySpacing.sm)
         ) {
             AnimatedVisibility(
@@ -623,25 +626,6 @@ fun ChatScreen(
                         } else {
                             pendingVideo = capture.first
                             launchSafely("a video camera app") { recordVideo.launch(capture.second) }
-                        }
-                    }
-                }
-
-                AttachRow(
-                    label = stringResource(R.string.voice_record),
-                    hint = stringResource(R.string.voice_record_hint),
-                    icon = R.drawable.ic_mic
-                ) {
-                    showAttachDialog = false
-                    val permission = android.Manifest.permission.RECORD_AUDIO
-                    val granted = androidx.core.content.ContextCompat.checkSelfPermission(
-                        cameraContext, permission
-                    ) == android.content.pm.PackageManager.PERMISSION_GRANTED
-                    if (granted) {
-                        if (!onStartRecording()) captureError = "The microphone could not be opened"
-                    } else {
-                        launchSafely("the microphone permission prompt") {
-                            micPermission.launch(permission)
                         }
                     }
                 }

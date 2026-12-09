@@ -82,8 +82,41 @@ private data class DuplicateDraft(
 
 class MainActivity : FragmentActivity() {
 
+    /** The same instance the composable gets from viewModel(); reachable from the lifecycle. */
+    private val vm: ShoppingViewModel by androidx.activity.viewModels()
+
+    override fun onResume() {
+        super.onResume()
+        // A notification for a chat the user is looking at is noise, so the view model needs to
+        // know whether anything is on screen.
+        vm.isAppVisible = true
+        // Opening the app is the moment the old notification stops being useful.
+        com.skyplus.shopping.data.ChatNotifications.clear(this)
+    }
+
+    override fun onPause() {
+        vm.isAppVisible = false
+        super.onPause()
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // The channel is created once, at high importance, because Android will not let an app
+        // raise it later - a channel created quietly can only be fixed by reinstalling.
+        com.skyplus.shopping.data.ChatNotifications.ensureChannel(this)
+
+        // Android 13+ needs an explicit ask. Asked once, on first launch, because a prompt that
+        // appears while someone is typing a message is a prompt they refuse.
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU) {
+            val granted = androidx.core.content.ContextCompat.checkSelfPermission(
+                this, android.Manifest.permission.POST_NOTIFICATIONS
+            ) == android.content.pm.PackageManager.PERMISSION_GRANTED
+            if (!granted) {
+                androidx.core.app.ActivityCompat.requestPermissions(
+                    this, arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), 7_001
+                )
+            }
+        }
         setContent {
             // The saved choice has to be read before the first frame, or the app flashes light and
             // then switches to dark - which looks like a bug even though nothing is wrong.

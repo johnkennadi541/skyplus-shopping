@@ -21,6 +21,7 @@ import com.skyplus.shopping.data.media.VoiceRules
 import com.skyplus.shopping.data.media.CameraFiles
 import com.skyplus.shopping.data.sync.SyncException
 import com.skyplus.shopping.data.ChatMessage
+import com.skyplus.shopping.data.ChatNotifications
 import com.skyplus.shopping.data.Expense
 import com.skyplus.shopping.data.ExpenseShare
 import com.skyplus.shopping.data.HouseholdMember
@@ -645,11 +646,14 @@ class ShoppingViewModel(application: Application) : AndroidViewModel(application
 
         syncState.value = syncState.value.copy(isSyncing = true, lastError = null)
         when (val result = syncEngine.sync(uiState.value.householdCode, uiState.value.memberName)) {
-            is SyncResult.Success -> syncState.value = syncState.value.copy(
-                isSyncing = false,
-                lastSyncedAt = result.at,
-                lastError = null
-            )
+            is SyncResult.Success -> {
+                syncState.value = syncState.value.copy(
+                    isSyncing = false,
+                    lastSyncedAt = result.at,
+                    lastError = null
+                )
+                notifyNewMessagesIfAway()
+            }
 
             is SyncResult.Failure -> syncState.value = syncState.value.copy(
                 isSyncing = false,
@@ -661,6 +665,37 @@ class ShoppingViewModel(application: Application) : AndroidViewModel(application
                 lastError = null
             )
         }
+    }
+
+    /** True while a screen is visible; set by the activity, so a notification is never a duplicate. */
+    var isAppVisible: Boolean = false
+
+    private var lastSeenMessageAt: Long = 0L
+
+    /**
+     * Posts one notification for the newest message this phone has not shown yet.
+     *
+     * Only when the app is not in front of the user: a notification for a chat you are looking at is
+     * noise, and noise is how people turn notifications off.
+     */
+    private fun notifyNewMessagesIfAway() {
+        if (isAppVisible) return
+        val current = uiState.value
+        val me = current.memberName
+        val newest = current.chatMessages
+            .filter { it.senderName != me && !it.isDeleted }
+            .maxByOrNull { it.createdAt }
+            ?: return
+        if (newest.createdAt <= lastSeenMessageAt) return
+        lastSeenMessageAt = newest.createdAt
+        val preview = when {
+            newest.text.isNotBlank() -> newest.text
+            newest.mediaType == MediaType.IMAGE -> "Sent a photo"
+            newest.mediaType == MediaType.VIDEO -> "Sent a video"
+            newest.mediaType == MediaType.AUDIO -> "Sent a voice note"
+            else -> "Sent a message"
+        }
+        ChatNotifications.postMessage(appContext, newest.senderName, preview)
     }
 
     fun setFilter(filter: ItemFilter) {
