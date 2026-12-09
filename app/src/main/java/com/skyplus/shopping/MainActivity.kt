@@ -5,6 +5,7 @@ import com.skyplus.shopping.auth.CognitoNativeAuth
 import com.skyplus.shopping.auth.CognitoSignIn
 import com.skyplus.shopping.auth.AuthTokenStore
 import androidx.activity.ComponentActivity
+import androidx.activity.viewModels
 import androidx.fragment.app.FragmentActivity
 import com.skyplus.shopping.ui.components.AppLockScreen
 import com.skyplus.shopping.ui.components.rememberAppLock
@@ -83,7 +84,7 @@ private data class DuplicateDraft(
 class MainActivity : FragmentActivity() {
 
     /** The same instance the composable gets from viewModel(); reachable from the lifecycle. */
-    private val vm: ShoppingViewModel by androidx.activity.viewModels()
+    private val vm: ShoppingViewModel by viewModels()
 
     override fun onResume() {
         super.onResume()
