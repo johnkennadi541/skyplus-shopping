@@ -1,0 +1,56 @@
+name: Phase 1 Tests
+
+# Test-only. This workflow exists to prove that the Phase 1 branch compiles and that
+# :app:testDebugUnitTest passes, before anything is merged.
+#
+# It deliberately does none of the following:
+#   - assemble, sign or upload an APK
+#   - create, modify or touch a GitHub Release
+#   - read any secret
+#   - reach AWS or any cloud service
+#
+# The existing build-apk.yml is untouched; this is a separate file.
+
+on:
+  push:
+    branches: [ fix/phase1-security-data-integrity ]
+  workflow_dispatch:
+
+# Read-only. The job only checks out source and runs Gradle; it needs nothing else.
+permissions:
+  contents: read
+
+concurrency:
+  group: phase1-tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  unit-tests:
+    name: Unit tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v6
+
+      # No secrets are passed. The unit tests are pure JVM and need no backend configuration.
+      - name: Run unit tests
+        run: gradle :app:testDebugUnitTest --no-daemon --stacktrace
+
+      - name: Report the test summary
+        if: always()
+        run: |
+          echo "=== test summary ==="
+          find app/build/test-results/testDebugUnitTest -name "*.xml" -print0 2>/dev/null \
+            | xargs -0 -r grep -h -o 'tests="[0-9]*" skipped="[0-9]*" failures="[0-9]*" errors="[0-9]*"' \
+            | awk -F'"' '{t+=$2; s+=$4; f+=$6; e+=$8} END {printf "tests=%d skipped=%d failures=%d errors=%d\n", t, s, f, e}'
