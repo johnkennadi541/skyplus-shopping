@@ -182,8 +182,6 @@ private fun ShoppingRoot(
     val photoUpload by viewModel.photoUpload.collectAsStateWithLifecycle()
     val lists by viewModel.lists.collectAsStateWithLifecycle()
     val activeListId by viewModel.activeListId.collectAsStateWithLifecycle()
-    val lists by viewModel.lists.collectAsStateWithLifecycle()
-    val activeListId by viewModel.activeListId.collectAsStateWithLifecycle()
     val recording by viewModel.recording.collectAsStateWithLifecycle()
     val voicePlayback by viewModel.voicePlayer.playback.collectAsStateWithLifecycle()
 
