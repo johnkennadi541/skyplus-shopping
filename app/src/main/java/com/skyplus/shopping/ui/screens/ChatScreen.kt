@@ -114,6 +114,12 @@ fun ChatScreen(
             android.util.Log.w("SkyPlusChat", "No app can handle $what", notFound)
             captureError = "No app on this phone can handle " + what +
                 ". You can still type a message or link an item."
+        } catch (requestCode: IllegalArgumentException) {
+            // The Activity Result API's own request code being rejected is a library problem, not
+            // something the user can act on - but it must still not close the app.
+            android.util.Log.e("SkyPlusChat", "Request code rejected for $what", requestCode)
+            captureError = "This build has a launcher problem: " +
+                (requestCode.message ?: "request code rejected")
         } catch (error: Throwable) {
             android.util.Log.w("SkyPlusChat", "Could not start $what", error)
             captureError = "Could not open " + what + ": " + (error.message ?: "unknown error")

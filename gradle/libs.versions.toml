@@ -11,6 +11,9 @@ datastore = "1.1.1"
 zxing = "3.5.3"
 zxingEmbedded = "4.3.0"
 biometric = "1.1.0"
+# Pinned explicitly. androidx.biometric 1.1.0 pulls fragment 1.2.5, whose FragmentActivity
+# rejects the random request code the Activity Result API generates. See app/build.gradle.kts.
+fragment = "1.8.9"
 junit = "4.13.2"
 
 [libraries]
@@ -32,6 +35,7 @@ androidx-room-compiler = { group = "androidx.room", name = "room-compiler", vers
 androidx-datastore-preferences = { group = "androidx.datastore", name = "datastore-preferences", version.ref = "datastore" }
 zxing-core = { group = "com.google.zxing", name = "core", version.ref = "zxing" }
 zxing-embedded = { group = "com.journeyapps", name = "zxing-android-embedded", version.ref = "zxingEmbedded" }
+androidx-fragment = { group = "androidx.fragment", name = "fragment", version.ref = "fragment" }
 androidx-biometric = { group = "androidx.biometric", name = "biometric", version.ref = "biometric" }
 junit = { group = "junit", name = "junit", version.ref = "junit" }
 
