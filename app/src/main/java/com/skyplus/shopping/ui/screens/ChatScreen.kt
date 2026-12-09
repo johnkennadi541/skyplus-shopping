@@ -97,6 +97,28 @@ fun ChatScreen(
     var pendingVideo by remember { mutableStateOf<java.io.File?>(null) }
     var captureError by remember { mutableStateOf<String?>(null) }
     var micDenied by remember { mutableStateOf(false) }
+
+    /**
+     * Every launch goes through here.
+     *
+     * `launch()` throws synchronously when nothing on the device can handle the intent -
+     * ActivityNotFoundException on a phone with no gallery app, a camera app that is disabled by a
+     * device policy, or a documents provider that has been removed. An uncaught exception on the
+     * main thread closes the app instantly, with no message and no permission prompt, which is
+     * exactly the symptom this guards against.
+     */
+    fun launchSafely(what: String, block: () -> Unit) {
+        try {
+            block()
+        } catch (notFound: android.content.ActivityNotFoundException) {
+            android.util.Log.w("SkyPlusChat", "No app can handle $what", notFound)
+            captureError = "No app on this phone can handle " + what +
+                ". You can still type a message or link an item."
+        } catch (error: Throwable) {
+            android.util.Log.w("SkyPlusChat", "Could not start $what", error)
+            captureError = "Could not open " + what + ": " + (error.message ?: "unknown error")
+        }
+    }
     val micPermission = androidx.activity.compose.rememberLauncherForActivityResult(
         androidx.activity.result.contract.ActivityResultContracts.RequestPermission()
     ) { granted ->
@@ -109,6 +131,39 @@ fun ChatScreen(
 
     val cameraContext = LocalContext.current
 
+    // Held so the permission result can start the capture the user actually asked for.
+    var pendingCapture by remember { mutableStateOf<(() -> Unit)?>(null) }
+
+    val cameraPermission = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        val next = pendingCapture
+        pendingCapture = null
+        if (granted) {
+            // The action runs only now that the permission is real.
+            try {
+                next?.invoke()
+            } catch (error: Throwable) {
+                captureError = "Could not open the camera: " + (error.message ?: "unknown error")
+            }
+        } else {
+            captureError = "Camera access is off. Turn it on in Settings to take a photo."
+        }
+    }
+
+    /** Asks for the camera permission if it is not already granted, then runs [action]. */
+    fun withCameraPermission(action: () -> Unit) {
+        val granted = androidx.core.content.ContextCompat.checkSelfPermission(
+            cameraContext, android.Manifest.permission.CAMERA
+        ) == android.content.pm.PackageManager.PERMISSION_GRANTED
+        if (granted) {
+            action()
+        } else {
+            pendingCapture = action
+            launchSafely("the camera permission prompt") { cameraPermission.launch(android.Manifest.permission.CAMERA) }
+        }
+    }
+
     val takePhoto = androidx.activity.compose.rememberLauncherForActivityResult(
         androidx.activity.result.contract.ActivityResultContracts.TakePicture()
     ) { saved ->
@@ -116,12 +171,20 @@ fun ChatScreen(
         pendingPhoto = null
         // A cancel leaves an empty file behind; delete it rather than letting the cache fill.
         if (saved && file != null) {
-            val uri = androidx.core.content.FileProvider.getUriForFile(
-                cameraContext,
-                cameraContext.packageName + ".fileprovider",
-                file
-            )
-            onSendPhoto(uri)
+            // The uri is rebuilt here because the activity may have been recreated while the camera
+            // was open. Anything that goes wrong is a message, never a crash.
+            try {
+                val uri = androidx.core.content.FileProvider.getUriForFile(
+                    cameraContext,
+                    cameraContext.packageName + ".fileprovider",
+                    file
+                )
+                onSendPhoto(uri)
+            } catch (error: Throwable) {
+                com.skyplus.shopping.data.media.CameraFiles.discard(file)
+                captureError = "The photo was taken but could not be read: " +
+                    (error.message ?: "unknown error")
+            }
         } else {
             com.skyplus.shopping.data.media.CameraFiles.discard(file)
         }
@@ -133,12 +196,18 @@ fun ChatScreen(
         val file = pendingVideo
         pendingVideo = null
         if (saved && file != null) {
-            val uri = androidx.core.content.FileProvider.getUriForFile(
-                cameraContext,
-                cameraContext.packageName + ".fileprovider",
-                file
-            )
-            onSendVideo(uri)
+            try {
+                val uri = androidx.core.content.FileProvider.getUriForFile(
+                    cameraContext,
+                    cameraContext.packageName + ".fileprovider",
+                    file
+                )
+                onSendVideo(uri)
+            } catch (error: Throwable) {
+                com.skyplus.shopping.data.media.CameraFiles.discard(file)
+                captureError = "The video was recorded but could not be read: " +
+                    (error.message ?: "unknown error")
+            }
         } else {
             com.skyplus.shopping.data.media.CameraFiles.discard(file)
         }
@@ -399,7 +468,9 @@ fun ChatScreen(
                                 captureError = "The microphone could not be opened"
                             }
                         } else {
-                            micPermission.launch(permission)
+                            launchSafely("the microphone permission prompt") {
+                                micPermission.launch(permission)
+                            }
                         }
                     },
                     enabled = recording !is com.skyplus.shopping.data.media.RecordingState.Recording
@@ -490,7 +561,7 @@ fun ChatScreen(
                     icon = R.drawable.ic_photo
                 ) {
                     showAttachDialog = false
-                    photoPicker.launch("image/*")
+                    launchSafely("a photo picker") { photoPicker.launch("image/*") }
                 }
 
                 AttachRow(
@@ -499,16 +570,18 @@ fun ChatScreen(
                     icon = R.drawable.ic_camera
                 ) {
                     showAttachDialog = false
-                    val capture = com.skyplus.shopping.data.media.CameraFiles.newCapture(
-                        cameraContext,
-                        com.skyplus.shopping.data.media.CameraFiles
-                            .photoFileName(System.currentTimeMillis())
-                    )
-                    if (capture != null) {
-                        pendingPhoto = capture.first
-                        takePhoto.launch(capture.second)
-                    } else {
-                        captureError = "The camera could not be opened"
+                    withCameraPermission {
+                        val capture = com.skyplus.shopping.data.media.CameraFiles.newCapture(
+                            cameraContext,
+                            com.skyplus.shopping.data.media.CameraFiles
+                                .photoFileName(System.currentTimeMillis())
+                        )
+                        if (capture == null) {
+                            captureError = "The camera could not be prepared on this phone"
+                        } else {
+                            pendingPhoto = capture.first
+                            launchSafely("a camera app") { takePhoto.launch(capture.second) }
+                        }
                     }
                 }
 
@@ -518,7 +591,7 @@ fun ChatScreen(
                     icon = R.drawable.ic_video
                 ) {
                     showAttachDialog = false
-                    videoPicker.launch("video/*")
+                    launchSafely("a video picker") { videoPicker.launch("video/*") }
                 }
 
                 AttachRow(
@@ -527,16 +600,18 @@ fun ChatScreen(
                     icon = R.drawable.ic_video
                 ) {
                     showAttachDialog = false
-                    val capture = com.skyplus.shopping.data.media.CameraFiles.newCapture(
-                        cameraContext,
-                        com.skyplus.shopping.data.media.CameraFiles
-                            .videoFileName(System.currentTimeMillis())
-                    )
-                    if (capture != null) {
-                        pendingVideo = capture.first
-                        recordVideo.launch(capture.second)
-                    } else {
-                        captureError = "The camera could not be opened"
+                    withCameraPermission {
+                        val capture = com.skyplus.shopping.data.media.CameraFiles.newCapture(
+                            cameraContext,
+                            com.skyplus.shopping.data.media.CameraFiles
+                                .videoFileName(System.currentTimeMillis())
+                        )
+                        if (capture == null) {
+                            captureError = "The camera could not be prepared on this phone"
+                        } else {
+                            pendingVideo = capture.first
+                            launchSafely("a video camera app") { recordVideo.launch(capture.second) }
+                        }
                     }
                 }
 
@@ -553,7 +628,9 @@ fun ChatScreen(
                     if (granted) {
                         if (!onStartRecording()) captureError = "The microphone could not be opened"
                     } else {
-                        micPermission.launch(permission)
+                        launchSafely("the microphone permission prompt") {
+                            micPermission.launch(permission)
+                        }
                     }
                 }
 

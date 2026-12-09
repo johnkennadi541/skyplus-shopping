@@ -823,6 +823,9 @@ class ShoppingViewModel(application: Application) : AndroidViewModel(application
         viewModelScope.launch {
             photoUploadState.value = PhotoUploadState.Uploading(0f)
             try {
+                // A uri from another app can be revoked the moment that app is closed, so the first
+                // read is the honest place to find out.
+                appContext.contentResolver.openInputStream(uri)?.close()
                 val compressed = PhotoCompressor.compress(appContext, uri)
                     ?: throw SyncException("That photo could not be read")
                 val name = "photo-" + System.currentTimeMillis() + ".jpg"
@@ -870,6 +873,7 @@ class ShoppingViewModel(application: Application) : AndroidViewModel(application
         viewModelScope.launch {
             photoUploadState.value = PhotoUploadState.Uploading(0f)
             try {
+                appContext.contentResolver.openInputStream(uri)?.close()
                 val meta = VideoInspector.inspect(appContext, uri)
                     ?: throw SyncException("That video could not be read")
 
