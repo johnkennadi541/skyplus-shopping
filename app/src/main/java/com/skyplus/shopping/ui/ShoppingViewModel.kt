@@ -64,6 +64,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
@@ -444,8 +445,13 @@ class ShoppingViewModel(application: Application) : AndroidViewModel(application
 
     private val pendingSyncFlow: Flow<Int> =
         settings.householdCode.flatMapLatest { household ->
-            combine(itemDao.observePendingCount(household), chatDao.observePendingCount()) { items, chat ->
-                items + chat
+            if (household.isBlank()) {
+                flowOf(0)
+            } else {
+                combine(
+                    itemDao.observePendingCount(household),
+                    chatDao.observePendingCount(household)
+                ) { items, chat -> items + chat }
             }
         }
 
@@ -490,9 +496,10 @@ class ShoppingViewModel(application: Application) : AndroidViewModel(application
         combine(settings.householdCode, settings.activeListId) { household, listId ->
             household to listId
         }.flatMapLatest { (household, listId) ->
-            // flatMapLatest on the pair: changing household cancels the previous household's item
-            // flow, so no stale row can be shown or acted on after a switch.
-            repository.observeItems(household, listId)
+            // Changing household cancels the previous query, but uiState is a StateFlow: without
+            // this, its last value - the previous household's items - stays on screen until the new
+            // query answers. Emitting empty first makes the switch blank rather than stale.
+            repository.observeItems(household, listId).onStart { emit(emptyList()) }
         },
         profileFlow,
         queryFlow,

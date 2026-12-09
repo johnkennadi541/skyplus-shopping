@@ -14,11 +14,22 @@ interface ChatMessageDao {
     )
     fun observe(householdId: String): Flow<List<ChatMessage>>
 
-    @Query("SELECT COUNT(*) FROM chat_messages WHERE isSynced = 0")
-    fun observePendingCount(): Flow<Int>
+    /** The unsent badge for one household - another household's backlog is not ours to show. */
+    @Query(
+        "SELECT COUNT(*) FROM chat_messages WHERE householdId = :householdId AND isSynced = 0"
+    )
+    fun observePendingCount(householdId: String): Flow<Int>
 
-    @Query("SELECT * FROM chat_messages WHERE isSynced = 0")
-    suspend fun getPending(): List<ChatMessage>
+    /**
+     * Messages waiting to be pushed, for **one household**.
+     *
+     * Unscoped, a sync for one household pushed another household's messages and then marked them
+     * synced - so they reached the server under the wrong sync, or never at all.
+     */
+    @Query(
+        "SELECT * FROM chat_messages WHERE householdId = :householdId AND isSynced = 0"
+    )
+    suspend fun getPending(householdId: String): List<ChatMessage>
 
     @Query("SELECT * FROM chat_messages WHERE householdId = :householdId")
     suspend fun getAll(householdId: String): List<ChatMessage>

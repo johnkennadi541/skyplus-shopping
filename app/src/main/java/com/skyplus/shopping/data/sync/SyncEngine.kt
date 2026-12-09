@@ -40,7 +40,7 @@ class SyncEngine(
             // Membership first. Every read is gated on it, so syncing items before claiming a place
             // would pull nothing and look like a data loss.
             joinHousehold(householdId, displayName)
-            val pushed = pushItems(householdId) + pushChat() + pushStaples()
+            val pushed = pushItems(householdId) + pushChat(householdId) + pushStaples(householdId)
             val pulled = pullItems(householdId) + pullChat(householdId) + pullStaples(householdId)
             SyncResult.Success(pushed = pushed, pulled = pulled)
         } catch (error: SyncException) {
@@ -101,9 +101,10 @@ class SyncEngine(
      * nothing on screen said which message was the problem. Now a refusal marks that one row as
      * failed - red tick, tap to retry - and the rest still go.
      */
-    private suspend fun pushChat(): Int {
+    private suspend fun pushChat(householdId: String): Int {
+        if (householdId.isBlank()) return 0
         var count = 0
-        chatDao.getPending().forEach { message ->
+        chatDao.getPending(householdId).forEach { message ->
             try {
                 client.execute(
                     AppSyncOperations.PUT_CHAT,
@@ -124,9 +125,10 @@ class SyncEngine(
      * Staples have no isDeleted column in schema version 3, so a staple removed
      * on this phone is not propagated. Documented limitation, not a silent bug.
      */
-    private suspend fun pushStaples(): Int {
+    private suspend fun pushStaples(householdId: String): Int {
+        if (householdId.isBlank()) return 0
         var count = 0
-        stapleDao.getPending().forEach { staple ->
+        stapleDao.getPending(householdId).forEach { staple ->
             client.execute(
                 AppSyncOperations.PUT_STAPLE,
                 JSONObject().put("input", staple.toGraphQlInput())

@@ -20,8 +20,16 @@ interface StapleItemDao {
     @Query("SELECT * FROM staple_items WHERE householdId = :householdId")
     suspend fun getAll(householdId: String): List<StapleItem>
 
-    @Query("SELECT * FROM staple_items WHERE isSynced = 0")
-    suspend fun getPending(): List<StapleItem>
+    /**
+     * Staples waiting to be pushed, for **one household**.
+     *
+     * Same reasoning as the chat query: an unscoped push sends another household's rows and marks
+     * them synced, so the sync that should have carried them never does.
+     */
+    @Query(
+        "SELECT * FROM staple_items WHERE householdId = :householdId AND isSynced = 0"
+    )
+    suspend fun getPending(householdId: String): List<StapleItem>
 
     @Query("UPDATE staple_items SET isSynced = 1 WHERE id = :id")
     suspend fun markSynced(id: String)

@@ -17,6 +17,7 @@ on:
       - fix/phase1-security-data-integrity
       - fix/phase1-room-tests-household-price-history
       - fix/phase1-household-item-isolation
+      - fix/phase1-household-chat-staple-isolation
   workflow_dispatch:
 
 # Read-only. The job only checks out source and runs Gradle; it needs nothing else.
