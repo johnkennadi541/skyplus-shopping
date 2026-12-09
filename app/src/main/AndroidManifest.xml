@@ -10,6 +10,13 @@
         </intent>
     </queries>
 
+    <!--
+      Declared because the app hands the camera app a file to write into. Declaring it means Android
+      asks the user before the first capture, which is the honest order: the app is about to use the
+      camera, so it says so.
+    -->
+    <uses-permission android:name="android.permission.CAMERA" />
+
     <!-- Voice notes. Asked for at the moment the mic is tapped, not at launch. -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
 
