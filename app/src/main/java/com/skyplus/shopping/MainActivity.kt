@@ -420,6 +420,11 @@ private fun ShoppingRoot(
                     onNotificationSoundChange = viewModel::setNotificationSound,
                     accountIdentifier = claims?.identifier.orEmpty(),
                     accountIsVerified = !claims?.identifier.isNullOrBlank(),
+                    onJoinWithCode = { code ->
+                        // Joining from Profile is the same act as joining at setup: the name is
+                        // already known here, so only the code has to arrive.
+                        viewModel.joinHousehold(state.memberName, code)
+                    },
                     onSignIn = { signedIn = false },
                     onSignOut = {
                         CognitoSignIn.signOut(tokenStore)

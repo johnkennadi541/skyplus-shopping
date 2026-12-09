@@ -283,6 +283,7 @@
     <string name="settings_sound_default">Default</string>
     <string name="settings_sound_silent">Silent</string>
     <string name="settings_sound_hint">Applies to reminder and sync notifications. Your phone\'s own settings still apply.</string>
+    <string name="join_enter_code">Or enter a household code</string>
     <string name="qr_scan_join">Scan a QR code instead</string>
     <string name="qr_household_description">Household QR code</string>
     <string name="qr_scan_hint">A family member or roommate can scan this to join the same list.</string>
