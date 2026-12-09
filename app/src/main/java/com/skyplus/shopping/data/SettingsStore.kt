@@ -45,6 +45,19 @@ class SettingsStore(context: Context) {
     /** "system", "light" or "dark". Stored as a string so a new mode needs no migration. */
     val themeMode: Flow<String> = safeData.map { prefs -> prefs[THEME_KEY] ?: "system" }
 
+    /**
+     * True once the welcome screen has been shown.
+     *
+     * Stored rather than derived: "first launch" cannot be worked out from the data, because a
+     * household code and a name can both exist before the welcome has ever been seen on a phone
+     * restored from a backup.
+     */
+    val welcomeSeen: Flow<Boolean> = safeData.map { prefs -> prefs[WELCOME_KEY] ?: false }
+
+    suspend fun setWelcomeSeen() {
+        store.edit { prefs -> prefs[WELCOME_KEY] = true }
+    }
+
     /** Off by default: a lock that switches itself on is a lock nobody asked for. */
     val biometricLock: Flow<Boolean> = safeData.map { prefs -> prefs[LOCK_KEY] ?: false }
 
@@ -103,6 +116,7 @@ class SettingsStore(context: Context) {
         val THEME_KEY = stringPreferencesKey("theme_mode")
         val SOUND_KEY = stringPreferencesKey("notification_sound")
         val LOCK_KEY = booleanPreferencesKey("biometric_lock_enabled")
+        val WELCOME_KEY = booleanPreferencesKey("welcome_seen")
         val HOUSEHOLD_KEY = stringPreferencesKey("household_code")
         val MOBILE_KEY = stringPreferencesKey("mobile_number")
         val FILTER_KEY = stringPreferencesKey("item_filter")

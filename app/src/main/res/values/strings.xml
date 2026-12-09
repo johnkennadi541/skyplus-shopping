@@ -8,6 +8,11 @@
     <string name="tab_profile">Profile</string>
 
     <!-- Setup -->
+    <string name="welcome_title">Shop together</string>
+    <string name="welcome_body">One list your whole household can see. Start a new one, or scan the code from someone who already has it.</string>
+    <string name="welcome_start">Start a new household</string>
+    <string name="welcome_scan">Scan a QR code to join</string>
+    <string name="welcome_enter_code">Or type a household code</string>
     <string name="setup_title">SKYPLUS SHOPPING</string>
     <string name="setup_subtitle">Husband and wife can both see the same list.</string>
     <string name="your_name">Your name</string>
