@@ -49,3 +49,33 @@ fun unitLabelRes(key: String): Int = when (ShoppingUnit.fromKey(key)) {
     ShoppingUnit.PACK -> R.string.unit_pack
     ShoppingUnit.DOZEN -> R.string.unit_dozen
 }
+
+/**
+ * The label for a category, including one the user invented.
+ *
+ * A custom category is stored as its own name in the key - "spices", "pet food" - so the fallback
+ * here is the key itself rather than "Other". Showing "Other" for a category someone deliberately
+ * named would lose the only information that category carries.
+ */
+@androidx.compose.runtime.Composable
+fun categoryLabel(key: String): String {
+    // fromKey() falls back to OTHER for anything unknown, so the key is matched directly here -
+    // otherwise a custom category would be labelled "Other" and lose the name its owner gave it.
+    val known = ShoppingCategory.entries.firstOrNull { it.key == key }
+    return if (known == null) {
+        key.replaceFirstChar { it.uppercase() }
+    } else {
+        androidx.compose.ui.res.stringResource(categoryLabelRes(key))
+    }
+}
+
+/** The icon for a category, with a question mark for anything the user invented. */
+@androidx.annotation.DrawableRes
+fun categoryIconRes(key: String): Int = when (ShoppingCategory.entries.firstOrNull { it.key == key }) {
+    ShoppingCategory.VEGETABLES -> R.drawable.ic_cat_veg
+    ShoppingCategory.FRUITS -> R.drawable.ic_cat_fruit
+    ShoppingCategory.DAIRY -> R.drawable.ic_cat_dairy
+    ShoppingCategory.PANTRY -> R.drawable.ic_cat_pantry
+    ShoppingCategory.HOUSEHOLD -> R.drawable.ic_cat_household
+    else -> R.drawable.ic_cat_other
+}
