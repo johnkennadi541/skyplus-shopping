@@ -827,7 +827,15 @@ class ShoppingViewModel(application: Application) : AndroidViewModel(application
                 // read is the honest place to find out.
                 appContext.contentResolver.openInputStream(uri)?.close()
                 val compressed = PhotoCompressor.compress(appContext, uri)
-                    ?: throw SyncException("That photo could not be read")
+                    ?: throw SyncException(
+                        "That photo could not be read. Try a different one, or a screenshot of it."
+                    )
+                android.util.Log.d(
+                    "SkyPlusChat",
+                    "Photo compressed to ${compressed.bytes.size} bytes at " +
+                        "${compressed.width}x${compressed.height}, rotated " +
+                        "${compressed.rotationDegrees} degrees"
+                )
                 val name = "photo-" + System.currentTimeMillis() + ".jpg"
                 val url = mediaUploader.upload(
                     bytes = compressed.bytes,

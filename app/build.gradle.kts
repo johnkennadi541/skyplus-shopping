@@ -138,6 +138,11 @@ dependencies {
     // that check; naming a current version here is what stops the transitive 1.2.5 from winning.
     implementation(libs.androidx.fragment)
 
+    // Reads the rotation a camera writes into the file. Without it, a portrait photo taken on most
+    // Android phones arrives sideways, because the pixels are landscape and the EXIF tag says how to
+    // turn them.
+    implementation(libs.androidx.exifinterface)
+
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.androidx.ui)
     implementation(libs.androidx.ui.graphics)
