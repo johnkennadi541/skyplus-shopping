@@ -10,14 +10,12 @@ import com.skyplus.shopping.BuildConfig
  *   1. Create the AWS AppSync API + DynamoDB tables.
  *   2. Put the values in `gradle.properties` locally, or as CI secrets:
  *        skyplus.sync.endpoint=https://xxxx.appsync-api.ap-south-1.amazonaws.com/graphql
- *        skyplus.sync.apiKey=<the API key, rotated in the AppSync console>
  *        skyplus.sync.region=ap-south-1
  *   3. They reach the app as BuildConfig fields. Nothing is committed.
  *
- * **The API key is a credential, not a constant.** It is read from configuration only, never
- * written into this file or any other source file, so rotating it is a change to a property and
- * nothing else. Once AppSync is authorised by the Cognito user pool, the signed-in path stops using
- * it entirely; it stays only so the household-code flow keeps working for people who never sign in.
+ * **There is no API key.** It was removed from the build, the client and CI: a shared credential
+ * compiled into every installed copy grants access to every household, and a request with no
+ * identity must fail rather than borrow one. Sync now requires a Cognito session.
  *
  * While [isCloudEnabled] is false the app is fully offline: every row is written
  * to Room with isSynced = false and the UI says cloud sync is not on yet.
@@ -26,7 +24,14 @@ object SyncConfig {
 
     val endpoint: String = BuildConfig.APPSYNC_ENDPOINT
 
-    val apiKey: String = BuildConfig.APPSYNC_API_KEY
+    /**
+     * No API key exists any more.
+     *
+     * It used to be a `buildConfigField`, which means it was a string in `classes.dex` and could be
+     * read out of any installed copy - a shared credential granting access to every household.
+     * Removed from the build, from the client and from here, rather than left as a field that can
+     * never be filled.
+     */
 
     val region: String = BuildConfig.APPSYNC_REGION
 

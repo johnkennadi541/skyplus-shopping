@@ -35,6 +35,44 @@ interface ShoppingItemDao {
     @Query("UPDATE shopping_items SET isSynced = 1 WHERE id = :id")
     suspend fun markSynced(id: String)
 
-    @Query("DELETE FROM shopping_items WHERE isPurchased = 1")
-    suspend fun deleteChecked(): Int
+    /**
+     * Tombstones the ticked items of **one list**.
+     *
+     * Three things here are deliberate and each fixes a separate defect:
+     *
+     * - `listId = :listId` - the old query had no list filter, so clearing the main list also
+     *   removed the ticked items of every other list.
+     * - `isDeleted = 1` instead of DELETE - a hard delete is invisible to the other phone, which
+     *   re-uploads its copies on the next pull and the items reappear. A tombstone travels.
+     * - `isSynced = 0` - the tombstone itself has to be pushed, or the other phone never learns.
+     *
+     * The row is kept, which is also what preserves the price memory: `findLastUsed` reads rows
+     * that are deleted, so a bought item still remembers what it cost.
+     */
+    @Query(
+        "UPDATE shopping_items SET isDeleted = 1, isSynced = 0, updatedAt = :now " +
+            "WHERE isPurchased = 1 AND listId = :listId AND isDeleted = 0"
+    )
+    suspend fun tombstoneChecked(listId: String, now: Long): Int
+
+    /**
+     * The last row with this name in any list, tombstones included.
+     *
+     * Price memory has to outlive the list: the old lookup read only active rows, and clearing the
+     * list therefore erased what the app knew about prices.
+     */
+    /**
+     * Every row, tombstones included, for the price memory.
+     *
+     * The list screen must not see deleted rows; the price lookup must. Two flows over the same
+     * table, because one question is "what do I still need" and the other is "what did this cost".
+     */
+    @Query("SELECT * FROM shopping_items WHERE isPurchased = 1 ORDER BY updatedAt DESC")
+    fun observePriceHistory(): Flow<List<ShoppingItem>>
+
+    @Query(
+        "SELECT * FROM shopping_items WHERE name = :name COLLATE NOCASE " +
+            "ORDER BY isPurchased DESC, updatedAt DESC LIMIT 1"
+    )
+    suspend fun findLastByName(name: String): ShoppingItem?
 }

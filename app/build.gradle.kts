@@ -8,7 +8,6 @@ plugins {
 }
 
 val appSyncEndpoint: String = (project.findProperty("skyplus.sync.endpoint") as String?) ?: ""
-val appSyncApiKey: String = (project.findProperty("skyplus.sync.apiKey") as String?) ?: ""
 val appSyncRegion: String = (project.findProperty("skyplus.sync.region") as String?) ?: "ap-south-1"
 
 // Cognito values are not secrets: the client id is public by design (a public client has no
@@ -60,7 +59,6 @@ android {
         // Where photos go before a message references them. Blank until a bucket or upload endpoint
         // exists, and the app says so plainly rather than failing at the moment you tap send.
         buildConfigField("String", "MEDIA_UPLOAD_URL", "\"$mediaUploadUrl\"")
-        buildConfigField("String", "APPSYNC_API_KEY", "\"$appSyncApiKey\"")
         buildConfigField("String", "APPSYNC_REGION", "\"$appSyncRegion\"")
         buildConfigField("String", "COGNITO_DOMAIN", "\"$cognitoDomain\"")
         buildConfigField("String", "COGNITO_CLIENT_ID", "\"$cognitoClientId\"")

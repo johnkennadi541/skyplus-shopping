@@ -74,15 +74,11 @@ jobs:
           SKYPLUS_KEY_ALIAS: ${{ secrets.SKYPLUS_KEY_ALIAS }}
           SKYPLUS_KEY_PASSWORD: ${{ secrets.SKYPLUS_KEY_PASSWORD }}
           SKYPLUS_SYNC_ENDPOINT: ${{ secrets.SKYPLUS_SYNC_ENDPOINT }}
-          SKYPLUS_SYNC_API_KEY: ${{ secrets.SKYPLUS_SYNC_API_KEY }}
           SKYPLUS_MEDIA_UPLOAD_URL: ${{ secrets.SKYPLUS_MEDIA_UPLOAD_URL }}
         run: |
           GRADLE_ARGS=""
           if [ -n "$SKYPLUS_SYNC_ENDPOINT" ]; then
             GRADLE_ARGS="$GRADLE_ARGS -Pskyplus.sync.endpoint=$SKYPLUS_SYNC_ENDPOINT"
-          fi
-          if [ -n "$SKYPLUS_SYNC_API_KEY" ]; then
-            GRADLE_ARGS="$GRADLE_ARGS -Pskyplus.sync.apiKey=$SKYPLUS_SYNC_API_KEY"
           fi
           if [ -n "$SKYPLUS_MEDIA_UPLOAD_URL" ]; then
             GRADLE_ARGS="$GRADLE_ARGS -Pskyplus.media.uploadUrl=$SKYPLUS_MEDIA_UPLOAD_URL"

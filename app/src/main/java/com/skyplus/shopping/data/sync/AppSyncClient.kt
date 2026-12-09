@@ -11,15 +11,14 @@ import java.net.URL
 /**
  * Minimal AppSync GraphQL client: one HTTPS POST, with whichever credential is available.
  *
- * Two ways in, because the app has two kinds of user:
- * - **Signed in with a code** sends `Authorization: <Cognito ID token>`, which AppSync accepts
- *   when the API is authorised by the user pool. This is the path that makes an account mean
- *   something.
- * - **No account** sends `x-api-key`, so the household-code flow keeps working for family members
- *   who never sign in.
+ * One way in: `Authorization: <Cognito ID token>`, which AppSync accepts when the API is
+ * authorised by the user pool.
  *
- * The token wins when both exist. Falling back to the API key while signed in would quietly
- * downgrade an authenticated request to an anonymous one, which is exactly the bug this class is
+ * There used to be a second way - an API key compiled into the APK - so that a family member who
+ * never signed in could still sync. It was removed because a shared credential in every installed
+ * copy grants access to every household, and because a request with no identity should fail rather
+ * than borrow one. Falling back to the API key while signed in would quietly downgrade an
+ * authenticated request to an anonymous one, which is exactly the bug this class is
  * written to avoid.
  *
  * Deliberately no GraphQL library and no WebSocket: the app talks JSON over HttpURLConnection, so
@@ -27,7 +26,6 @@ import java.net.URL
  */
 class AppSyncClient(
     private val endpoint: String,
-    private val apiKey: String,
     /** Supplies a fresh ID token, or null when nobody is signed in. */
     private val idTokenProvider: suspend () -> String? = { null },
     /**
@@ -48,7 +46,7 @@ class AppSyncClient(
      * session sat unused.
      */
     val isConfigured: Boolean
-        get() = endpoint.isNotBlank() && (apiKey.isNotBlank() || hasCognitoSession)
+        get() = endpoint.isNotBlank() && hasCognitoSession
 
     /**
      * Runs one operation. Throws [SyncException] for a transport, HTTP or
@@ -63,7 +61,7 @@ class AppSyncClient(
             // Ask for a token first: it is the stronger credential, and it is refreshed on demand
             // so a 60-minute expiry never turns into a failed sync.
             val token = runCatching { idTokenProvider() }.getOrNull()
-            if (token.isNullOrBlank() && apiKey.isBlank()) {
+            if (token.isNullOrBlank()) {
                 throw SyncException("Sign in again to sync - no credentials are available")
             }
 
@@ -73,11 +71,10 @@ class AppSyncClient(
                 readTimeout = readTimeoutMillis
                 doOutput = true
                 setRequestProperty("Content-Type", "application/json")
-                if (!token.isNullOrBlank()) {
-                    setRequestProperty("Authorization", token)
-                } else {
-                    setRequestProperty("x-api-key", apiKey)
-                }
+                // Only a Cognito token. There is deliberately no API-key fallback: the key was a
+                // long-lived shared credential compiled into the APK, and a request without an
+                // identity must fail rather than borrow one.
+                setRequestProperty("Authorization", token)
             }
 
             try {

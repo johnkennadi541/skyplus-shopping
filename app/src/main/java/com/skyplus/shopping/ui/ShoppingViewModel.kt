@@ -270,7 +270,6 @@ class ShoppingViewModel(application: Application) : AndroidViewModel(application
         client =
             AppSyncClient(
                 endpoint = SyncConfig.endpoint,
-                apiKey = SyncConfig.apiKey,
                 idTokenProvider = {
                     com.skyplus.shopping.auth.CognitoSignIn.validIdToken(tokenStore)
                 }
@@ -476,6 +475,7 @@ class ShoppingViewModel(application: Application) : AndroidViewModel(application
     }
 
     init {
+        observePriceMemory()
         viewModelScope.launch {
             syncTrigger.collect {
                 delay(1_500)
@@ -649,7 +649,8 @@ class ShoppingViewModel(application: Application) : AndroidViewModel(application
     fun clearChecked() {
         val checked = uiState.value.items.filter { it.isPurchased }
         viewModelScope.launch {
-            repository.clearChecked()
+            // Only the list on screen. Clearing used to reach into every other list too.
+            repository.clearChecked(activeListId.value)
             if (checked.isNotEmpty()) {
                 undoState.value = UndoAction.RestoreItems(checked, R.string.undo_cleared)
             }
@@ -765,8 +766,32 @@ class ShoppingViewModel(application: Application) : AndroidViewModel(application
     fun findLastUsed(name: String): ShoppingItem? {
         val clean = name.trim()
         if (clean.length < 2) return null
+        // The price memory comes from a flow that includes cleared rows. Reading the active list
+        // instead is what made "Clear checked" erase what the app knew about prices.
+        priceMemory[clean.lowercase()]?.let { return it }
         val matches = uiState.value.items.filter { it.name.equals(clean, ignoreCase = true) }
         return matches.firstOrNull { it.isPurchased } ?: matches.firstOrNull()
+    }
+
+    /**
+     * The last bought row per lowercased name, tombstones included.
+     *
+     * A plain map rather than part of the UI state: nothing renders it, and folding a sixth flow
+     * into the existing combine would need the same Triple workaround the appearance settings
+     * already use, for a value only one lookup reads.
+     */
+    @Volatile
+    private var priceMemory: Map<String, ShoppingItem> = emptyMap()
+
+    private fun observePriceMemory() {
+        viewModelScope.launch {
+            repository.observePriceHistory().collect { rows ->
+                priceMemory = rows
+                    .filter { it.name.isNotBlank() }
+                    .groupBy { it.name.trim().lowercase() }
+                    .mapValues { (_, same) -> same.maxByOrNull { it.updatedAt }!! }
+            }
+        }
     }
 
     // ---- staples ----
