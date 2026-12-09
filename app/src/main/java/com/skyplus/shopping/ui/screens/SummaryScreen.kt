@@ -12,6 +12,7 @@ import androidx.compose.ui.unit.dp
 import com.skyplus.shopping.R
 import com.skyplus.shopping.ui.ShoppingUiState
 import com.skyplus.shopping.ui.asRupees
+import com.skyplus.shopping.ui.categoryLabel
 import com.skyplus.shopping.ui.categoryLabelRes
 import com.skyplus.shopping.ui.theme.SkySpacing
 

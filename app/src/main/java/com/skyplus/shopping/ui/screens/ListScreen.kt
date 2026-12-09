@@ -40,6 +40,7 @@ import com.skyplus.shopping.ui.ShoppingUiState
 import com.skyplus.shopping.ui.SortOrder
 import com.skyplus.shopping.ui.asRupees
 import com.skyplus.shopping.ui.Motion
+import com.skyplus.shopping.ui.categoryLabel
 import com.skyplus.shopping.ui.categoryLabelRes
 import com.skyplus.shopping.ui.motionDuration
 import com.skyplus.shopping.ui.formatQuantity

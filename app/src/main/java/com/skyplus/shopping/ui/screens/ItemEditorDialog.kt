@@ -27,6 +27,7 @@ import com.skyplus.shopping.data.ShoppingItem
 import com.skyplus.shopping.data.ShoppingPriority
 import com.skyplus.shopping.data.ShoppingUnit
 import com.skyplus.shopping.ui.asRupees
+import com.skyplus.shopping.ui.categoryLabel
 import com.skyplus.shopping.ui.categoryLabelRes
 import com.skyplus.shopping.ui.formatQuantity
 import com.skyplus.shopping.ui.priorityLabelRes
@@ -40,6 +41,7 @@ import com.skyplus.shopping.ui.categoryIconRes
 import com.skyplus.shopping.ui.theme.SkySpacing
 
 @OptIn(ExperimentalLayoutApi::class)
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
 fun ItemEditorDialog(
     initial: ShoppingItem?,
