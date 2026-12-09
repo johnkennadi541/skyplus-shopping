@@ -957,7 +957,13 @@ class ShoppingViewModel(application: Application) : AndroidViewModel(application
 
     fun startRecording(): Boolean {
         if (recorder.isRecording) return true
-        val file = recorder.start() ?: return false
+        val file = recorder.start() ?: run {
+            // The recorder knows why; the screen should say that, not "could not be opened".
+            recordingState.value = RecordingState.Failed(
+                recorder.lastError ?: "The microphone could not be opened"
+            )
+            return false
+        }
         recordingState.value = RecordingState.Recording(elapsedMs = 0L)
         recordingTicker?.cancel()
         recordingTicker = viewModelScope.launch {
