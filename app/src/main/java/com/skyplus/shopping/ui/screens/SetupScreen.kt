@@ -23,11 +23,14 @@ import com.skyplus.shopping.ui.theme.SkySpacing
 @Composable
 fun SetupScreen(
     state: ShoppingUiState,
+    startInJoinMode: Boolean = false,
     onCreate: (String) -> Unit,
     onJoin: (String, String) -> Unit
 ) {
     var name by rememberSaveable { mutableStateOf("") }
-    var joinMode by rememberSaveable { mutableStateOf(false) }
+    // Opening straight into the join flow is what "scan QR" means; a create screen first would be
+    // a step in the wrong direction.
+    var joinMode by rememberSaveable { mutableStateOf(startInJoinMode) }
     var code by rememberSaveable { mutableStateOf("") }
     var scanError by remember { mutableStateOf<String?>(null) }
     var showError by rememberSaveable { mutableStateOf(false) }

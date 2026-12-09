@@ -136,6 +136,11 @@ data class ShoppingUiState(
     val plans: List<Plan> = emptyList(),
     val planOptions: Map<String, List<PlanOption>> = emptyMap(),
     val planVotes: List<PlanVote> = emptyList(),
+    /**
+     * True once the welcome screen has been shown. Defaults to true so any state built without the
+     * store - a preview, a test - is not gated behind a screen it never asked for.
+     */
+    val welcomeSeen: Boolean = true,
 ) {
     val isSetupDone: Boolean
         get() = memberName.isNotBlank() && householdCode.isNotBlank()
@@ -225,7 +230,8 @@ class ShoppingViewModel(application: Application) : AndroidViewModel(application
         val ownerIdentifier: String,
         val themeMode: String,
         val notificationSound: String,
-        val lock: Boolean
+        val lock: Boolean,
+        val welcomeSeen: Boolean
     )
 
     private data class Extras(
@@ -302,6 +308,11 @@ class ShoppingViewModel(application: Application) : AndroidViewModel(application
     private val noticeState = MutableStateFlow<String?>(null)
     val notice: StateFlow<String?> = noticeState.asStateFlow()
 
+    /** Records that the welcome has been shown, so it never appears twice. */
+    fun markWelcomeSeen() {
+        viewModelScope.launch { settings.setWelcomeSeen() }
+    }
+
     fun consumeNotice() {
         noticeState.value = null
     }
@@ -343,8 +354,12 @@ class ShoppingViewModel(application: Application) : AndroidViewModel(application
             )
         }
 
-    private val profileFlow = combine(baseFlow, viewPrefsFlow) { base, prefs ->
+    // welcomeSeen rides along with the profile rather than becoming a sixth flow in uiState's
+    // combine, which has no six-flow overload and would need the same fold the appearance settings
+    // already use.
+    private val profileFlow = combine(baseFlow, viewPrefsFlow, settings.welcomeSeen) { base, prefs, seen ->
         Profile(
+            welcomeSeen = seen,
             budget = base.budget,
             member = base.member,
             code = base.code,
@@ -471,6 +486,7 @@ class ShoppingViewModel(application: Application) : AndroidViewModel(application
             isSyncing = sync.isSyncing,
             lastSyncedAt = sync.lastSyncedAt,
             lastSyncError = sync.lastError,
+            welcomeSeen = profile.welcomeSeen,
             isLoading = false
         )
     }.stateIn(

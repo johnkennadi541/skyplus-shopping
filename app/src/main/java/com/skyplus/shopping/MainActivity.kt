@@ -67,6 +67,7 @@ import com.skyplus.shopping.ui.screens.PlanDialog
 import com.skyplus.shopping.ui.screens.PlansScreen
 import com.skyplus.shopping.ui.screens.ProfileScreen
 import com.skyplus.shopping.ui.screens.SetupScreen
+import com.skyplus.shopping.ui.screens.WelcomeScreen
 import com.skyplus.shopping.ui.screens.SummaryScreen
 import com.skyplus.shopping.ui.theme.SkyPlusShoppingTheme
 
@@ -154,6 +155,8 @@ private fun ShoppingRoot(
     val claims = remember(signedIn) { tokenStore.claims() }
 
     var selectedTab by rememberSaveable { mutableIntStateOf(0) }
+    // Set by the welcome screen, so "scan QR" lands on the join flow rather than the create one.
+    var startJoinMode by rememberSaveable { mutableStateOf(false) }
     var showEditor by rememberSaveable { mutableStateOf(false) }
     var showBudgetDialog by rememberSaveable { mutableStateOf(false) }
     var showBalances by rememberSaveable { mutableStateOf(false) }
@@ -240,9 +243,30 @@ private fun ShoppingRoot(
         return
     }
 
+    // The welcome comes before setup, and only once. It is not a tutorial - it is the one screen
+    // that explains that a household is what makes the rest work.
+    if (!state.welcomeSeen) {
+        WelcomeScreen(
+            onCreate = {
+                viewModel.markWelcomeSeen()
+                startJoinMode = false
+            },
+            onScanQr = {
+                viewModel.markWelcomeSeen()
+                startJoinMode = true
+            },
+            onEnterCode = {
+                viewModel.markWelcomeSeen()
+                startJoinMode = true
+            }
+        )
+        return
+    }
+
     if (!state.isSetupDone) {
         SetupScreen(
             state = state,
+            startInJoinMode = startJoinMode,
             onCreate = viewModel::createHousehold,
             onJoin = viewModel::joinHousehold
         )
