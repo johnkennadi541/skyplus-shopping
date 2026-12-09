@@ -29,8 +29,13 @@ data class StapleItem(
  * The household comes from the caller rather than from the staple, because a staple is a template
  * and the list belongs to whichever household is active right now.
  */
-fun StapleItem.toShoppingItem(memberName: String, householdId: String): ShoppingItem =
+fun StapleItem.toShoppingItem(
+    memberName: String,
+    householdId: String,
+    listId: String = DEFAULT_LIST_ID,
+): ShoppingItem =
     ShoppingItem(
+        listId = listId,
         name = name,
         quantity = quantity,
         unit = unit,

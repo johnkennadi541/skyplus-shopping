@@ -65,12 +65,19 @@ fun ListScreen(
     onAddAllStaples: () -> Unit = {},
     onSyncNow: () -> Unit,
     onQuantityChange: (ShoppingItem, Boolean) -> Unit,
-    onImport: (String) -> Unit
+    onImport: (String) -> Unit,
+    lists: List<Pair<String, String>> = emptyList(),
+    activeListId: String = "default",
+    onSwitchList: (String) -> Unit = {},
+    onCreateList: (String) -> Unit = {},
+    onShareList: () -> Unit = {}
 ) {
     var itemToDelete by remember { mutableStateOf<ShoppingItem?>(null) }
     var confirmClear by remember { mutableStateOf(false) }
     var showFinish by remember { mutableStateOf(false) }
     var showImport by remember { mutableStateOf(false) }
+    var showNewList by rememberSaveable { mutableStateOf(false) }
+    var newListName by rememberSaveable { mutableStateOf("") }
     var showSyncDetails by remember { mutableStateOf(false) }
     val visible = state.visibleItems()
 
@@ -84,6 +91,46 @@ fun ListScreen(
         ),
         verticalArrangement = Arrangement.spacedBy(SkySpacing.sm)
     ) {
+        item {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(SkySpacing.xs)
+            ) {
+                AssistChip(
+                    onClick = { onSwitchList("default") },
+                    label = { Text(stringResource(R.string.list_default)) },
+                    colors = if (activeListId == "default") {
+                        androidx.compose.material3.AssistChipDefaults.assistChipColors(
+                            containerColor = MaterialTheme.colorScheme.primaryContainer,
+                            labelColor = MaterialTheme.colorScheme.onPrimaryContainer
+                        )
+                    } else {
+                        androidx.compose.material3.AssistChipDefaults.assistChipColors()
+                    }
+                )
+                lists.forEach { (id, name) ->
+                    AssistChip(
+                        onClick = { onSwitchList(id) },
+                        label = { Text(name) },
+                        colors = if (activeListId == id) {
+                            androidx.compose.material3.AssistChipDefaults.assistChipColors(
+                                containerColor = MaterialTheme.colorScheme.primaryContainer,
+                                labelColor = MaterialTheme.colorScheme.onPrimaryContainer
+                            )
+                        } else {
+                            androidx.compose.material3.AssistChipDefaults.assistChipColors()
+                        }
+                    )
+                }
+                AssistChip(
+                    onClick = { showNewList = true },
+                    label = { Text(stringResource(R.string.list_add)) }
+                )
+            }
+        }
+
         item {
             Text(
                 // Time-based, and it falls back to a bare greeting rather than "Good morning, ",
@@ -184,6 +231,9 @@ fun ListScreen(
                 }
                 TextButton(onClick = { showImport = true }) {
                     Text(stringResource(R.string.import_action))
+                }
+                TextButton(onClick = onShareList) {
+                    Text(stringResource(R.string.share_list))
                 }
             }
         }
@@ -337,6 +387,36 @@ fun ListScreen(
             onClearChecked = {
                 onClearChecked()
                 showFinish = false
+            }
+        )
+    }
+
+    if (showNewList) {
+        AlertDialog(
+            onDismissRequest = { showNewList = false },
+            title = { Text(stringResource(R.string.list_add)) },
+            text = {
+                OutlinedTextField(
+                    value = newListName,
+                    onValueChange = { newListName = it.take(30) },
+                    label = { Text(stringResource(R.string.list_name)) },
+                    singleLine = true
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    enabled = newListName.isNotBlank(),
+                    onClick = {
+                        onCreateList(newListName)
+                        newListName = ""
+                        showNewList = false
+                    }
+                ) { Text(stringResource(R.string.save)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { showNewList = false }) {
+                    Text(stringResource(R.string.cancel))
+                }
             }
         )
     }

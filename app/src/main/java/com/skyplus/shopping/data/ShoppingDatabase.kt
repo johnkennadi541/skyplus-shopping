@@ -19,7 +19,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         PlanOption::class,
         PlanVote::class
     ],
-    version = 9,
+    version = 10,
     exportSchema = false
 )
 abstract class ShoppingDatabase : RoomDatabase() {
@@ -76,6 +76,19 @@ abstract class ShoppingDatabase : RoomDatabase() {
          * Adds the media columns to chat. All additive and all defaulted, so every existing message
          * stays a plain text message.
          */
+        /**
+         * Gives every item a list. Existing rows land in the default list, which is exactly what
+         * they were already in - nobody has to choose anything or lose anything.
+         */
+        private val MIGRATION_9_10: Migration =
+            object : Migration(9, 10) {
+                override fun migrate(db: SupportSQLiteDatabase) {
+                    db.execSQL(
+                        "ALTER TABLE `shopping_items` ADD COLUMN `listId` TEXT NOT NULL DEFAULT 'default'"
+                    )
+                }
+            }
+
         private val MIGRATION_8_9: Migration =
             object : Migration(8, 9) {
                 override fun migrate(db: SupportSQLiteDatabase) {
@@ -245,7 +258,7 @@ abstract class ShoppingDatabase : RoomDatabase() {
                     // change wipes and rebuilds. The first Play Store release must
                     // replace this with written migrations.
                     .addMigrations(
-                        MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9
+                        MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10
                     )
                     .fallbackToDestructiveMigration()
                     .build()

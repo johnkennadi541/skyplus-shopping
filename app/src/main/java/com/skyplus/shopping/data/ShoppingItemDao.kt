@@ -9,10 +9,10 @@ import kotlinx.coroutines.flow.Flow
 interface ShoppingItemDao {
 
     @Query(
-        "SELECT * FROM shopping_items WHERE isDeleted = 0 " +
+        "SELECT * FROM shopping_items WHERE isDeleted = 0 AND listId = :listId " +
             "ORDER BY isPurchased ASC, createdAt DESC"
     )
-    fun observeActive(): Flow<List<ShoppingItem>>
+    fun observeActive(listId: String): Flow<List<ShoppingItem>>
 
     @Query("SELECT * FROM shopping_items WHERE isDeleted = 0")
     suspend fun getAllActive(): List<ShoppingItem>

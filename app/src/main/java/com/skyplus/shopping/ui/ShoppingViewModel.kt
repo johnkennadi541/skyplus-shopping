@@ -21,6 +21,7 @@ import com.skyplus.shopping.data.media.VoiceRules
 import com.skyplus.shopping.data.media.CameraFiles
 import com.skyplus.shopping.data.sync.SyncException
 import com.skyplus.shopping.data.ChatMessage
+import com.skyplus.shopping.data.DEFAULT_LIST_ID
 import com.skyplus.shopping.data.ChatNotifications
 import com.skyplus.shopping.data.Expense
 import com.skyplus.shopping.data.ExpenseShare
@@ -308,6 +309,36 @@ class ShoppingViewModel(application: Application) : AndroidViewModel(application
     private val noticeState = MutableStateFlow<String?>(null)
     val notice: StateFlow<String?> = noticeState.asStateFlow()
 
+    /** The lists this household keeps, starting with the one everybody has. */
+    val lists: StateFlow<List<Pair<String, String>>> =
+        settings.namedLists.stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5_000),
+            initialValue = emptyList()
+        )
+
+    val activeListId: StateFlow<String> =
+        settings.activeListId.stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5_000),
+            initialValue = DEFAULT_LIST_ID
+        )
+
+    /** Creates a named list and switches to it, because that is why it was created. */
+    fun createList(name: String) {
+        val clean = name.trim().take(30)
+        if (clean.isEmpty()) return
+        val id = "list-" + System.currentTimeMillis()
+        viewModelScope.launch {
+            settings.addNamedList(id, clean)
+            settings.setActiveListId(id)
+        }
+    }
+
+    fun switchList(id: String) {
+        viewModelScope.launch { settings.setActiveListId(id) }
+    }
+
     /** Records that the welcome has been shown, so it never appears twice. */
     fun markWelcomeSeen() {
         viewModelScope.launch { settings.setWelcomeSeen() }
@@ -454,7 +485,7 @@ class ShoppingViewModel(application: Application) : AndroidViewModel(application
     }
 
     val uiState: StateFlow<ShoppingUiState> = combine(
-        repository.observeItems(),
+        settings.activeListId.flatMapLatest { listId -> repository.observeItems(listId) },
         profileFlow,
         queryFlow,
         extrasFlow,
@@ -512,6 +543,7 @@ class ShoppingViewModel(application: Application) : AndroidViewModel(application
         viewModelScope.launch {
             repository.add(
                 ShoppingItem(
+                    listId = activeListId.value,
                     name = cleanName,
                     quantity = if (quantity > 0.0) quantity else 1.0,
                     unit = unit,
@@ -553,7 +585,8 @@ class ShoppingViewModel(application: Application) : AndroidViewModel(application
                         unit = entry.unit,
                         category = entry.category,
                         addedBy = current.memberName,
-                        householdId = current.householdCode
+                        householdId = current.householdCode,
+                        listId = activeListId.value
                     )
                 )
             }
@@ -770,7 +803,7 @@ class ShoppingViewModel(application: Application) : AndroidViewModel(application
                 noticeState.value = staple.name + " is already on the list"
                 return@launch
             }
-            repository.add(staple.toShoppingItem(current.memberName, current.householdCode))
+            repository.add(staple.toShoppingItem(current.memberName, current.householdCode, activeListId.value))
             scheduleSync()
         }
     }
@@ -797,7 +830,7 @@ class ShoppingViewModel(application: Application) : AndroidViewModel(application
                 if (key in onList) {
                     skipped++
                 } else {
-                    repository.add(staple.toShoppingItem(current.memberName, current.householdCode))
+                    repository.add(staple.toShoppingItem(current.memberName, current.householdCode, activeListId.value))
                     onList.add(key)
                     added++
                 }

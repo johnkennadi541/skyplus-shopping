@@ -34,6 +34,12 @@ data class ShoppingItem(
     val updatedAt: Long = System.currentTimeMillis(),
     /** The server's own stamp for the last write it accepted. 0 until this row has been up. */
     val serverUpdatedAt: Long = 0,
+
+    /**
+     * Which list this item belongs to. "default" is the list everyone had before lists existed, so
+     * every existing row keeps working without being touched.
+     */
+    val listId: String = DEFAULT_LIST_ID,
     val isDeleted: Boolean = false,
     val isSynced: Boolean = false
 ) {
@@ -47,3 +53,6 @@ data class ShoppingItem(
     val categoryEnum: ShoppingCategory
         get() = ShoppingCategory.fromKey(category)
 }
+
+/** The list every item belonged to before lists had names. Never shown to the user. */
+const val DEFAULT_LIST_ID = "default"

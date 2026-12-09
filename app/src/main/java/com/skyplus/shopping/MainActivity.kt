@@ -1,5 +1,6 @@
 package com.skyplus.shopping
 
+import android.content.Intent
 import android.os.Bundle
 import com.skyplus.shopping.auth.CognitoNativeAuth
 import com.skyplus.shopping.auth.CognitoSignIn
@@ -179,6 +180,10 @@ private fun ShoppingRoot(
 
     val notice by viewModel.notice.collectAsStateWithLifecycle()
     val photoUpload by viewModel.photoUpload.collectAsStateWithLifecycle()
+    val lists by viewModel.lists.collectAsStateWithLifecycle()
+    val activeListId by viewModel.activeListId.collectAsStateWithLifecycle()
+    val lists by viewModel.lists.collectAsStateWithLifecycle()
+    val activeListId by viewModel.activeListId.collectAsStateWithLifecycle()
     val recording by viewModel.recording.collectAsStateWithLifecycle()
     val voicePlayback by viewModel.voicePlayer.playback.collectAsStateWithLifecycle()
 
@@ -345,7 +350,23 @@ private fun ShoppingRoot(
                     onAddAllStaples = viewModel::addAllStaplesToList,
                     onSyncNow = viewModel::syncNow,
                     onQuantityChange = viewModel::changeQuantity,
-                    onImport = viewModel::importItems
+                    onImport = viewModel::importItems,
+                    lists = lists,
+                    activeListId = activeListId,
+                    onSwitchList = viewModel::switchList,
+                    onCreateList = viewModel::createList,
+                    onShareList = {
+                        val intent = Intent(Intent.ACTION_SEND).apply {
+                            type = "text/plain"
+                            putExtra(Intent.EXTRA_TEXT, viewModel.buildShareText())
+                        }
+                        context.startActivity(
+                            Intent.createChooser(
+                                intent,
+                                context.getString(R.string.share_sheet_title)
+                            )
+                        )
+                    }
                 )
 
                 1 -> if (showPlans) {

@@ -52,6 +52,34 @@ class SettingsStore(context: Context) {
      * household code and a name can both exist before the welcome has ever been seen on a phone
      * restored from a backup.
      */
+    /** Which list the List tab is showing. "default" is the one everybody starts with. */
+    val activeListId: Flow<String> = safeData.map { prefs -> prefs[ACTIVE_LIST_KEY] ?: "default" }
+
+    /**
+     * The user's named lists, as "id|name" pairs joined by newlines.
+     *
+     * A string rather than a table: a list is a name and an id, there are a handful of them, and
+     * they never need to be queried - only read once and shown in a row.
+     */
+    val namedLists: Flow<List<Pair<String, String>>> = safeData.map { prefs ->
+        (prefs[LISTS_KEY] ?: "").split("\n")
+            .filter { it.contains("|") }
+            .map { it.substringBefore("|") to it.substringAfter("|") }
+    }
+
+    suspend fun setActiveListId(id: String) {
+        store.edit { prefs -> prefs[ACTIVE_LIST_KEY] = id }
+    }
+
+    suspend fun addNamedList(id: String, name: String) {
+        store.edit { prefs ->
+            val existing = prefs[LISTS_KEY] ?: ""
+            val lines = existing.split("\n").filter { it.isNotBlank() }.toMutableList()
+            if (lines.none { it.substringBefore("|") == id }) lines.add(id + "|" + name)
+            prefs[LISTS_KEY] = lines.joinToString("\n")
+        }
+    }
+
     val welcomeSeen: Flow<Boolean> = safeData.map { prefs -> prefs[WELCOME_KEY] ?: false }
 
     suspend fun setWelcomeSeen() {
@@ -117,6 +145,8 @@ class SettingsStore(context: Context) {
         val SOUND_KEY = stringPreferencesKey("notification_sound")
         val LOCK_KEY = booleanPreferencesKey("biometric_lock_enabled")
         val WELCOME_KEY = booleanPreferencesKey("welcome_seen")
+        val ACTIVE_LIST_KEY = stringPreferencesKey("active_list_id")
+        val LISTS_KEY = stringPreferencesKey("named_lists")
         val HOUSEHOLD_KEY = stringPreferencesKey("household_code")
         val MOBILE_KEY = stringPreferencesKey("mobile_number")
         val FILTER_KEY = stringPreferencesKey("item_filter")
