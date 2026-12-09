@@ -91,7 +91,15 @@ fun ProfileScreen(
             // The account is the source of truth: Cognito has already proved the user controls this
             // address, which a typed field cannot claim. Editing it here would let the app show a
             // number that was never verified.
-            Card(modifier = Modifier.fillMaxWidth()) {
+            Card(
+            modifier = Modifier.fillMaxWidth(),
+            colors = CardDefaults.cardColors(
+                containerColor = androidx.compose.ui.graphics.Color.Transparent
+            ),
+            elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
+            border = null,
+            shape = androidx.compose.foundation.shape.RoundedCornerShape(0.dp)
+        ) {
                 Column(
                     modifier = Modifier.padding(SkySpacing.lg),
                     verticalArrangement = Arrangement.spacedBy(SkySpacing.xs)
@@ -153,7 +161,15 @@ fun ProfileScreen(
 
         // Settings live on Profile rather than a sixth tab: they are opened rarely, and a tab that
         // is visited once a month costs a permanent slot on every screen.
-        Card(modifier = Modifier.fillMaxWidth()) {
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            colors = CardDefaults.cardColors(
+                containerColor = androidx.compose.ui.graphics.Color.Transparent
+            ),
+            elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
+            border = null,
+            shape = androidx.compose.foundation.shape.RoundedCornerShape(0.dp)
+        ) {
             Column(
                 modifier = Modifier.padding(SkySpacing.lg),
                 verticalArrangement = Arrangement.spacedBy(SkySpacing.sm)
@@ -230,7 +246,15 @@ fun ProfileScreen(
             }
         }
 
-        Card(modifier = Modifier.fillMaxWidth()) {
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            colors = CardDefaults.cardColors(
+                containerColor = androidx.compose.ui.graphics.Color.Transparent
+            ),
+            elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
+            border = null,
+            shape = androidx.compose.foundation.shape.RoundedCornerShape(0.dp)
+        ) {
             Column(
                 modifier = Modifier.padding(SkySpacing.lg),
                 verticalArrangement = Arrangement.spacedBy(SkySpacing.sm)
@@ -274,7 +298,15 @@ fun ProfileScreen(
             }
         }
 
-        Card(modifier = Modifier.fillMaxWidth()) {
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            colors = CardDefaults.cardColors(
+                containerColor = androidx.compose.ui.graphics.Color.Transparent
+            ),
+            elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
+            border = null,
+            shape = androidx.compose.foundation.shape.RoundedCornerShape(0.dp)
+        ) {
             Column(
                 modifier = Modifier.padding(SkySpacing.lg),
                 verticalArrangement = Arrangement.spacedBy(SkySpacing.xs)
@@ -412,7 +444,15 @@ private fun ProfileHeader(
     verified: Boolean,
     onEdit: () -> Unit,
 ) {
-    Card(modifier = Modifier.fillMaxWidth()) {
+    Card(
+            modifier = Modifier.fillMaxWidth(),
+            colors = CardDefaults.cardColors(
+                containerColor = androidx.compose.ui.graphics.Color.Transparent
+            ),
+            elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
+            border = null,
+            shape = androidx.compose.foundation.shape.RoundedCornerShape(0.dp)
+        ) {
         Row(
             modifier = Modifier.padding(SkySpacing.lg),
             verticalAlignment = Alignment.CenterVertically,
