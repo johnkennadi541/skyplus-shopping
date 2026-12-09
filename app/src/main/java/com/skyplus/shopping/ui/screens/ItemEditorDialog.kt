@@ -31,6 +31,12 @@ import com.skyplus.shopping.ui.categoryLabelRes
 import com.skyplus.shopping.ui.formatQuantity
 import com.skyplus.shopping.ui.priorityLabelRes
 import com.skyplus.shopping.ui.unitLabelRes
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.size
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.KeyboardArrowUp
+import androidx.compose.ui.res.painterResource
+import com.skyplus.shopping.ui.categoryIconRes
 import com.skyplus.shopping.ui.theme.SkySpacing
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -62,6 +68,16 @@ fun ItemEditorDialog(
         mutableStateOf(initial?.priority ?: ShoppingPriority.ANYTIME.key)
     }
     var note by rememberSaveable { mutableStateOf(initial?.note ?: "") }
+    var categoriesOpen by rememberSaveable { mutableStateOf(false) }
+    // Empty unless the user is inventing a category. Kept separate from `category` so clearing the
+    // field does not leave a half-typed name behind as the selection.
+    var customCategory by rememberSaveable {
+        mutableStateOf(
+            initial?.category?.takeIf { key ->
+                ShoppingCategory.entries.none { it.key == key }
+            } ?: ""
+        )
+    }
     var price by rememberSaveable {
         mutableStateOf(
             initial?.estimatedPrice?.takeIf { it > 0.0 }?.let { formatQuantity(it) } ?: ""
@@ -80,22 +96,46 @@ fun ItemEditorDialog(
         }
     }
 
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = {
-            Text(
-                stringResource(
-                    if (initial == null) R.string.add_item else R.string.edit_item
-                )
-            )
-        },
-        text = {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(SkySpacing.md)
+    // A bottom sheet, not a dialog: the dialog was a tall window with everything open at once,
+    // which is heavy for a form filled in with one hand. The sheet is compact, scrolls only when it
+    // has to, and the categories collapse.
+    androidx.compose.material3.ModalBottomSheet(
+        onDismissRequest = onDismiss
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = SkySpacing.lg)
+                .padding(bottom = SkySpacing.xl)
+                .verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(SkySpacing.sm)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
             ) {
+                Text(
+                    text = stringResource(
+                        if (initial == null) R.string.add_item else R.string.edit_item
+                    ),
+                    style = MaterialTheme.typography.titleMedium
+                )
+                TextButton(
+                    enabled = name.isNotBlank() && (quantity.toDoubleOrNull() ?: 0.0) > 0.0,
+                    onClick = {
+                        onConfirm(
+                            name,
+                            quantity.toDoubleOrNull() ?: 1.0,
+                            unit,
+                            category,
+                            note,
+                            price.toDoubleOrNull() ?: 0.0,
+                            priority
+                        )
+                    }
+                ) { Text(stringResource(R.string.save)) }
+            }
                 OutlinedTextField(
                     value = name,
                     onValueChange = { name = it.take(60) },
@@ -238,18 +278,85 @@ fun ItemEditorDialog(
                     }
                 }
 
-                Text(
-                    text = stringResource(R.string.item_category),
-                    style = MaterialTheme.typography.labelLarge
-                )
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(SkySpacing.sm)) {
-                    ShoppingCategory.entries.forEach { option ->
-                        FilterChip(
-                            selected = category == option.key,
-                            onClick = { category = option.key },
-                            label = { Text(stringResource(categoryLabelRes(option.key))) }
+                // Categories collapse to one line until asked for. Six chips plus six units plus
+                // three priorities made the sheet a page long; the thing you change least should
+                // take the least room.
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { categoriesOpen = !categoriesOpen }
+                        .padding(vertical = SkySpacing.xs),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(SkySpacing.xs),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(
+                            painter = painterResource(categoryIconRes(category)),
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Text(
+                            text = categoryLabel(category),
+                            style = MaterialTheme.typography.labelLarge
                         )
                     }
+                    Icon(
+                        imageVector = if (categoriesOpen) Icons.Filled.KeyboardArrowUp
+                        else Icons.Filled.KeyboardArrowDown,
+                        contentDescription = stringResource(
+                            if (categoriesOpen) R.string.collapse else R.string.expand
+                        )
+                    )
+                }
+
+                if (categoriesOpen) {
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(SkySpacing.xs),
+                        verticalArrangement = Arrangement.spacedBy(SkySpacing.xs)
+                    ) {
+                        ShoppingCategory.entries.forEach { option ->
+                            val selected = category == option.key
+                            AssistChip(
+                                onClick = {
+                                    category = option.key
+                                    customCategory = ""
+                                },
+                                label = { Text(stringResource(categoryLabelRes(option.key))) },
+                                leadingIcon = {
+                                    Icon(
+                                        painter = painterResource(categoryIconRes(option.key)),
+                                        contentDescription = null,
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                },
+                                colors = if (selected) {
+                                    androidx.compose.material3.AssistChipDefaults.assistChipColors(
+                                        containerColor = MaterialTheme.colorScheme.primaryContainer,
+                                        labelColor = MaterialTheme.colorScheme.onPrimaryContainer
+                                    )
+                                } else {
+                                    androidx.compose.material3.AssistChipDefaults.assistChipColors()
+                                }
+                            )
+                        }
+                    }
+
+                    // "Other" is not a category, it is a question. Asking it inline means the answer
+                    // is a chip you can tap again tomorrow, not a name typed into a note field.
+                    OutlinedTextField(
+                        value = customCategory,
+                        onValueChange = { input ->
+                            customCategory = input.take(24)
+                            if (customCategory.isNotBlank()) category = customCategory.trim().lowercase()
+                        },
+                        label = { Text(stringResource(R.string.custom_category_hint)) },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
                 }
 
                 Text(
@@ -287,25 +394,5 @@ fun ItemEditorDialog(
                     modifier = Modifier.fillMaxWidth()
                 )
             }
-        },
-        confirmButton = {
-            TextButton(
-                enabled = name.isNotBlank() && (quantity.toDoubleOrNull() ?: 0.0) > 0.0,
-                onClick = {
-                    onConfirm(
-                        name,
-                        quantity.toDoubleOrNull() ?: 1.0,
-                        unit,
-                        category,
-                        note,
-                        price.toDoubleOrNull() ?: 0.0,
-                        priority
-                    )
-                }
-            ) { Text(stringResource(R.string.save)) }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) }
         }
-    )
-}
+    }

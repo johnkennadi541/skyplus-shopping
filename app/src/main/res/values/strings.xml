@@ -61,6 +61,9 @@
     <string name="item_quantity_required">Enter a quantity</string>
     <string name="item_quantity_positive">Must be more than zero</string>
     <string name="item_price_hint">Leave blank if you do not know the price</string>
+    <string name="custom_category_hint">Or type your own category</string>
+    <string name="collapse">Collapse</string>
+    <string name="expand">Expand</string>
     <string name="item_category">Category</string>
     <string name="item_note">Note (optional)</string>
     <string name="voice_input">Add by voice</string>

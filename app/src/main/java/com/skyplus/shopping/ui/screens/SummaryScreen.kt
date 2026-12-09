@@ -90,7 +90,7 @@ fun SummaryScreen(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            text = stringResource(categoryLabelRes(category)),
+                            text = categoryLabel(category),
                             modifier = Modifier.weight(1f)
                         )
                         Text(

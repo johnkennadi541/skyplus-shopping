@@ -492,7 +492,7 @@ private fun ShoppingItemRow(
     )
 
     val unitText = stringResource(unitLabelRes(item.unit))
-    val categoryText = stringResource(categoryLabelRes(item.category))
+    val categoryText = categoryLabel(item.category)
     val activityText = when {
         item.isPurchased && item.checkedBy.isNotBlank() ->
             stringResource(R.string.checked_by, item.checkedBy)
