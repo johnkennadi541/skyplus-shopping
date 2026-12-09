@@ -49,6 +49,8 @@ import com.skyplus.shopping.data.sync.SyncEngine
 import com.skyplus.shopping.data.sync.SyncResult
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.Job
@@ -990,31 +992,54 @@ class ShoppingViewModel(application: Application) : AndroidViewModel(application
 
     private var recordingTicker: Job? = null
 
+    /**
+     * Opens the microphone and starts recording.
+     *
+     * The recorder is created off the main thread: prepare() touches the audio HAL, and on some
+     * devices doing that on the UI thread fails with a bare RuntimeException that looks like a
+     * permission problem. The return value is only about whether the attempt began - the state flow
+     * carries the outcome, because the work is asynchronous.
+     */
     fun startRecording(): Boolean {
-        if (recorder.isRecording) return true
-        val file = recorder.start() ?: run {
-            // The recorder knows why; the screen should say that, not "could not be opened".
-            recordingState.value = RecordingState.Failed(
-                recorder.lastError ?: "The microphone could not be opened"
-            )
-            return false
-        }
+        if (recorder.isRecording || recordingState.value is RecordingState.Recording) return true
         recordingState.value = RecordingState.Recording(elapsedMs = 0L)
-        recordingTicker?.cancel()
-        recordingTicker = viewModelScope.launch {
-            while (recorder.isRecording) {
-                val elapsed = recorder.elapsed()
-                recordingState.value = RecordingState.Recording(elapsedMs = elapsed)
-                // Stop at the cap rather than letting a forgotten recording run on.
-                if (elapsed >= VoiceRules.MAX_DURATION_MS) {
-                    stopAndSendRecording()
-                    break
+
+        viewModelScope.launch {
+            val file = withContext(Dispatchers.IO) { recorder.start() }
+            if (file == null) {
+                recordingState.value = RecordingState.Failed(
+                    recorder.lastError ?: "The microphone could not be opened"
+                )
+                return@launch
+            }
+            lastRecordingFile = file
+
+            // A recorder can start and write nothing - a microphone held by another app, or a
+            // device whose audio HAL accepts the call and produces silence. Checking the file after
+            // a second turns "nothing happens" into a sentence the user can act on.
+            delay(1_200)
+            if (file.length() <= 0L) {
+                recorder.cancel()
+                lastRecordingFile = null
+                recordingState.value = RecordingState.Failed(
+                    "The microphone produced no audio. Check that no other app is using it."
+                )
+                return@launch
+            }
+
+            recordingTicker?.cancel()
+            recordingTicker = launch {
+                while (recorder.isRecording) {
+                    val elapsed = recorder.elapsed()
+                    recordingState.value = RecordingState.Recording(elapsedMs = elapsed)
+                    if (elapsed >= VoiceRules.MAX_DURATION_MS) {
+                        stopAndSendRecording()
+                        break
+                    }
+                    delay(100)
                 }
-                delay(100)
             }
         }
-        // The file is held only so a cancel can delete it.
-        lastRecordingFile = file
         return true
     }
 
