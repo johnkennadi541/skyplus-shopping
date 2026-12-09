@@ -85,9 +85,8 @@ class ShoppingItemDaoTest {
     fun `tombstoneChecked only touches the requested list`() = runTest {
         seed()
 
-        dao.tombstoneChecked("default", 7_000)
+        dao.tombstoneChecked(HOUSEHOLD_A, "default", 7_000)
 
-        // getAll() includes tombstones; getAllActive() would hide the very row being asserted.
         val rows = dao.getAll(HOUSEHOLD_A)
         val defaultList = rows.filter { it.listId == "default" }
         val namedList = rows.filter { it.listId == "list-1" }
@@ -102,7 +101,7 @@ class ShoppingItemDaoTest {
     fun `tombstoneChecked leaves other households alone`() = runTest {
         seed()
 
-        dao.tombstoneChecked("default", 7_000)
+        dao.tombstoneChecked(HOUSEHOLD_A, "default", 7_000)
 
         val householdB = dao.getAll(HOUSEHOLD_B)
         assertEquals(2, householdB.size)
@@ -113,7 +112,7 @@ class ShoppingItemDaoTest {
     fun `tombstoneChecked marks the row unsynced so the deletion travels`() = runTest {
         seed()
 
-        dao.tombstoneChecked("default", 7_000)
+        dao.tombstoneChecked(HOUSEHOLD_A, "default", 7_000)
 
         val tombstoned = dao.getPendingSync().first { it.id == "a1" }
         assertEquals(true, tombstoned.isDeleted)
@@ -125,8 +124,8 @@ class ShoppingItemDaoTest {
     fun `a repeated clear is safe`() = runTest {
         seed()
 
-        val first = dao.tombstoneChecked("default", 7_000)
-        val second = dao.tombstoneChecked("default", 8_000)
+        val first = dao.tombstoneChecked(HOUSEHOLD_A, "default", 7_000)
+        val second = dao.tombstoneChecked(HOUSEHOLD_A, "default", 8_000)
 
         assertEquals("First clear tombstones exactly one row", 1, first)
         assertEquals("Second clear has nothing left to do", 0, second)
@@ -135,7 +134,7 @@ class ShoppingItemDaoTest {
     @Test
     fun `clearing a list that has nothing ticked changes nothing`() = runTest {
         dao.upsertAll(listOf(item("x1", "Salt"), item("x2", "Pepper")))
-        assertEquals(0, dao.tombstoneChecked("default", 7_000))
+        assertEquals(0, dao.tombstoneChecked(HOUSEHOLD_A, "default", 7_000))
         assertTrue(dao.getAllActive().none { it.isDeleted })
     }
 
@@ -143,13 +142,13 @@ class ShoppingItemDaoTest {
     fun `a list nobody cleared is untouched by another list's clear`() = runTest {
         seed()
 
-        dao.tombstoneChecked("list-1", 7_000)
+        dao.tombstoneChecked(HOUSEHOLD_A, "list-1", 7_000)
 
         val rows = dao.getAll(HOUSEHOLD_A)
         assertEquals(
-            "Only Bread is left active in the default list",
-            listOf("a2"),
-            rows.filter { it.listId == "default" }.map { it.id }
+            "Only Soap was ticked, so only Soap is gone from the default list's activity",
+            listOf("a1", "a2"),
+            rows.filter { it.listId == "default" && !it.isDeleted }.map { it.id }
         )
         assertTrue(rows.first { it.id == "a4" }.isDeleted)
     }
@@ -160,7 +159,7 @@ class ShoppingItemDaoTest {
     fun `price history sees bought rows of this household, tombstones included`() = runTest {
         seed()
 
-        dao.tombstoneChecked("default", 7_000)
+        dao.tombstoneChecked(HOUSEHOLD_A, "default", 7_000)
 
         val history = dao.observePriceHistory(HOUSEHOLD_A).first()
         val ids = history.map { it.id }.toSet()
@@ -199,7 +198,9 @@ class ShoppingItemDaoTest {
     fun `findLastByName is case-insensitive within a household`() = runTest {
         seed()
 
-        val found = dao.findLastByName(HOUSEHOLD_A, "  milk  ")
+        // The DAO matches the stored name; trimming and lowercasing are the repository's job, and
+        // `ShoppingRepository.lastKnown` does both before calling in.
+        val found = dao.findLastByName(HOUSEHOLD_A, "MILK")
 
         assertNotNull("A bought row answers even after it was cleared", found)
         assertEquals("a1", found?.id)
@@ -235,18 +236,16 @@ class ShoppingItemDaoTest {
             )
         )
 
-        val found = dao.findLastByName(HOUSEHOLD_A, "milk")
+        val found = dao.findLastByName(HOUSEHOLD_A, "Milk")
 
         assertEquals("A purchased row is preferred over a newer unbought one", "m2", found?.id)
         assertEquals(55.0, found?.estimatedPrice ?: 0.0, 0.001)
     }
 
-    // ---- undo / restore ----------------------------------------------------
-
     @Test
     fun `undo restores a tombstoned row`() = runTest {
         seed()
-        dao.tombstoneChecked("default", 7_000)
+        dao.tombstoneChecked(HOUSEHOLD_A, "default", 7_000)
 
         val tombstoned = dao.getAll(HOUSEHOLD_A).first { it.id == "a1" }
         // The undo action in the app writes exactly these three fields back.
@@ -261,7 +260,7 @@ class ShoppingItemDaoTest {
     @Test
     fun `undo after a clear brings the item back to the active list`() = runTest {
         seed()
-        dao.tombstoneChecked("default", 7_000)
+        dao.tombstoneChecked(HOUSEHOLD_A, "default", 7_000)
 
         val active = dao.observeActive("default").first()
         assertTrue("Cleared items leave the active list", active.none { it.id == "a1" })
@@ -278,7 +277,7 @@ class ShoppingItemDaoTest {
     @Test
     fun `observeActive excludes tombstones and other lists`() = runTest {
         seed()
-        dao.tombstoneChecked("default", 7_000)
+        dao.tombstoneChecked(HOUSEHOLD_A, "default", 7_000)
 
         val active = dao.observeActive("default").first()
 

@@ -24,9 +24,11 @@ class ShoppingRepository(private val dao: ShoppingItemDao) {
         item.copy(isDeleted = true, updatedAt = System.currentTimeMillis(), isSynced = false)
     )
 
-    /** Clears the ticked items of one list, as tombstones that sync can carry. */
-    suspend fun clearChecked(listId: String): Int =
-        dao.tombstoneChecked(listId, System.currentTimeMillis())
+    /** Clears the ticked items of one list of one household, as tombstones that sync can carry. */
+    suspend fun clearChecked(householdId: String, listId: String): Int {
+        if (householdId.isBlank()) return 0
+        return dao.tombstoneChecked(householdId, listId, System.currentTimeMillis())
+    }
 
     /**
      * The last price seen for a name in this household, across every list, including cleared rows.

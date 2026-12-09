@@ -36,24 +36,26 @@ interface ShoppingItemDao {
     suspend fun markSynced(id: String)
 
     /**
-     * Tombstones the ticked items of **one list**.
+     * Tombstones the ticked items of **one list of one household**.
      *
-     * Three things here are deliberate and each fixes a separate defect:
+     * Four things here are deliberate and each fixes a separate defect:
      *
-     * - `listId = :listId` - the old query had no list filter, so clearing the main list also
-     *   removed the ticked items of every other list.
+     * - `householdId = :householdId` - every household's default list is called "default", so a
+     *   list-only filter would still clear the neighbours' lists. The DAO tests caught this.
+     * - `listId = :listId` - the original query had no list filter at all.
      * - `isDeleted = 1` instead of DELETE - a hard delete is invisible to the other phone, which
      *   re-uploads its copies on the next pull and the items reappear. A tombstone travels.
      * - `isSynced = 0` - the tombstone itself has to be pushed, or the other phone never learns.
      *
-     * The row is kept, which is also what preserves the price memory: `findLastUsed` reads rows
+     * The row is kept, which is also what preserves the price memory: the price lookup reads rows
      * that are deleted, so a bought item still remembers what it cost.
      */
     @Query(
         "UPDATE shopping_items SET isDeleted = 1, isSynced = 0, updatedAt = :now " +
-            "WHERE isPurchased = 1 AND listId = :listId AND isDeleted = 0"
+            "WHERE householdId = :householdId AND listId = :listId " +
+            "AND isPurchased = 1 AND isDeleted = 0"
     )
-    suspend fun tombstoneChecked(listId: String, now: Long): Int
+    suspend fun tombstoneChecked(householdId: String, listId: String, now: Long): Int
 
     /**
      * The last row with this name in any list, tombstones included.

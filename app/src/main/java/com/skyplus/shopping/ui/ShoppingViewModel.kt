@@ -647,10 +647,12 @@ class ShoppingViewModel(application: Application) : AndroidViewModel(application
     }
 
     fun clearChecked() {
-        val checked = uiState.value.items.filter { it.isPurchased }
+        val current = uiState.value
+        val checked = current.items.filter { it.isPurchased }
         viewModelScope.launch {
-            // Only the list on screen. Clearing used to reach into every other list too.
-            repository.clearChecked(activeListId.value)
+            // Only this household's copy of the list on screen. Clearing used to reach into every
+            // list of every household, because every household's first list is called "default".
+            repository.clearChecked(current.householdCode, activeListId.value)
             if (checked.isNotEmpty()) {
                 undoState.value = UndoAction.RestoreItems(checked, R.string.undo_cleared)
             }
