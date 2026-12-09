@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 concurrency:
   group: build-${{ github.ref }}
@@ -20,16 +20,16 @@ jobs:
 
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Set up JDK 17
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: '17'
 
       - name: Set up Gradle 8.9
-        uses: gradle/actions/setup-gradle@v4
+        uses: gradle/actions/setup-gradle@v6
         with:
           gradle-version: '8.9'
 
@@ -135,8 +135,38 @@ jobs:
 
       - name: Upload APK
         if: success()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: skyplus-shopping-debug-apk
           path: app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
+
+      # The artifact above is the record of the run; this is the thing you can actually tap on a
+      # phone. A rolling "latest-debug" release gives one stable link that always points at the most
+      # recent build, and a direct APK URL that a mobile browser downloads instead of opening a zip.
+      - name: Publish the APK to a rolling release
+        if: success()
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          APK=$(find app/build/outputs/apk/debug -name "*.apk" | head -n 1)
+          VERSION="${{ github.run_number }}"
+          NAME="SkyPlus-Shopping-1.8.$VERSION-debug.apk"
+          cp "$APK" "$NAME"
+          SHA=$(sha256sum "$NAME" | cut -d' ' -f1)
+
+          if gh release view latest-debug --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
+            gh release edit latest-debug --repo "$GITHUB_REPOSITORY" \
+              --notes "Build 1.8.$VERSION from run $GITHUB_RUN_NUMBER. SHA-256: $SHA"
+          else
+            gh release create latest-debug --repo "$GITHUB_REPOSITORY" \
+              --title "Latest debug build" \
+              --notes "Every run replaces this release. The newest APK is always here." \
+              --prerelease
+          fi
+
+          # --clobber replaces an older file with the same name; the old build keeps its own name,
+          # so a release ends up holding the last few builds rather than one.
+          gh release upload latest-debug "$NAME" --repo "$GITHUB_REPOSITORY" --clobber
+
+          echo "Download: https://github.com/$GITHUB_REPOSITORY/releases/download/latest-debug/$NAME"
