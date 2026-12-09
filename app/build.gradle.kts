@@ -175,6 +175,7 @@ dependencies {
     // Real Room DAO tests on the JVM: Robolectric provides the Android runtime, Room builds an
     // in-memory database, and the SQL in the DAO is what actually runs.
     testImplementation(libs.robolectric)
+    testImplementation(libs.coroutines.test)
     testImplementation(libs.androidx.test.core)
 
     debugImplementation(libs.androidx.ui.tooling)
