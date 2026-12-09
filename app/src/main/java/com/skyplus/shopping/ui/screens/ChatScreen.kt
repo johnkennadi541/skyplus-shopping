@@ -51,6 +51,10 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.detectTransformGestures
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.graphics.graphicsLayer
 import com.skyplus.shopping.ui.unitLabelRes
 import com.skyplus.shopping.ui.ShoppingUiState
 import com.skyplus.shopping.ui.motionDuration
@@ -463,30 +467,6 @@ fun ChatScreen(
                         tint = com.skyplus.shopping.ui.theme.ChatColors.Muted
                     )
                 }
-                IconButton(
-                    onClick = {
-                        val permission = android.Manifest.permission.RECORD_AUDIO
-                        val granted = androidx.core.content.ContextCompat.checkSelfPermission(
-                            cameraContext, permission
-                        ) == android.content.pm.PackageManager.PERMISSION_GRANTED
-                        if (granted) {
-                            if (!onStartRecording()) {
-                                captureError = "The microphone could not be opened"
-                            }
-                        } else {
-                            launchSafely("the microphone permission prompt") {
-                                micPermission.launch(permission)
-                            }
-                        }
-                    },
-                    enabled = recording !is com.skyplus.shopping.data.media.RecordingState.Recording
-                ) {
-                    Icon(
-                        painter = androidx.compose.ui.res.painterResource(R.drawable.ic_mic),
-                        contentDescription = stringResource(R.string.voice_record),
-                        tint = com.skyplus.shopping.ui.theme.ChatColors.Muted
-                    )
-                }
                 OutlinedTextField(
                     value = input,
                     onValueChange = { input = it.take(300) },
@@ -512,31 +492,57 @@ fun ChatScreen(
                         .padding(horizontal = SkySpacing.xs)
                 )
                 val haptics = LocalHapticFeedback.current
-                // The circular accent button: send when there is something to send, mic when there
-                // is not. One button, two jobs, and it always does the one you expect.
+                // One button on the right, two jobs: Send when there is text, Mic when there is not.
+                // WhatsApp puts the mic here for a reason - the thumb rests on it, and a second mic
+                // button on the left only makes the user choose.
                 Surface(
                     shape = androidx.compose.foundation.shape.CircleShape,
-                    color = if (input.isNotBlank()) {
-                        com.skyplus.shopping.ui.theme.ChatColors.Accent
-                    } else {
-                        com.skyplus.shopping.ui.theme.ChatColors.ComposerField
-                    },
+                    color = com.skyplus.shopping.ui.theme.ChatColors.Accent,
                     modifier = Modifier.size(48.dp)
                 ) {
-                    IconButton(
-                        enabled = input.isNotBlank(),
-                        onClick = {
-                            haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                            onSend(input, attached, false)
-                            input = ""
-                            attached = null
+                    if (input.isNotBlank()) {
+                        IconButton(
+                            onClick = {
+                                haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                                onSend(input, attached, false)
+                                input = ""
+                                attached = null
+                            }
+                        ) {
+                            Icon(
+                                Icons.Filled.Send,
+                                contentDescription = stringResource(R.string.chat_send),
+                                tint = com.skyplus.shopping.ui.theme.ChatColors.OnAccent
+                            )
                         }
-                    ) {
-                        Icon(
-                            Icons.Filled.Send,
-                            contentDescription = stringResource(R.string.chat_send),
-                            tint = com.skyplus.shopping.ui.theme.ChatColors.OnAccent
-                        )
+                    } else {
+                        IconButton(
+                            enabled = recording !is com.skyplus.shopping.data.media.RecordingState.Recording,
+                            onClick = {
+                                haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                                val permission = android.Manifest.permission.RECORD_AUDIO
+                                val granted =
+                                    androidx.core.content.ContextCompat.checkSelfPermission(
+                                        cameraContext, permission
+                                    ) == android.content.pm.PackageManager.PERMISSION_GRANTED
+                                if (granted) {
+                                    if (!onStartRecording()) {
+                                        captureError =
+                                            "The microphone could not be opened. It may be in use by another app."
+                                    }
+                                } else {
+                                    launchSafely("the microphone permission prompt") {
+                                        micPermission.launch(permission)
+                                    }
+                                }
+                            }
+                        ) {
+                            Icon(
+                                painter = androidx.compose.ui.res.painterResource(R.drawable.ic_mic),
+                                contentDescription = stringResource(R.string.voice_record),
+                                tint = com.skyplus.shopping.ui.theme.ChatColors.OnAccent
+                            )
+                        }
                     }
                 }
             }
@@ -693,20 +699,7 @@ fun ChatScreen(
     }
 
     viewerUrl?.let { url ->
-        androidx.compose.ui.window.Dialog(
-            onDismissRequest = { viewerUrl = null },
-            properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)
-        ) {
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(androidx.compose.ui.graphics.Color.Black)
-                    .clickable { viewerUrl = null },
-                contentAlignment = Alignment.Center
-            ) {
-                RemotePhoto(url = url, contentDescription = stringResource(R.string.chat_photo), onTap = {})
-            }
-        }
+        PhotoViewer(url = url, onClose = { viewerUrl = null })
     }
 
     playerUrl?.let { url ->
@@ -1194,6 +1187,111 @@ private fun AttachRow(
                 style = MaterialTheme.typography.labelSmall,
                 color = com.skyplus.shopping.ui.theme.ChatColors.Muted
             )
+        }
+    }
+}
+
+/**
+ * A photo, full screen, with pinch-to-zoom.
+ *
+ * The previous version reused the bubble's thumbnail inside a dialog, so "full screen" was a 220dp
+ * image on a black page - which is why it looked constrained. This loads the real file and lets it
+ * be inspected.
+ */
+@Composable
+private fun PhotoViewer(url: String, onClose: () -> Unit) {
+    var scale by remember(url) { mutableStateOf(1f) }
+    var offset by remember(url) { mutableStateOf(androidx.compose.ui.geometry.Offset.Zero) }
+    var bitmap by remember(url) { mutableStateOf<android.graphics.Bitmap?>(null) }
+    var failed by remember(url) { mutableStateOf(false) }
+
+    LaunchedEffect(url) {
+        bitmap = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            runCatching {
+                java.net.URL(url).openStream().use { android.graphics.BitmapFactory.decodeStream(it) }
+            }.getOrNull()
+        }
+        failed = bitmap == null
+    }
+
+    androidx.compose.ui.window.Dialog(
+        onDismissRequest = onClose,
+        properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(androidx.compose.ui.graphics.Color.Black)
+        ) {
+            val image = bitmap
+            when {
+                image != null -> {
+                    androidx.compose.foundation.Image(
+                        bitmap = image.asImageBitmap(),
+                        contentDescription = stringResource(R.string.chat_photo),
+                        contentScale = androidx.compose.ui.layout.ContentScale.Fit,
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .pointerInput(url) {
+                                detectTapGestures(
+                                    onDoubleTap = {
+                                        // Double tap is the way back out of a zoom, which is what
+                                        // everyone tries first.
+                                        if (scale > 1f) {
+                                            scale = 1f
+                                            offset = androidx.compose.ui.geometry.Offset.Zero
+                                        } else {
+                                            scale = 2.5f
+                                        }
+                                    }
+                                )
+                            }
+                            .pointerInput(url) {
+                                detectTransformGestures { _, pan, zoom, _ ->
+                                    scale = (scale * zoom).coerceIn(1f, 5f)
+                                    offset = if (scale > 1f) offset + pan else androidx.compose.ui.geometry.Offset.Zero
+                                }
+                            }
+                            .graphicsLayer {
+                                scaleX = scale
+                                scaleY = scale
+                                translationX = offset.x
+                                translationY = offset.y
+                            }
+                    )
+                }
+                failed -> {
+                    Column(
+                        modifier = Modifier.align(Alignment.Center),
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        Text(
+                            text = stringResource(R.string.photo_unavailable),
+                            color = androidx.compose.ui.graphics.Color.White
+                        )
+                    }
+                }
+                else -> {
+                    CircularProgressIndicator(
+                        color = androidx.compose.ui.graphics.Color.White,
+                        modifier = Modifier.align(Alignment.Center)
+                    )
+                }
+            }
+
+            // The close button sits above the image, so a zoomed photo cannot cover it.
+            IconButton(
+                onClick = onClose,
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .padding(SkySpacing.md)
+            ) {
+                Icon(
+                    imageVector = Icons.Filled.Close,
+                    contentDescription = stringResource(R.string.close),
+                    tint = androidx.compose.ui.graphics.Color.White
+                )
+            }
         }
     }
 }

@@ -17,6 +17,10 @@ class VoiceRecorder(private val context: Context) {
     private var file: File? = null
     private var startedAt: Long = 0L
 
+    /** Why the last start failed, so the screen can say something specific instead of "failed". */
+    var lastError: String? = null
+        private set
+
     val isRecording: Boolean get() = recorder != null
 
     /** @return the file being written, or null if the microphone could not be opened. */
@@ -34,6 +38,7 @@ class VoiceRecorder(private val context: Context) {
         }
 
         return runCatching {
+            android.util.Log.d("SkyPlusChat", "Recorder: configuring output to " + target.absolutePath)
             created.apply {
                 setAudioSource(MediaRecorder.AudioSource.MIC)
                 setOutputFormat(MediaRecorder.OutputFormat.MPEG_4)
@@ -47,12 +52,15 @@ class VoiceRecorder(private val context: Context) {
             recorder = created
             file = target
             startedAt = System.currentTimeMillis()
+            android.util.Log.d("SkyPlusChat", "Recorder: started")
             target
-        }.getOrElse {
+        }.getOrElse { error ->
             // A recorder left half-prepared holds the microphone until it is released, and then the
             // next attempt fails too.
+            android.util.Log.e("SkyPlusChat", "Recorder: could not start", error)
             runCatching { created.release() }
             target.delete()
+            lastError = error.message ?: "The microphone could not be opened"
             null
         }
     }
@@ -62,7 +70,12 @@ class VoiceRecorder(private val context: Context) {
         val current = recorder ?: return null
         val duration = System.currentTimeMillis() - startedAt
         recorder = null
-        runCatching { current.stop() }
+        // stop() throws when nothing was captured - a recording shorter than the encoder's first
+        // frame. That is a real case, not an error to crash on.
+        val stopped = runCatching { current.stop() }
+        if (stopped.isFailure) {
+            android.util.Log.w("SkyPlusChat", "Recorder: stop failed", stopped.exceptionOrNull())
+        }
         runCatching { current.release() }
         val target = file ?: return null
         file = null

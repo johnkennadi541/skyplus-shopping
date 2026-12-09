@@ -154,6 +154,7 @@
     <string name="chat_record_video">Record a video</string>
     <string name="chat_send_video">Send a video</string>
     <string name="chat_play_video">Play video</string>
+    <string name="photo_unavailable">This photo could not be loaded</string>
     <string name="chat_photo">Photo</string>
     <string name="chat_send_photo">Send a photo</string>
     <string name="chat_uploading">Sending photo… %1$d%%</string>
