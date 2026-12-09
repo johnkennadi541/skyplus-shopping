@@ -8,11 +8,19 @@ import kotlinx.coroutines.flow.Flow
 @Dao
 interface ShoppingItemDao {
 
+    /**
+     * The items on screen: one list of one household, tombstones excluded.
+     *
+     * Both ids are required. Every household's first list is called "default", so a list-only
+     * filter shows a neighbour's shopping. There is no default and no fallback - a blank household
+     * returns nothing, which the repository enforces before the query runs.
+     */
     @Query(
-        "SELECT * FROM shopping_items WHERE isDeleted = 0 AND listId = :listId " +
+        "SELECT * FROM shopping_items " +
+            "WHERE householdId = :householdId AND listId = :listId AND isDeleted = 0 " +
             "ORDER BY isPurchased ASC, createdAt DESC"
     )
-    fun observeActive(listId: String): Flow<List<ShoppingItem>>
+    fun observeActive(householdId: String, listId: String): Flow<List<ShoppingItem>>
 
     @Query("SELECT * FROM shopping_items WHERE isDeleted = 0")
     suspend fun getAllActive(): List<ShoppingItem>
@@ -20,11 +28,25 @@ interface ShoppingItemDao {
     @Query("SELECT * FROM shopping_items WHERE householdId = :householdId")
     suspend fun getAll(householdId: String): List<ShoppingItem>
 
-    @Query("SELECT * FROM shopping_items WHERE isSynced = 0")
-    suspend fun getPendingSync(): List<ShoppingItem>
+    /**
+     * Rows waiting to be pushed, for **one household**.
+     *
+     * Unscoped, this pushed every household's rows on every sync - a leak on the way out, and a
+     * way to mark another household's rows synced without ever sending them.
+     *
+     * Tombstones are included on purpose: a deletion that is never pushed is a deletion the other
+     * phone never hears about, and the item comes back on its next pull.
+     */
+    @Query(
+        "SELECT * FROM shopping_items WHERE householdId = :householdId AND isSynced = 0"
+    )
+    suspend fun getPendingSync(householdId: String): List<ShoppingItem>
 
-    @Query("SELECT COUNT(*) FROM shopping_items WHERE isSynced = 0")
-    fun observePendingCount(): Flow<Int>
+    /** The unsent badge for one household - another household's backlog is not ours to show. */
+    @Query(
+        "SELECT COUNT(*) FROM shopping_items WHERE householdId = :householdId AND isSynced = 0"
+    )
+    fun observePendingCount(householdId: String): Flow<Int>
 
     @Upsert
     suspend fun upsert(item: ShoppingItem)

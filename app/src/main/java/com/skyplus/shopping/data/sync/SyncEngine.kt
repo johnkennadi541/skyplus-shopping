@@ -40,7 +40,7 @@ class SyncEngine(
             // Membership first. Every read is gated on it, so syncing items before claiming a place
             // would pull nothing and look like a data loss.
             joinHousehold(householdId, displayName)
-            val pushed = pushItems() + pushChat() + pushStaples()
+            val pushed = pushItems(householdId) + pushChat() + pushStaples()
             val pulled = pullItems(householdId) + pullChat(householdId) + pullStaples(householdId)
             SyncResult.Success(pushed = pushed, pulled = pulled)
         } catch (error: SyncException) {
@@ -73,9 +73,16 @@ class SyncEngine(
 
     // ---- push ----
 
-    private suspend fun pushItems(): Int {
+    /**
+     * Pushes this household's unsent items.
+     *
+     * Scoped by household on purpose: unscoped, a sync for one household pushed another
+     * household's rows and then marked them synced, so they were never sent at all.
+     */
+    private suspend fun pushItems(householdId: String): Int {
+        if (householdId.isBlank()) return 0
         var count = 0
-        itemDao.getPendingSync().forEach { item ->
+        itemDao.getPendingSync(householdId).forEach { item ->
             client.execute(
                 AppSyncOperations.PUT_ITEM,
                 JSONObject().put("input", item.toGraphQlInput())

@@ -255,7 +255,7 @@ class ShoppingViewModel(application: Application) : AndroidViewModel(application
     private val expenseDao = database.expenseDao()
     private val planDao = database.planDao()
 
-    private val repository = ShoppingRepository(itemDao)
+    private val repository = ShoppingRepository(itemDao) { uiState.value.householdCode }
     private val chatRepository = ChatRepository(chatDao)
     private val stapleRepository = StapleRepository(stapleDao)
     private val settings = SettingsStore(application)
@@ -443,8 +443,10 @@ class ShoppingViewModel(application: Application) : AndroidViewModel(application
         }
 
     private val pendingSyncFlow: Flow<Int> =
-        combine(itemDao.observePendingCount(), chatDao.observePendingCount()) { items, chat ->
-            items + chat
+        settings.householdCode.flatMapLatest { household ->
+            combine(itemDao.observePendingCount(household), chatDao.observePendingCount()) { items, chat ->
+                items + chat
+            }
         }
 
     private val extrasFlow = combine(
@@ -485,7 +487,13 @@ class ShoppingViewModel(application: Application) : AndroidViewModel(application
     }
 
     val uiState: StateFlow<ShoppingUiState> = combine(
-        settings.activeListId.flatMapLatest { listId -> repository.observeItems(listId) },
+        combine(settings.householdCode, settings.activeListId) { household, listId ->
+            household to listId
+        }.flatMapLatest { (household, listId) ->
+            // flatMapLatest on the pair: changing household cancels the previous household's item
+            // flow, so no stale row can be shown or acted on after a switch.
+            repository.observeItems(household, listId)
+        },
         profileFlow,
         queryFlow,
         extrasFlow,
@@ -662,10 +670,17 @@ class ShoppingViewModel(application: Application) : AndroidViewModel(application
 
     fun undoLast() {
         val action = undoState.value ?: return
+        val current = uiState.value
         viewModelScope.launch {
             when (action) {
-                is UndoAction.RestoreItems ->
-                    action.items.forEach { repository.update(it.copy(isDeleted = false)) }
+                is UndoAction.RestoreItems -> {
+                    // Only rows of the household on screen. An undo list built before a household
+                    // switch must not reach into the previous household's data.
+                    val active = current.householdCode
+                    action.items
+                        .filter { it.householdId.isNotBlank() && it.householdId == active }
+                        .forEach { repository.update(it.copy(isDeleted = false)) }
+                }
 
                 is UndoAction.UncheckItem ->
                     repository.update(action.item.copy(isPurchased = false, checkedBy = ""))
