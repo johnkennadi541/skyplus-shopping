@@ -145,6 +145,11 @@
     <string name="voice_play">Play</string>
     <string name="voice_pause">Pause</string>
     <string name="voice_permission_denied">Microphone access is off. You can turn it on in Settings to send voice notes.</string>
+    <string name="chat_send_photo_hint">From your gallery</string>
+    <string name="chat_take_photo_hint">Open the camera</string>
+    <string name="chat_send_video_hint">From your gallery, up to 25 MB</string>
+    <string name="chat_record_video_hint">Record, up to 3 minutes</string>
+    <string name="voice_record_hint">Hold the mic, up to 3 minutes</string>
     <string name="chat_take_photo">Take a photo</string>
     <string name="chat_record_video">Record a video</string>
     <string name="chat_send_video">Send a video</string>

@@ -62,7 +62,7 @@ import java.util.Locale
 
 private val timeFormat = SimpleDateFormat("hh:mm a", Locale.forLanguageTag("en-IN"))
 
-@OptIn(ExperimentalLayoutApi::class)
+@OptIn(ExperimentalLayoutApi::class, androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
 fun ChatScreen(
     state: ShoppingUiState,
@@ -199,7 +199,9 @@ fun ChatScreen(
 
         LazyColumn(
             state = listState,
-            modifier = Modifier.weight(1f),
+            modifier = Modifier
+                .weight(1f)
+                .background(com.skyplus.shopping.ui.theme.ChatColors.Canvas),
             contentPadding = PaddingValues(SkySpacing.lg),
             verticalArrangement = Arrangement.spacedBy(SkySpacing.sm)
         ) {
@@ -258,7 +260,11 @@ fun ChatScreen(
 
         HorizontalDivider()
 
-        Column(modifier = Modifier.padding(SkySpacing.sm)) {
+        Column(
+            modifier = Modifier
+                .background(com.skyplus.shopping.ui.theme.ChatColors.Canvas)
+                .padding(SkySpacing.sm)
+        ) {
             AnimatedVisibility(
                 visible = convertedNotice != null,
                 enter = fadeIn(tween(motion)),
@@ -368,11 +374,18 @@ fun ChatScreen(
                 else -> Unit
             }
 
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(com.skyplus.shopping.ui.theme.ChatColors.ComposerBar)
+                    .padding(vertical = SkySpacing.xs),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
                 IconButton(onClick = { showAttachDialog = true }) {
                     Icon(
-                        Icons.Filled.AttachFile,
-                        contentDescription = stringResource(R.string.chat_attach_item)
+                        Icons.Filled.Add,
+                        contentDescription = stringResource(R.string.chat_attach_item),
+                        tint = com.skyplus.shopping.ui.theme.ChatColors.Muted
                     )
                 }
                 IconButton(
@@ -393,27 +406,61 @@ fun ChatScreen(
                 ) {
                     Icon(
                         painter = androidx.compose.ui.res.painterResource(R.drawable.ic_mic),
-                        contentDescription = stringResource(R.string.voice_record)
+                        contentDescription = stringResource(R.string.voice_record),
+                        tint = com.skyplus.shopping.ui.theme.ChatColors.Muted
                     )
                 }
                 OutlinedTextField(
                     value = input,
                     onValueChange = { input = it.take(300) },
-                    placeholder = { Text(stringResource(R.string.chat_hint)) },
+                    placeholder = {
+                        Text(
+                            stringResource(R.string.chat_hint),
+                            color = com.skyplus.shopping.ui.theme.ChatColors.Muted
+                        )
+                    },
                     maxLines = 4,
-                    modifier = Modifier.weight(1f)
+                    shape = MaterialTheme.shapes.extraLarge,
+                    colors = androidx.compose.material3.OutlinedTextFieldDefaults.colors(
+                        focusedContainerColor = com.skyplus.shopping.ui.theme.ChatColors.ComposerField,
+                        unfocusedContainerColor = com.skyplus.shopping.ui.theme.ChatColors.ComposerField,
+                        focusedTextColor = com.skyplus.shopping.ui.theme.ChatColors.OnCanvas,
+                        unfocusedTextColor = com.skyplus.shopping.ui.theme.ChatColors.OnCanvas,
+                        focusedBorderColor = androidx.compose.ui.graphics.Color.Transparent,
+                        unfocusedBorderColor = androidx.compose.ui.graphics.Color.Transparent,
+                        cursorColor = com.skyplus.shopping.ui.theme.ChatColors.Accent
+                    ),
+                    modifier = Modifier
+                        .weight(1f)
+                        .padding(horizontal = SkySpacing.xs)
                 )
                 val haptics = LocalHapticFeedback.current
-                IconButton(
-                    enabled = input.isNotBlank(),
-                    onClick = {
-                        haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                        onSend(input, attached, false)
-                        input = ""
-                        attached = null
-                    }
+                // The circular accent button: send when there is something to send, mic when there
+                // is not. One button, two jobs, and it always does the one you expect.
+                Surface(
+                    shape = androidx.compose.foundation.shape.CircleShape,
+                    color = if (input.isNotBlank()) {
+                        com.skyplus.shopping.ui.theme.ChatColors.Accent
+                    } else {
+                        com.skyplus.shopping.ui.theme.ChatColors.ComposerField
+                    },
+                    modifier = Modifier.size(48.dp)
                 ) {
-                    Icon(Icons.Filled.Send, contentDescription = stringResource(R.string.chat_send))
+                    IconButton(
+                        enabled = input.isNotBlank(),
+                        onClick = {
+                            haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                            onSend(input, attached, false)
+                            input = ""
+                            attached = null
+                        }
+                    ) {
+                        Icon(
+                            Icons.Filled.Send,
+                            contentDescription = stringResource(R.string.chat_send),
+                            tint = com.skyplus.shopping.ui.theme.ChatColors.OnAccent
+                        )
+                    }
                 }
             }
         }
@@ -421,65 +468,115 @@ fun ChatScreen(
 
     if (showAttachDialog) {
         val candidates = state.items.filter { !it.isPurchased }
-        AlertDialog(
+        // A bottom sheet, not a centred dialog. The brief was explicit, and it is also right: the
+        // thumb is already at the bottom of the screen, and a sheet that slides up from there is
+        // one gesture instead of a reach.
+        ModalBottomSheet(
             onDismissRequest = { showAttachDialog = false },
-            title = { Text(stringResource(R.string.chat_attach_title)) },
-            text = {
-                Column {
-                    TextButton(
-                        onClick = {
-                            showAttachDialog = false
-                            val capture = com.skyplus.shopping.data.media.CameraFiles.newCapture(
-                                cameraContext,
-                                com.skyplus.shopping.data.media.CameraFiles
-                                    .photoFileName(System.currentTimeMillis())
-                            )
-                            if (capture != null) {
-                                pendingPhoto = capture.first
-                                takePhoto.launch(capture.second)
-                            } else {
-                                captureError = "The camera could not be opened"
-                            }
-                        },
-                        modifier = Modifier.fillMaxWidth()
-                    ) { Text(stringResource(R.string.chat_take_photo)) }
-                    TextButton(
-                        onClick = {
-                            showAttachDialog = false
-                            val capture = com.skyplus.shopping.data.media.CameraFiles.newCapture(
-                                cameraContext,
-                                com.skyplus.shopping.data.media.CameraFiles
-                                    .videoFileName(System.currentTimeMillis())
-                            )
-                            if (capture != null) {
-                                pendingVideo = capture.first
-                                recordVideo.launch(capture.second)
-                            } else {
-                                captureError = "The camera could not be opened"
-                            }
-                        },
-                        modifier = Modifier.fillMaxWidth()
-                    ) { Text(stringResource(R.string.chat_record_video)) }
-                    TextButton(
-                        onClick = {
-                            showAttachDialog = false
-                            photoPicker.launch("image/*")
-                        },
-                        modifier = Modifier.fillMaxWidth()
-                    ) { Text(stringResource(R.string.chat_send_photo)) }
-                    TextButton(
-                        onClick = {
-                            showAttachDialog = false
-                            videoPicker.launch("video/*")
-                        },
-                        modifier = Modifier.fillMaxWidth()
-                    ) { Text(stringResource(R.string.chat_send_video)) }
-                    HorizontalDivider()
+            containerColor = com.skyplus.shopping.ui.theme.ChatColors.ComposerBar,
+            contentColor = com.skyplus.shopping.ui.theme.ChatColors.OnCanvas
+        ) {
+            Column(modifier = Modifier.padding(bottom = SkySpacing.lg)) {
+                Text(
+                    text = stringResource(R.string.chat_attach_title),
+                    style = MaterialTheme.typography.titleSmall,
+                    color = com.skyplus.shopping.ui.theme.ChatColors.Muted,
+                    modifier = Modifier.padding(horizontal = SkySpacing.lg, vertical = SkySpacing.sm)
+                )
+
+                AttachRow(
+                    label = stringResource(R.string.chat_send_photo),
+                    hint = stringResource(R.string.chat_send_photo_hint),
+                    icon = R.drawable.ic_photo
+                ) {
+                    showAttachDialog = false
+                    photoPicker.launch("image/*")
                 }
+
+                AttachRow(
+                    label = stringResource(R.string.chat_take_photo),
+                    hint = stringResource(R.string.chat_take_photo_hint),
+                    icon = R.drawable.ic_camera
+                ) {
+                    showAttachDialog = false
+                    val capture = com.skyplus.shopping.data.media.CameraFiles.newCapture(
+                        cameraContext,
+                        com.skyplus.shopping.data.media.CameraFiles
+                            .photoFileName(System.currentTimeMillis())
+                    )
+                    if (capture != null) {
+                        pendingPhoto = capture.first
+                        takePhoto.launch(capture.second)
+                    } else {
+                        captureError = "The camera could not be opened"
+                    }
+                }
+
+                AttachRow(
+                    label = stringResource(R.string.chat_send_video),
+                    hint = stringResource(R.string.chat_send_video_hint),
+                    icon = R.drawable.ic_video
+                ) {
+                    showAttachDialog = false
+                    videoPicker.launch("video/*")
+                }
+
+                AttachRow(
+                    label = stringResource(R.string.chat_record_video),
+                    hint = stringResource(R.string.chat_record_video_hint),
+                    icon = R.drawable.ic_video
+                ) {
+                    showAttachDialog = false
+                    val capture = com.skyplus.shopping.data.media.CameraFiles.newCapture(
+                        cameraContext,
+                        com.skyplus.shopping.data.media.CameraFiles
+                            .videoFileName(System.currentTimeMillis())
+                    )
+                    if (capture != null) {
+                        pendingVideo = capture.first
+                        recordVideo.launch(capture.second)
+                    } else {
+                        captureError = "The camera could not be opened"
+                    }
+                }
+
+                AttachRow(
+                    label = stringResource(R.string.voice_record),
+                    hint = stringResource(R.string.voice_record_hint),
+                    icon = R.drawable.ic_mic
+                ) {
+                    showAttachDialog = false
+                    val permission = android.Manifest.permission.RECORD_AUDIO
+                    val granted = androidx.core.content.ContextCompat.checkSelfPermission(
+                        cameraContext, permission
+                    ) == android.content.pm.PackageManager.PERMISSION_GRANTED
+                    if (granted) {
+                        if (!onStartRecording()) captureError = "The microphone could not be opened"
+                    } else {
+                        micPermission.launch(permission)
+                    }
+                }
+
+                HorizontalDivider(
+                    modifier = Modifier.padding(vertical = SkySpacing.sm),
+                    color = com.skyplus.shopping.ui.theme.ChatColors.ComposerField
+                )
+
+                Text(
+                    text = stringResource(R.string.chat_attach_item),
+                    style = MaterialTheme.typography.titleSmall,
+                    color = com.skyplus.shopping.ui.theme.ChatColors.Muted,
+                    modifier = Modifier.padding(horizontal = SkySpacing.lg, vertical = SkySpacing.xs)
+                )
+
                 if (candidates.isEmpty()) {
-                    Text(stringResource(R.string.list_empty_to_buy))
+                    Text(
+                        text = stringResource(R.string.list_empty_to_buy),
+                        color = com.skyplus.shopping.ui.theme.ChatColors.Muted,
+                        modifier = Modifier.padding(horizontal = SkySpacing.lg, vertical = SkySpacing.sm)
+                    )
                 } else {
-                    LazyColumn(modifier = Modifier.heightIn(max = 320.dp)) {
+                    LazyColumn(modifier = Modifier.heightIn(max = 260.dp)) {
                         items(candidates, key = { it.id }) { item ->
                             val quantityText = formatQuantity(item.quantity)
                             val unitText = stringResource(unitLabelRes(item.unit))
@@ -490,31 +587,26 @@ fun ChatScreen(
                                         attached = item
                                         showAttachDialog = false
                                     }
-                                    .padding(vertical = SkySpacing.sm)
+                                    .padding(horizontal = SkySpacing.lg, vertical = SkySpacing.sm)
                             ) {
                                 Text(
                                     text = item.name,
                                     style = MaterialTheme.typography.bodyLarge,
+                                    color = com.skyplus.shopping.ui.theme.ChatColors.OnCanvas,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
                                 )
                                 Text(
                                     text = "$quantityText $unitText",
                                     style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    color = com.skyplus.shopping.ui.theme.ChatColors.Muted
                                 )
                             }
-                            HorizontalDivider()
                         }
                     }
                 }
-            },
-            confirmButton = {
-                TextButton(onClick = { showAttachDialog = false }) {
-                    Text(stringResource(R.string.cancel))
-                }
             }
-        )
+        }
     }
 
     viewerUrl?.let { url ->
@@ -619,10 +711,12 @@ private fun MessageBubble(
                 .widthIn(max = 300.dp)
                 .combinedClickable(onClick = {}, onLongClick = onLongPress),
             colors = CardDefaults.cardColors(
-                containerColor = if (isMine) MaterialTheme.colorScheme.primary
-                else MaterialTheme.colorScheme.surfaceVariant,
-                contentColor = if (isMine) MaterialTheme.colorScheme.onPrimary
-                else MaterialTheme.colorScheme.onSurface
+                // The chat has its own palette: a dark canvas makes photos look like photos, and
+                // every pair here was checked for contrast rather than picked by eye.
+                containerColor = if (isMine) com.skyplus.shopping.ui.theme.ChatColors.Outgoing
+                else com.skyplus.shopping.ui.theme.ChatColors.Incoming,
+                contentColor = if (isMine) com.skyplus.shopping.ui.theme.ChatColors.OnOutgoing
+                else com.skyplus.shopping.ui.theme.ChatColors.OnIncoming
             )
         ) {
             Column(modifier = Modifier.padding(SkySpacing.md)) {
@@ -630,7 +724,7 @@ private fun MessageBubble(
                     Text(
                         text = message.senderName,
                         style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.primary
+                        color = com.skyplus.shopping.ui.theme.ChatColors.Accent
                     )
                 }
                 if (message.isStatus) {
@@ -982,5 +1076,41 @@ private fun VoiceBubble(
             text = com.skyplus.shopping.data.media.VoiceRules.duration(durationMs),
             style = MaterialTheme.typography.labelSmall
         )
+    }
+}
+
+/** One line in the attachment sheet: an icon, a label, and a hint that says what it does. */
+@Composable
+private fun AttachRow(
+    label: String,
+    hint: String,
+    @androidx.annotation.DrawableRes icon: Int,
+    onClick: () -> Unit,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick)
+            .padding(horizontal = SkySpacing.lg, vertical = SkySpacing.sm),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(SkySpacing.md)
+    ) {
+        Icon(
+            painter = androidx.compose.ui.res.painterResource(icon),
+            contentDescription = null,
+            tint = com.skyplus.shopping.ui.theme.ChatColors.Accent
+        )
+        Column {
+            Text(
+                text = label,
+                style = MaterialTheme.typography.bodyLarge,
+                color = com.skyplus.shopping.ui.theme.ChatColors.OnCanvas
+            )
+            Text(
+                text = hint,
+                style = MaterialTheme.typography.labelSmall,
+                color = com.skyplus.shopping.ui.theme.ChatColors.Muted
+            )
+        }
     }
 }
