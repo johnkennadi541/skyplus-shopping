@@ -40,8 +40,10 @@ import androidx.compose.ui.res.painterResource
 import com.skyplus.shopping.ui.categoryIconRes
 import com.skyplus.shopping.ui.theme.SkySpacing
 
-@OptIn(ExperimentalLayoutApi::class)
-@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+@OptIn(
+    ExperimentalLayoutApi::class,
+    androidx.compose.material3.ExperimentalMaterial3Api::class
+)
 @Composable
 fun ItemEditorDialog(
     initial: ShoppingItem?,
