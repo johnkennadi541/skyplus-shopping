@@ -175,7 +175,7 @@ object PhotoCompressor {
                 // upside down, and a full flip matrix is not worth the extra code path here.
                 else -> 0
             }
-        }
+        } ?: 0
     }.getOrDefault(0)
 
     private fun applyRotation(bitmap: Bitmap, degrees: Int): Bitmap {
