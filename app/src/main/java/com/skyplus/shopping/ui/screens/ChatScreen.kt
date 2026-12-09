@@ -383,7 +383,7 @@ fun ChatScreen(
             ) {
                 IconButton(onClick = { showAttachDialog = true }) {
                     Icon(
-                        Icons.Filled.Add,
+                        painter = androidx.compose.ui.res.painterResource(R.drawable.ic_add),
                         contentDescription = stringResource(R.string.chat_attach_item),
                         tint = com.skyplus.shopping.ui.theme.ChatColors.Muted
                     )
