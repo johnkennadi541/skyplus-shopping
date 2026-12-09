@@ -785,7 +785,11 @@ class ShoppingViewModel(application: Application) : AndroidViewModel(application
 
     private fun observePriceMemory() {
         viewModelScope.launch {
-            repository.observePriceHistory().collect { rows ->
+            // flatMapLatest on the household: switching household cancels the previous history and
+            // starts a new one, so a stale list of prices can never answer for the wrong family.
+            settings.householdCode.flatMapLatest { code ->
+                repository.observePriceHistory(code)
+            }.collect { rows ->
                 priceMemory = rows
                     .filter { it.name.isNotBlank() }
                     .groupBy { it.name.trim().lowercase() }

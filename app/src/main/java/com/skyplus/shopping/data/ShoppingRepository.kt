@@ -1,6 +1,7 @@
 package com.skyplus.shopping.data
 
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flowOf
 
 /**
  * Offline-first access to the list. Every write lands in Room first; the row is
@@ -10,8 +11,9 @@ class ShoppingRepository(private val dao: ShoppingItemDao) {
 
     fun observeItems(listId: String): Flow<List<ShoppingItem>> = dao.observeActive(listId)
 
-    /** Bought rows, including cleared ones - what the app remembers about prices. */
-    fun observePriceHistory(): Flow<List<ShoppingItem>> = dao.observePriceHistory()
+    /** Bought rows of one household, including cleared ones - what the app remembers about prices. */
+    fun observePriceHistory(householdId: String): Flow<List<ShoppingItem>> =
+        if (householdId.isBlank()) flowOf(emptyList()) else dao.observePriceHistory(householdId)
 
     suspend fun add(item: ShoppingItem) = dao.upsert(item.copy(isSynced = false))
 
@@ -26,8 +28,14 @@ class ShoppingRepository(private val dao: ShoppingItemDao) {
     suspend fun clearChecked(listId: String): Int =
         dao.tombstoneChecked(listId, System.currentTimeMillis())
 
-    /** The last price seen for a name, across every list and including cleared rows. */
-    suspend fun lastKnown(name: String): ShoppingItem? = dao.findLastByName(name.trim())
+    /**
+     * The last price seen for a name in this household, across every list, including cleared rows.
+     *
+     * A blank household id returns null rather than searching globally.
+     */
+    suspend fun lastKnown(householdId: String, name: String): ShoppingItem? =
+        if (householdId.isBlank() || name.isBlank()) null
+        else dao.findLastByName(householdId, name.trim())
 
     suspend fun pendingSyncCount(): Int = dao.getPendingSync().size
 }

@@ -115,6 +115,11 @@ android {
         buildConfig = true
     }
 
+    testOptions {
+        // Robolectric needs the merged resources and manifest to build the database.
+        unitTests.isIncludeAndroidResources = true
+    }
+
     packaging {
         resources {
             excludes += "/META-INF/{AL2.0,LGPL2.1}"
@@ -167,6 +172,10 @@ dependencies {
     // Money arithmetic gets tests. Everything else is proved by the build; the split is the one
     // place where being wrong is silent and expensive.
     testImplementation(libs.junit)
+    // Real Room DAO tests on the JVM: Robolectric provides the Android runtime, Room builds an
+    // in-memory database, and the SQL in the DAO is what actually runs.
+    testImplementation(libs.robolectric)
+    testImplementation(libs.androidx.test.core)
 
     debugImplementation(libs.androidx.ui.tooling)
 }

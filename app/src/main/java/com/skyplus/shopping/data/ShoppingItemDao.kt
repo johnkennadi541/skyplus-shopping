@@ -62,17 +62,23 @@ interface ShoppingItemDao {
      * list therefore erased what the app knew about prices.
      */
     /**
-     * Every row, tombstones included, for the price memory.
+     * Every purchased row **of one household**, tombstones included.
      *
      * The list screen must not see deleted rows; the price lookup must. Two flows over the same
      * table, because one question is "what do I still need" and the other is "what did this cost".
+     *
+     * `householdId` is required and never defaulted. An empty id returns nothing rather than every
+     * household's rows: a global fallback would be a data leak wearing the name of a convenience.
      */
-    @Query("SELECT * FROM shopping_items WHERE isPurchased = 1 ORDER BY updatedAt DESC")
-    fun observePriceHistory(): Flow<List<ShoppingItem>>
+    @Query(
+        "SELECT * FROM shopping_items WHERE householdId = :householdId AND isPurchased = 1 " +
+            "ORDER BY updatedAt DESC"
+    )
+    fun observePriceHistory(householdId: String): Flow<List<ShoppingItem>>
 
     @Query(
-        "SELECT * FROM shopping_items WHERE name = :name COLLATE NOCASE " +
+        "SELECT * FROM shopping_items WHERE householdId = :householdId AND name = :name COLLATE NOCASE " +
             "ORDER BY isPurchased DESC, updatedAt DESC LIMIT 1"
     )
-    suspend fun findLastByName(name: String): ShoppingItem?
+    suspend fun findLastByName(householdId: String, name: String): ShoppingItem?
 }

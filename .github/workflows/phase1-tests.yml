@@ -13,7 +13,9 @@ name: Phase 1 Tests
 
 on:
   push:
-    branches: [ fix/phase1-security-data-integrity ]
+    branches:
+      - fix/phase1-security-data-integrity
+      - fix/phase1-room-tests-household-price-history
   workflow_dispatch:
 
 # Read-only. The job only checks out source and runs Gradle; it needs nothing else.
