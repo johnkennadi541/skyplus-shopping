@@ -782,6 +782,14 @@ private fun MessageBubble(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = if (isMine) Arrangement.End else Arrangement.Start
     ) {
+        // A photo fills its bubble. The coloured card behind it produced a thick green frame
+        // around every image, which reads as a border rather than a message - so a media bubble
+        // gets the dark surface and no padding, and the picture itself is the bubble.
+        val isPhoto = message.mediaType == com.skyplus.shopping.data.media.MediaType.IMAGE &&
+            message.mediaUrl.isNotBlank()
+        val isMedia = isPhoto ||
+            message.mediaType == com.skyplus.shopping.data.media.MediaType.VIDEO
+
         Card(
             modifier = modifier
                 .widthIn(max = 300.dp)
@@ -789,13 +797,25 @@ private fun MessageBubble(
             colors = CardDefaults.cardColors(
                 // The chat has its own palette: a dark canvas makes photos look like photos, and
                 // every pair here was checked for contrast rather than picked by eye.
-                containerColor = if (isMine) com.skyplus.shopping.ui.theme.ChatColors.Outgoing
-                else com.skyplus.shopping.ui.theme.ChatColors.Incoming,
+                containerColor = when {
+                    isMedia -> com.skyplus.shopping.ui.theme.ChatColors.Incoming
+                    isMine -> com.skyplus.shopping.ui.theme.ChatColors.Outgoing
+                    else -> com.skyplus.shopping.ui.theme.ChatColors.Incoming
+                },
                 contentColor = if (isMine) com.skyplus.shopping.ui.theme.ChatColors.OnOutgoing
                 else com.skyplus.shopping.ui.theme.ChatColors.OnIncoming
             )
         ) {
-            Column(modifier = Modifier.padding(SkySpacing.md)) {
+            Column(
+                modifier = Modifier.padding(
+                    if (isPhoto) 0.dp else SkySpacing.md,
+                    if (isPhoto) 0.dp else SkySpacing.md,
+                    if (isPhoto) 0.dp else SkySpacing.md,
+                    // A photo with no caption needs no strip under it; one with a caption keeps a
+                    // little room for the text and the timestamp.
+                    if (isPhoto && message.text.isBlank()) 0.dp else SkySpacing.md
+                )
+            ) {
                 if (showSender && !isMine) {
                     Text(
                         text = message.senderName,
@@ -809,13 +829,14 @@ private fun MessageBubble(
                         style = MaterialTheme.typography.labelSmall
                     )
                 }
-                if (message.mediaType == com.skyplus.shopping.data.media.MediaType.IMAGE &&
-                    message.mediaUrl.isNotBlank()
-                ) {
+                if (isPhoto) {
+                    // Edge to edge, no inner padding, and clipped to the card's corners - so the
+                    // picture is the bubble rather than a picture inside a green one.
                     RemotePhoto(
                         url = message.mediaUrl,
                         contentDescription = stringResource(R.string.chat_photo),
-                        onTap = onOpenMedia
+                        onTap = onOpenMedia,
+                        fullBleed = true
                     )
                 }
                 if (message.mediaType == com.skyplus.shopping.data.media.MediaType.VIDEO) {
@@ -848,7 +869,14 @@ private fun MessageBubble(
                         style = MaterialTheme.typography.labelSmall
                     )
                 }
-                Row(verticalAlignment = Alignment.CenterVertically) {
+                Row(
+                    modifier = if (isPhoto) {
+                        Modifier.padding(horizontal = SkySpacing.sm, vertical = SkySpacing.xs)
+                    } else {
+                        Modifier
+                    },
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
                     Text(
                         text = (if (isMine) "" else message.senderName + " · ") +
                             timeFormat.format(Date(message.createdAt)),
@@ -1029,7 +1057,12 @@ private fun dayLabel(millis: Long): String {
  * megabytes for something a shopping list needs exactly once per photo.
  */
 @Composable
-private fun RemotePhoto(url: String, contentDescription: String, onTap: () -> Unit) {
+private fun RemotePhoto(
+    url: String,
+    contentDescription: String,
+    onTap: () -> Unit,
+    fullBleed: Boolean = false,
+) {
     val context = LocalContext.current
     var bitmap by remember(url) { mutableStateOf<android.graphics.Bitmap?>(null) }
     LaunchedEffect(url) {
@@ -1039,26 +1072,29 @@ private fun RemotePhoto(url: String, contentDescription: String, onTap: () -> Un
             }.getOrNull()
         }
     }
+    // Full bleed fills the bubble; the inline version sits inside a text bubble at a fixed size.
+    val shapeModifier = if (fullBleed) {
+        Modifier.fillMaxWidth().heightIn(min = 180.dp, max = 320.dp)
+    } else {
+        Modifier.padding(top = SkySpacing.xs).size(width = 220.dp, height = 160.dp)
+    }
+
     val image = bitmap
     if (image != null) {
         androidx.compose.foundation.Image(
             bitmap = image.asImageBitmap(),
             contentDescription = contentDescription,
             contentScale = androidx.compose.ui.layout.ContentScale.Crop,
-            modifier = Modifier
-                .padding(top = SkySpacing.xs)
-                .size(width = 220.dp, height = 160.dp)
+            modifier = shapeModifier
                 .clip(MaterialTheme.shapes.medium)
                 .clickable(onClick = onTap)
         )
     } else {
         // A placeholder rather than nothing: an empty space reads as a broken message.
         Box(
-            modifier = Modifier
-                .padding(top = SkySpacing.xs)
-                .size(width = 220.dp, height = 160.dp)
+            modifier = shapeModifier
                 .clip(MaterialTheme.shapes.medium)
-                .background(MaterialTheme.colorScheme.surfaceVariant),
+                .background(com.skyplus.shopping.ui.theme.ChatColors.ComposerField),
             contentAlignment = Alignment.Center
         ) {
             CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
