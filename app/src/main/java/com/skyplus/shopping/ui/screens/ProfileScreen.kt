@@ -43,7 +43,8 @@ fun ProfileScreen(
     onNotificationSoundChange: (String) -> Unit = {},
     members: List<com.skyplus.shopping.data.HouseholdMember> = emptyList(),
     biometricLock: Boolean = false,
-    onBiometricLockChange: (Boolean) -> Unit = {}
+    onBiometricLockChange: (Boolean) -> Unit = {},
+    onJoinWithCode: (String) -> Unit = {}
 ) {
     var name by rememberSaveable(state.memberName) { mutableStateOf(state.memberName) }
     var mobile by rememberSaveable(state.mobileNumber) { mutableStateOf(state.mobileNumber) }
@@ -52,6 +53,25 @@ fun ProfileScreen(
     // unfinished, and leaves the user unsure whether their name was ever saved.
     var editing by rememberSaveable(state.memberName) { mutableStateOf(state.memberName.isBlank()) }
     var showQr by rememberSaveable { mutableStateOf(false) }
+    var joining by rememberSaveable { mutableStateOf(false) }
+    var joinCode by rememberSaveable { mutableStateOf("") }
+    var joinProblem by remember { mutableStateOf<String?>(null) }
+
+    val scanLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
+        com.journeyapps.barcodescanner.ScanContract()
+    ) { result ->
+        val scanned = HouseholdQr.codeFromScan(result.contents)
+        when {
+            scanned == null && result.contents != null ->
+                joinProblem = "That is not a SkyPlus household code."
+            scanned != null -> {
+                joinProblem = null
+                onJoinWithCode(scanned)
+            }
+            // A cancel is not a failure, and saying so would be a small lie.
+            else -> Unit
+        }
+    }
     val context = LocalContext.current
     val isMobileValid = mobile.isEmpty() || mobile.length == 10
 
@@ -359,6 +379,66 @@ fun ProfileScreen(
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
+        }
+
+        OutlinedButton(
+            onClick = {
+                joinProblem = null
+                try {
+                    scanLauncher.launch(
+                        com.journeyapps.barcodescanner.ScanOptions().apply {
+                            setDesiredBarcodeFormats(
+                                com.journeyapps.barcodescanner.ScanOptions.QR_CODE
+                            )
+                            setPrompt("Point the camera at the household QR")
+                            setBeepEnabled(false)
+                            setOrientationLocked(false)
+                        }
+                    )
+                } catch (error: Throwable) {
+                    // No camera, no scanner activity, or a device policy that forbids it.
+                    joinProblem = "The scanner could not be opened: " +
+                        (error.message ?: "unknown error")
+                }
+            },
+            modifier = Modifier.fillMaxWidth()
+        ) { Text(stringResource(R.string.qr_scan_join)) }
+
+        TextButton(onClick = { joining = !joining }) {
+            Text(stringResource(R.string.join_enter_code))
+        }
+
+        if (joining) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(SkySpacing.sm)
+            ) {
+                OutlinedTextField(
+                    value = joinCode,
+                    onValueChange = { joinCode = it.uppercase().take(12) },
+                    label = { Text(stringResource(R.string.household_code)) },
+                    singleLine = true,
+                    modifier = Modifier.weight(1f)
+                )
+                Button(
+                    enabled = joinCode.isNotBlank(),
+                    onClick = {
+                        joinProblem = null
+                        onJoinWithCode(joinCode)
+                        joinCode = ""
+                        joining = false
+                    }
+                ) { Text(stringResource(R.string.join)) }
+            }
+        }
+
+        joinProblem?.let { message ->
+            Text(
+                text = message,
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.error
+            )
         }
 
         Row(
