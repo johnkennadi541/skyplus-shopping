@@ -131,6 +131,13 @@ dependencies {
     implementation(libs.androidx.lifecycle.viewmodel.compose)
     implementation(libs.androidx.activity.compose)
 
+    // Pinned on purpose. androidx.biometric 1.1.0 depends on fragment 1.2.5, and that version's
+    // FragmentActivity checks every request code against 0xffff. The Activity Result API hands it a
+    // random code up to Integer.MAX_VALUE, so every launcher - photo picker, camera, video, mic,
+    // permission prompt - threw "Can only use lower 16 bits for requestCode". Fragment 1.3 fixed
+    // that check; naming a current version here is what stops the transitive 1.2.5 from winning.
+    implementation(libs.androidx.fragment)
+
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.androidx.ui)
     implementation(libs.androidx.ui.graphics)
