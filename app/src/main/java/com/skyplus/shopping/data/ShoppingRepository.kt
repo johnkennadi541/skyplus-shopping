@@ -8,7 +8,7 @@ import kotlinx.coroutines.flow.Flow
  */
 class ShoppingRepository(private val dao: ShoppingItemDao) {
 
-    fun observeItems(): Flow<List<ShoppingItem>> = dao.observeActive()
+    fun observeItems(listId: String): Flow<List<ShoppingItem>> = dao.observeActive(listId)
 
     suspend fun add(item: ShoppingItem) = dao.upsert(item.copy(isSynced = false))
 

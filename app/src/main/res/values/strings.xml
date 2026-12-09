@@ -223,6 +223,9 @@
     <string name="duplicate_message">%1$s is already on your to-buy list. Increase the quantity?</string>
     <string name="duplicate_merge">Increase quantity</string>
     <string name="duplicate_add_anyway">Add separately</string>
+    <string name="list_default">Main list</string>
+    <string name="list_add">New list</string>
+    <string name="list_name">List name</string>
     <string name="import_action">Import</string>
     <string name="import_title">Paste to add</string>
     <string name="import_hint">One item per line. e.g. Tomato 2 kg</string>
