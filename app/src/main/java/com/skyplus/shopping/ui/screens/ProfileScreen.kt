@@ -25,6 +25,7 @@ import com.skyplus.shopping.BuildConfig
 import com.skyplus.shopping.R
 import com.skyplus.shopping.ui.ShoppingUiState
 import com.skyplus.shopping.ui.theme.SkySpacing
+import com.skyplus.shopping.ui.theme.skyRaisedSurface
 
 @Composable
 fun ProfileScreen(
@@ -113,34 +114,24 @@ fun ProfileScreen(
             // The account is the source of truth: Cognito has already proved the user controls this
             // address, which a typed field cannot claim. Editing it here would let the app show a
             // number that was never verified.
-            Card(
-            modifier = Modifier.fillMaxWidth(),
-            colors = CardDefaults.cardColors(
-                containerColor = androidx.compose.ui.graphics.Color.Transparent
-            ),
-            elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
-            border = null,
-            shape = androidx.compose.foundation.shape.RoundedCornerShape(0.dp)
-        ) {
-                Column(
-                    modifier = Modifier.padding(SkySpacing.lg),
-                    verticalArrangement = Arrangement.spacedBy(SkySpacing.xs)
-                ) {
-                    Text(
-                        text = stringResource(R.string.profile_account),
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    Text(
-                        text = accountIdentifier,
-                        style = MaterialTheme.typography.titleMedium
-                    )
-                    Text(
-                        text = stringResource(R.string.profile_verified),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.secondary
-                    )
-                }
+            Column(
+                modifier = Modifier.padding(SkySpacing.lg),
+                verticalArrangement = Arrangement.spacedBy(SkySpacing.xs)
+            ) {
+                Text(
+                    text = stringResource(R.string.profile_account),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Text(
+                    text = accountIdentifier,
+                    style = MaterialTheme.typography.titleMedium
+                )
+                Text(
+                    text = stringResource(R.string.profile_verified),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.secondary
+                )
             }
         } else {
             OutlinedTextField(
@@ -183,204 +174,174 @@ fun ProfileScreen(
 
         // Settings live on Profile rather than a sixth tab: they are opened rarely, and a tab that
         // is visited once a month costs a permanent slot on every screen.
-        Card(
-            modifier = Modifier.fillMaxWidth(),
-            colors = CardDefaults.cardColors(
-                containerColor = androidx.compose.ui.graphics.Color.Transparent
-            ),
-            elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
-            border = null,
-            shape = androidx.compose.foundation.shape.RoundedCornerShape(0.dp)
+        Column(
+            modifier = Modifier.padding(SkySpacing.lg),
+            verticalArrangement = Arrangement.spacedBy(SkySpacing.sm)
         ) {
-            Column(
-                modifier = Modifier.padding(SkySpacing.lg),
-                verticalArrangement = Arrangement.spacedBy(SkySpacing.sm)
-            ) {
-                Text(
-                    text = stringResource(R.string.settings_title),
-                    style = MaterialTheme.typography.titleMedium
-                )
+            Text(
+                text = stringResource(R.string.settings_title),
+                style = MaterialTheme.typography.titleMedium
+            )
 
+            Text(
+                text = stringResource(R.string.settings_theme),
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(SkySpacing.sm)) {
+                listOf(
+                    "system" to R.string.settings_theme_system,
+                    "light" to R.string.settings_theme_light,
+                    "dark" to R.string.settings_theme_dark
+                ).forEach { (key, label) ->
+                    FilterChip(
+                        selected = themeMode == key,
+                        onClick = { onThemeChange(key) },
+                        label = { Text(stringResource(label)) }
+                    )
+                }
+            }
+
+            HorizontalDivider()
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = stringResource(R.string.settings_app_lock),
+                        style = MaterialTheme.typography.bodyMedium
+                    )
+                    Text(
+                        text = stringResource(R.string.settings_app_lock_hint),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                Switch(checked = biometricLock, onCheckedChange = onBiometricLockChange)
+            }
+
+            HorizontalDivider()
+
+            Text(
+                text = stringResource(R.string.settings_sound),
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(SkySpacing.sm)) {
+                FilterChip(
+                    selected = notificationSound == "default",
+                    onClick = { onNotificationSoundChange("default") },
+                    label = { Text(stringResource(R.string.settings_sound_default)) }
+                )
+                FilterChip(
+                    selected = notificationSound == "silent",
+                    onClick = { onNotificationSoundChange("silent") },
+                    label = { Text(stringResource(R.string.settings_sound_silent)) }
+                )
+            }
+            Text(
+                text = stringResource(R.string.settings_sound_hint),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+
+        Column(
+            modifier = Modifier.padding(SkySpacing.lg),
+            verticalArrangement = Arrangement.spacedBy(SkySpacing.sm)
+        ) {
+            Text(
+                text = if (isSignedIn) stringResource(R.string.signin_signed_in_as)
+                else stringResource(R.string.auth_title),
+                style = MaterialTheme.typography.titleMedium
+            )
+            Text(
+                text = stringResource(R.string.signin_hint),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            when {
+                isSignedIn ->
+                    // An outlined button inherits the outline colour, which on this surface
+                    // rendered as dark blue on dark grey - present, unreadable, and easy to
+                    // mistake for a disabled control.
+                    OutlinedButton(
+                        onClick = onSignOut,
+                        modifier = Modifier.fillMaxWidth(),
+                        colors =
+                            ButtonDefaults.outlinedButtonColors(
+                                contentColor = MaterialTheme.colorScheme.error
+                            )
+                    ) {
+                        Text(stringResource(R.string.signin_out))
+                    }
+                isSignInAvailable ->
+                    Button(onClick = onSignIn, modifier = Modifier.fillMaxWidth()) {
+                        Text(stringResource(R.string.auth_open))
+                    }
+                else ->
+                    Text(
+                        text = stringResource(R.string.auth_error_unknown),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.error
+                    )
+            }
+        }
+
+        Column(
+            modifier = Modifier.padding(SkySpacing.lg),
+            verticalArrangement = Arrangement.spacedBy(SkySpacing.xs)
+        ) {
+            Text(
+                text = stringResource(R.string.household_code),
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Text(
+                text = state.householdCode,
+                style = MaterialTheme.typography.headlineSmall,
+                color = MaterialTheme.colorScheme.primary
+            )
+            if (members.isNotEmpty()) {
+                HorizontalDivider()
                 Text(
-                    text = stringResource(R.string.settings_theme),
+                    text = stringResource(R.string.members_title, members.size),
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
-                Row(horizontalArrangement = Arrangement.spacedBy(SkySpacing.sm)) {
-                    listOf(
-                        "system" to R.string.settings_theme_system,
-                        "light" to R.string.settings_theme_light,
-                        "dark" to R.string.settings_theme_dark
-                    ).forEach { (key, label) ->
-                        FilterChip(
-                            selected = themeMode == key,
-                            onClick = { onThemeChange(key) },
-                            label = { Text(stringResource(label)) }
-                        )
-                    }
-                }
-
-                HorizontalDivider()
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Column(modifier = Modifier.weight(1f)) {
+                members.forEach { member ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
                         Text(
-                            text = stringResource(R.string.settings_app_lock),
+                            text = member.displayName,
                             style = MaterialTheme.typography.bodyMedium
                         )
                         Text(
-                            text = stringResource(R.string.settings_app_lock_hint),
-                            style = MaterialTheme.typography.bodySmall,
+                            text =
+                                if (member.isOwner) stringResource(R.string.member_owner)
+                                else stringResource(R.string.member_role),
+                            style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
-                    Switch(checked = biometricLock, onCheckedChange = onBiometricLockChange)
-                }
-
-                HorizontalDivider()
-
-                Text(
-                    text = stringResource(R.string.settings_sound),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                Row(horizontalArrangement = Arrangement.spacedBy(SkySpacing.sm)) {
-                    FilterChip(
-                        selected = notificationSound == "default",
-                        onClick = { onNotificationSoundChange("default") },
-                        label = { Text(stringResource(R.string.settings_sound_default)) }
-                    )
-                    FilterChip(
-                        selected = notificationSound == "silent",
-                        onClick = { onNotificationSoundChange("silent") },
-                        label = { Text(stringResource(R.string.settings_sound_silent)) }
-                    )
-                }
-                Text(
-                    text = stringResource(R.string.settings_sound_hint),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-        }
-
-        Card(
-            modifier = Modifier.fillMaxWidth(),
-            colors = CardDefaults.cardColors(
-                containerColor = androidx.compose.ui.graphics.Color.Transparent
-            ),
-            elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
-            border = null,
-            shape = androidx.compose.foundation.shape.RoundedCornerShape(0.dp)
-        ) {
-            Column(
-                modifier = Modifier.padding(SkySpacing.lg),
-                verticalArrangement = Arrangement.spacedBy(SkySpacing.sm)
-            ) {
-                Text(
-                    text = if (isSignedIn) stringResource(R.string.signin_signed_in_as)
-                    else stringResource(R.string.auth_title),
-                    style = MaterialTheme.typography.titleMedium
-                )
-                Text(
-                    text = stringResource(R.string.signin_hint),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                when {
-                    isSignedIn ->
-                        // An outlined button inherits the outline colour, which on this surface
-                        // rendered as dark blue on dark grey - present, unreadable, and easy to
-                        // mistake for a disabled control.
-                        OutlinedButton(
-                            onClick = onSignOut,
-                            modifier = Modifier.fillMaxWidth(),
-                            colors =
-                                ButtonDefaults.outlinedButtonColors(
-                                    contentColor = MaterialTheme.colorScheme.error
-                                )
-                        ) {
-                            Text(stringResource(R.string.signin_out))
-                        }
-                    isSignInAvailable ->
-                        Button(onClick = onSignIn, modifier = Modifier.fillMaxWidth()) {
-                            Text(stringResource(R.string.auth_open))
-                        }
-                    else ->
-                        Text(
-                            text = stringResource(R.string.auth_error_unknown),
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.error
-                        )
                 }
             }
-        }
 
-        Card(
-            modifier = Modifier.fillMaxWidth(),
-            colors = CardDefaults.cardColors(
-                containerColor = androidx.compose.ui.graphics.Color.Transparent
-            ),
-            elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
-            border = null,
-            shape = androidx.compose.foundation.shape.RoundedCornerShape(0.dp)
-        ) {
-            Column(
-                modifier = Modifier.padding(SkySpacing.lg),
-                verticalArrangement = Arrangement.spacedBy(SkySpacing.xs)
-            ) {
-                Text(
-                    text = stringResource(R.string.household_code),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                Text(
-                    text = state.householdCode,
-                    style = MaterialTheme.typography.headlineSmall,
-                    color = MaterialTheme.colorScheme.primary
-                )
-                if (members.isNotEmpty()) {
-                    HorizontalDivider()
-                    Text(
-                        text = stringResource(R.string.members_title, members.size),
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    members.forEach { member ->
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween
-                        ) {
-                            Text(
-                                text = member.displayName,
-                                style = MaterialTheme.typography.bodyMedium
-                            )
-                            Text(
-                                text =
-                                    if (member.isOwner) stringResource(R.string.member_owner)
-                                    else stringResource(R.string.member_role),
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                    }
-                }
+            // The QR is not shown here any more. A code sitting open on the profile screen is
+            // a screen someone can photograph across a room, and it pushed everything else
+            // down. It opens on request instead.
+            Spacer(Modifier.height(SkySpacing.xs))
 
-                // The QR is not shown here any more. A code sitting open on the profile screen is
-                // a screen someone can photograph across a room, and it pushed everything else
-                // down. It opens on request instead.
-                Spacer(Modifier.height(SkySpacing.xs))
-
-                Text(
-                    text = stringResource(R.string.household_created),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
+            Text(
+                text = stringResource(R.string.household_created),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
         }
 
         OutlinedButton(
@@ -486,7 +447,7 @@ fun ProfileScreen(
             Card(
                 modifier = Modifier.fillMaxWidth(),
                 colors = CardDefaults.cardColors(
-                    containerColor = MaterialTheme.colorScheme.surfaceVariant
+                    containerColor = skyRaisedSurface()
                 )
             ) {
                 Column(
@@ -526,54 +487,44 @@ private fun ProfileHeader(
     verified: Boolean,
     onEdit: () -> Unit,
 ) {
-    Card(
-            modifier = Modifier.fillMaxWidth(),
-            colors = CardDefaults.cardColors(
-                containerColor = androidx.compose.ui.graphics.Color.Transparent
-            ),
-            elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
-            border = null,
-            shape = androidx.compose.foundation.shape.RoundedCornerShape(0.dp)
+    Row(
+        modifier = Modifier.padding(SkySpacing.lg),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(SkySpacing.md),
+    ) {
+        // Initials rather than a photo: there is no upload, and a grey circle with two letters
+        // is honest about that.
+        Surface(
+            shape = MaterialTheme.shapes.large,
+            color = MaterialTheme.colorScheme.primary,
+            modifier = Modifier.size(56.dp),
         ) {
-        Row(
-            modifier = Modifier.padding(SkySpacing.lg),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(SkySpacing.md),
-        ) {
-            // Initials rather than a photo: there is no upload, and a grey circle with two letters
-            // is honest about that.
-            Surface(
-                shape = MaterialTheme.shapes.large,
-                color = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.size(56.dp),
-            ) {
-                Box(contentAlignment = Alignment.Center) {
-                    Text(
-                        text = initialsOf(name),
-                        style = MaterialTheme.typography.titleLarge,
-                        color = MaterialTheme.colorScheme.onPrimary,
-                    )
-                }
+            Box(contentAlignment = Alignment.Center) {
+                Text(
+                    text = initialsOf(name),
+                    style = MaterialTheme.typography.titleLarge,
+                    color = MaterialTheme.colorScheme.onPrimary,
+                )
             }
-            Column(modifier = Modifier.weight(1f)) {
-                Text(text = name, style = MaterialTheme.typography.titleMedium)
-                if (account.isNotBlank()) {
-                    Text(
-                        text = account,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-                if (verified) {
-                    Text(
-                        text = stringResource(R.string.profile_verified),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.secondary
-                    )
-                }
-            }
-            TextButton(onClick = onEdit) { Text(stringResource(R.string.edit)) }
         }
+        Column(modifier = Modifier.weight(1f)) {
+            Text(text = name, style = MaterialTheme.typography.titleMedium)
+            if (account.isNotBlank()) {
+                Text(
+                    text = account,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            if (verified) {
+                Text(
+                    text = stringResource(R.string.profile_verified),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.secondary
+                )
+            }
+        }
+        TextButton(onClick = onEdit) { Text(stringResource(R.string.edit)) }
     }
 }
 
