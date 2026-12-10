@@ -23,6 +23,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import com.skyplus.shopping.R
 import com.skyplus.shopping.data.HouseholdMember
@@ -53,6 +54,7 @@ fun PlansScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
+            .testTag("screen_plans")
             .verticalScroll(rememberScrollState())
             .padding(SkySpacing.lg),
         verticalArrangement = Arrangement.spacedBy(SkySpacing.md),

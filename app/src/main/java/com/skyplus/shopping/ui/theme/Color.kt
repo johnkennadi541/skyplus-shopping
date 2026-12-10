@@ -26,3 +26,47 @@ internal val SkyOutlineDark = Color(0xFF334155)
 
 internal val SkyPositive = Color(0xFF16A34A)      // money saved / under budget
 internal val SkyNegative = Color(0xFFDC2626)      // money over budget
+
+/*
+ * ---- The surface ladder (Gamma UI, Phase 1) ------------------------------------------------
+ *
+ * Depth in this app comes from surface tint, not from borders and not from shadows: a 1 dp
+ * outline is exactly what the borderless direction forbids, and a shadow renders differently on
+ * every OEM skin. So there are three steps, and nothing else:
+ *
+ *     background  ->  the page
+ *     surface     ->  a bubble that holds content
+ *     raised      ->  a bubble that floats over content (field, sheet, dialog)
+ *
+ * `raised` is a step above `surface` in both themes. In light it happens to equal `surface`
+ * because the page (#F8FAFC) already sits one step below white; the token exists so a component
+ * can be written once for both themes instead of branching on the theme itself.
+ *
+ * Measured contrast (WCAG 2.1, computed from these hex values):
+ *   SkyInkLight #0F172A on raised #FFFFFF ......... 17.85:1
+ *   SkyMutedLight #64748B on raised #FFFFFF .......  4.76:1
+ *   SkyInkDark #F8FAFC on raised #243043 .......... 12.71:1
+ *   SkyMutedDark #94A3B8 on raised #243043 ........  5.19:1
+ * All four clear 4.5:1 for body text.
+ */
+internal val SkySurfaceRaisedLight = Color(0xFFFFFFFF)
+internal val SkySurfaceRaisedDark = Color(0xFF243043)
+
+/*
+ * A focus ring, and only a focus ring. Nothing in the app draws a border at rest; a field that is
+ * being edited draws this one instead, so the border still carries information rather than
+ * decoration.
+ *
+ *   SkyOutlineFocusLight #1E3A8A on #FFFFFF ..... 10.36:1
+ *   SkyOutlineFocusDark  #93C5FD on #0B1120 ..... 10.44:1
+ */
+internal val SkyOutlineFocusLight = Color(0xFF1E3A8A)
+internal val SkyOutlineFocusDark = Color(0xFF93C5FD)
+
+/*
+ * Known limitation, recorded here rather than fixed in a foundations phase:
+ * SkyIndigo #1E3A8A as a *foreground* on the dark surface #1E293B measures 1.54:1, which is
+ * unreadable. The dark scheme is still safe because primary is only used as a container with
+ * onPrimary = White (10.36:1). Any future screen that wants indigo text on a dark surface must
+ * use a lighter tint instead. Changing the dark scheme is a visual change and is out of scope.
+ */

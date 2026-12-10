@@ -39,3 +39,20 @@ val SkyTypography = Typography(
     labelMedium = skyStyle(FontWeight.Medium, 12, 16),
     labelSmall = skyStyle(FontWeight.Normal, 11, 16)
 )
+
+/**
+ * Tabular figures, for anything that changes while the user is looking at it.
+ *
+ * Proportional digits change width as they change value, so a total that ticks from 11 to 18 makes
+ * the row beside it jump. `tnum` asks the font for fixed-width digits, which stops the jump without
+ * changing a single style in the scale above.
+ *
+ * This is a fragment, not a style: merge it onto whatever style the row already uses, so a money
+ * row keeps its weight and size and only gains the figure fix.
+ *
+ *     style = MaterialTheme.typography.titleLarge.merge(SkyTabularNumbers)
+ *
+ * Poppins carries the `tnum` feature, so this needs no new font. If a fallback font is used (Tamil
+ * text falls back to Noto Sans Tamil) the feature is simply ignored and the text still renders.
+ */
+val SkyTabularNumbers = TextStyle(fontFeatureSettings = "tnum")
