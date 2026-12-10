@@ -22,6 +22,7 @@ on:
       - feature/gamma-ui-phase1-foundations
       - fix/gamma-dark-error-contrast
       - feature/gamma-p0-motion-foundation
+      - feature/gamma-p1-chat-bubble-ui
   workflow_dispatch:
 
 # Read-only. The job only checks out source and runs Gradle; it needs nothing else.
