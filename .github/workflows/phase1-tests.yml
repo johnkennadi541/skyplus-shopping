@@ -20,6 +20,7 @@ on:
       - fix/phase1-household-chat-staple-isolation
       - fix/a01-media-worker-security
       - feature/gamma-ui-phase1-foundations
+      - fix/gamma-dark-error-contrast
   workflow_dispatch:
 
 # Read-only. The job only checks out source and runs Gradle; it needs nothing else.
