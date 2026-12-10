@@ -21,6 +21,7 @@ on:
       - fix/a01-media-worker-security
       - feature/gamma-ui-phase1-foundations
       - fix/gamma-dark-error-contrast
+      - feature/gamma-p0-motion-foundation
   workflow_dispatch:
 
 # Read-only. The job only checks out source and runs Gradle; it needs nothing else.
