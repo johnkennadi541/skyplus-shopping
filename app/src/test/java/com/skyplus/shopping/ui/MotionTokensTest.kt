@@ -4,6 +4,7 @@ import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.SpringSpec
 import androidx.compose.animation.core.TweenSpec
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import kotlin.math.sqrt
@@ -77,9 +78,12 @@ class MotionTokensTest {
     fun `with motion enabled a tween keeps its duration and the app easing`() {
         val spec = skyTween<Float>(Motion.NORMAL, reducedMotion = false)
         assertEquals(Motion.NORMAL.toLong(), spec.durationMillis.toLong())
-        assertTrue(
+        // FastOutSlowInEasing is a value, not an object, so it cannot be used as a type in an `is`
+        // check - the compiler reports "unresolved reference". Identity is the right assertion.
+        assertSame(
             "a tween must use the app easing, not a per-screen one",
-            spec.easing is FastOutSlowInEasing
+            FastOutSlowInEasing,
+            spec.easing,
         )
     }
 
