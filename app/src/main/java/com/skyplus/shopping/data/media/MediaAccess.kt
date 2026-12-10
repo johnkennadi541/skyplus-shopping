@@ -16,6 +16,17 @@ import kotlinx.coroutines.withContext
 class MediaAuthException(message: String) : IOException(message)
 
 /**
+ * One authenticated media request: where to go, and what to send.
+ *
+ * A pair rather than two calls, so a caller cannot take the headers from one address and the URL
+ * from another.
+ */
+data class MediaRequest(
+    val url: String,
+    val headers: Map<String, String>,
+)
+
+/**
  * The single door between the chat UI and private media.
  *
  * ## What changed and why
@@ -38,6 +49,18 @@ class MediaAuthException(message: String) : IOException(message)
  *
  * Nothing is rewritten on disk. Old rows keep working and new rows never store a permanent public
  * URL, which is what the migration had to achieve without touching a single existing record.
+ *
+ * ## The token goes to one origin and nowhere else
+ *
+ * A chat row's `mediaUrl` is not trusted input. It arrives from AppSync, so any member of a household
+ * - or anyone who can write a chat row - can put an arbitrary absolute URL in it. This object used
+ * to attach the user's Cognito ID token to whatever URL that field contained, which turned a chat
+ * message into a way to collect somebody else's credential.
+ *
+ * So a request is built in exactly one place, [authorizedRequest], and it refuses any address whose
+ * normalised origin is not the configured Worker origin. [absolute] is kept as a pure resolver that
+ * decides what a row means; it never attaches anything, and it never decides whether a host is
+ * trusted.
  */
 object MediaAccess {
 
@@ -78,7 +101,11 @@ object MediaAccess {
         ref.startsWith("http://", ignoreCase = true) || ref.startsWith("https://", ignoreCase = true)
 
     /**
-     * Turns whatever a chat row holds into a URL that can be requested.
+     * Turns whatever a chat row holds into a URL.
+     *
+     * **This does not decide whether the host is trusted.** It only says what the row means. Use
+     * [authorizedRequest] or [openStream] to actually fetch, because those compare the origin
+     * against the configured Worker before a token is attached.
      *
      * @return the URL, or an empty string when it cannot be built (no reference, no origin)
      */
@@ -87,6 +114,72 @@ object MediaAccess {
         isLegacy(ref) -> ref
         baseUrl.isBlank() -> ""
         else -> baseUrl + "/media/" + ref.trimStart('/')
+    }
+
+    /**
+     * The normalised origin of [rawUrl], or null when it is not a plain http(s) address.
+     *
+     * Normalised means: scheme lowercased, host lowercased, and the port made explicit (80 for
+     * http, 443 for https) so that `https://host/x` and `https://host:443/x` compare equal. Ports
+     * are never guessed from the string, and the comparison is on this value - never on a prefix,
+     * because `https://trusted.example.evil.com` starts with `https://trusted.example` and is a
+     * different host.
+     *
+     * Rejected outright: a scheme that is not http or https, a missing host, and any user-info
+     * (`https://user:pass@host/`), which is the shape a prefix check is easiest to fool with.
+     */
+    private fun originOf(rawUrl: String): String? {
+        val url = runCatching { URL(rawUrl) }.getOrNull() ?: return null
+        val scheme = url.protocol?.lowercase() ?: return null
+        val defaultPort = when (scheme) {
+            "https" -> 443
+            "http" -> 80
+            else -> return null
+        }
+        if (!url.userInfo.isNullOrEmpty()) return null
+        val host = url.host?.lowercase() ?: return null
+        if (host.isBlank()) return null
+        val port = if (url.port != -1) url.port else defaultPort
+        if (port <= 0) return null
+        return "$scheme://$host:$port"
+    }
+
+    /**
+     * The scheme a stored value declares, or null when it declares none.
+     *
+     * A stored value is either an absolute http(s) URL or a plain reference such as
+     * `hh-4f2a/9f1c.jpg`. A reference has no colon before its first slash, so it reports no scheme.
+     * This exists because [absolute] would happily prefix the Worker origin to `ftp://x` and turn it
+     * into a URL that *looks* trusted.
+     */
+    private fun schemeOf(value: String): String? {
+        val colon = value.indexOf(':')
+        if (colon <= 0) return null
+        val candidate = value.substring(0, colon)
+        val looksLikeScheme = candidate[0].isLetter() &&
+            candidate.all { it.isLetterOrDigit() || it == '+' || it == '-' || it == '.' }
+        return if (looksLikeScheme) candidate.lowercase() else null
+    }
+
+    /** True when the value names a scheme this app will never fetch. */
+    private fun hasUnsupportedScheme(ref: String): Boolean {
+        val scheme = schemeOf(ref) ?: return false
+        return scheme != "http" && scheme != "https"
+    }
+
+    /**
+     * The address a request may be made to, or null when it is not on the configured Worker.
+     *
+     * Exposed so a caller that only needs to know "can this be shown at all" does not have to
+     * build a request to find out.
+     */
+    fun trustedUrlOrNull(ref: String): String? {
+        if (hasUnsupportedScheme(ref)) return null
+        val candidate = absolute(ref)
+        if (candidate.isBlank()) return null
+        val trusted = originOf(baseUrl) ?: return null
+        val origin = originOf(candidate) ?: return null
+        return if (origin == trusted) candidate else null
     }
 
     /**
@@ -100,8 +193,30 @@ object MediaAccess {
         return token
     }
 
-    /** The headers a private media request must carry. */
-    suspend fun headers(): Map<String, String> = mapOf("Authorization" to "Bearer " + requireToken())
+    /**
+     * The only way to get an authenticated media request.
+     *
+     * Throws rather than returning null, so a caller cannot quietly treat a refused address as an
+     * empty result and move on.
+     *
+     * The token is fetched **after** the origin check, so a foreign address never even causes the app
+     * to ask for a credential. That ordering is the fix, not a detail.
+     */
+    suspend fun authorizedRequest(ref: String): MediaRequest {
+        if (hasUnsupportedScheme(ref)) {
+            throw MediaAuthException("That media address uses a scheme the app will not open")
+        }
+        val candidate = absolute(ref)
+        if (candidate.isBlank()) throw MediaAuthException("Media is not configured in this build")
+        val trusted = originOf(baseUrl)
+            ?: throw MediaAuthException("Media is not configured in this build")
+        val origin = originOf(candidate)
+            ?: throw MediaAuthException("That media address is not a valid web address")
+        if (origin != trusted) {
+            throw MediaAuthException("That media is not hosted by the SkyPlus server")
+        }
+        return MediaRequest(candidate, mapOf("Authorization" to "Bearer " + requireToken()))
+    }
 
     /**
      * Opens an authenticated stream for [ref].
@@ -111,14 +226,17 @@ object MediaAccess {
      * this media cannot be shown right now.
      */
     suspend fun openStream(ref: String): InputStream {
-        val url = absolute(ref)
-        if (url.isBlank()) throw MediaAuthException("Media is not configured in this build")
-        val authorization = "Bearer " + requireToken()
+        val request = authorizedRequest(ref)
         return withContext(Dispatchers.IO) {
-            val connection = URL(url).openConnection() as HttpURLConnection
+            val connection = URL(request.url).openConnection() as HttpURLConnection
             connection.connectTimeout = CONNECT_TIMEOUT_MILLIS
             connection.readTimeout = READ_TIMEOUT_MILLIS
-            connection.setRequestProperty("Authorization", authorization)
+            // No redirect is followed. HttpURLConnection's automatic redirect handling would
+            // re-issue the request - header included - to whatever host the Location header names,
+            // and this header is a credential. A Worker serving /media/ never redirects, so a 3xx
+            // here is either a misconfiguration or an attempt, and both are refused below.
+            connection.instanceFollowRedirects = false
+            request.headers.forEach { (name, value) -> connection.setRequestProperty(name, value) }
             connection.setRequestProperty("Accept", "*/*")
             try {
                 val code = connection.responseCode

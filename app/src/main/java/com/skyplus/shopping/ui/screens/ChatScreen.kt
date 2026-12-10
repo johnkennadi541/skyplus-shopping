@@ -693,13 +693,15 @@ fun ChatScreen(
         var videoUri by remember(ref) { mutableStateOf<android.net.Uri?>(null) }
         var videoHeaders by remember(ref) { mutableStateOf<Map<String, String>>(emptyMap()) }
         LaunchedEffect(ref) {
-            val resolved = com.skyplus.shopping.data.media.MediaAccess.absolute(ref)
-            val headers = runCatching {
-                com.skyplus.shopping.data.media.MediaAccess.headers()
+            // authorizedRequest refuses any address that is not on the configured Worker origin, and
+            // it asks for the token only after that check - so a chat row cannot name a host and
+            // collect the viewer's credential.
+            val request = runCatching {
+                com.skyplus.shopping.data.media.MediaAccess.authorizedRequest(ref)
             }.getOrNull()
-            if (resolved.isNotBlank() && headers != null) {
-                videoHeaders = headers
-                videoUri = android.net.Uri.parse(resolved)
+            if (request != null) {
+                videoHeaders = request.headers
+                videoUri = android.net.Uri.parse(request.url)
             }
         }
         androidx.compose.ui.window.Dialog(

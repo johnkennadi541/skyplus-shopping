@@ -1113,12 +1113,12 @@ class ShoppingViewModel(application: Application) : AndroidViewModel(application
      */
     fun toggleVoice(messageId: String, ref: String) {
         viewModelScope.launch {
-            val url = com.skyplus.shopping.data.media.MediaAccess.absolute(ref)
-            if (url.isBlank()) return@launch
-            val headers = runCatching {
-                com.skyplus.shopping.data.media.MediaAccess.headers()
+            // One call, so the address and the token can never come from different places. It
+            // refuses anything that is not on the configured Worker origin.
+            val request = runCatching {
+                com.skyplus.shopping.data.media.MediaAccess.authorizedRequest(ref)
             }.getOrNull() ?: return@launch
-            voicePlayer.toggle(messageId, url, headers)
+            voicePlayer.toggle(messageId, request.url, request.headers)
         }
     }
 
