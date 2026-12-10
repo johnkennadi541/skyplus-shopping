@@ -176,7 +176,7 @@ fun ProfileScreen(
         // is visited once a month costs a permanent slot on every screen.
         Column(
             modifier = Modifier.padding(SkySpacing.lg),
-            verticalArrangement = Arrangement.spacedBy(SkySpacing.md)
+            verticalArrangement = Arrangement.spacedBy(SkySpacing.sm)
         ) {
             Text(
                 text = stringResource(R.string.settings_title),
@@ -201,6 +201,8 @@ fun ProfileScreen(
                     )
                 }
             }
+
+            Spacer(Modifier.height(SkySpacing.sm))
 
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -289,7 +291,7 @@ fun ProfileScreen(
 
         Column(
             modifier = Modifier.padding(SkySpacing.lg),
-            verticalArrangement = Arrangement.spacedBy(SkySpacing.sm)
+            verticalArrangement = Arrangement.spacedBy(SkySpacing.xs)
         ) {
             Text(
                 text = stringResource(R.string.household_code),
@@ -302,6 +304,7 @@ fun ProfileScreen(
                 color = MaterialTheme.colorScheme.primary
             )
             if (members.isNotEmpty()) {
+                Spacer(Modifier.height(SkySpacing.xs))
                 Text(
                     text = stringResource(R.string.members_title, members.size),
                     style = MaterialTheme.typography.labelMedium,
