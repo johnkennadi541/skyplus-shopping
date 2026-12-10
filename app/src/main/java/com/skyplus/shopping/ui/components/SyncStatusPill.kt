@@ -12,6 +12,7 @@ import androidx.compose.animation.animateContentSize
 import androidx.compose.ui.res.stringResource
 import com.skyplus.shopping.R
 import com.skyplus.shopping.ui.ShoppingUiState
+import com.skyplus.shopping.ui.skyContentSizeSpec
 import com.skyplus.shopping.ui.theme.SkySpacing
 
 /**
@@ -55,7 +56,7 @@ fun SyncStatusPill(
         color = container,
         contentColor = content,
         shape = RoundedCornerShape(50),
-        modifier = modifier.animateContentSize().clickable { onSyncNow() }
+        modifier = modifier.animateContentSize(animationSpec = skyContentSizeSpec()).clickable { onSyncNow() }
     ) {
         Text(
             text = label,

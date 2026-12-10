@@ -43,7 +43,10 @@ import com.skyplus.shopping.data.tick
 import com.skyplus.shopping.data.ChatMessage
 import com.skyplus.shopping.data.ShoppingItem
 import com.skyplus.shopping.ui.Motion
+import com.skyplus.shopping.ui.animationsEnabled
 import com.skyplus.shopping.ui.components.SyncStatusPill
+import com.skyplus.shopping.ui.skyFadeSpec
+import com.skyplus.shopping.ui.skyPlacementSpec
 import com.skyplus.shopping.ui.formatQuantity
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
@@ -250,9 +253,12 @@ fun ChatScreen(
         }
     }
 
+    // Captured here rather than inside the effect: `animationsEnabled` is a composable read.
+    val scrollInstantly = !animationsEnabled()
     LaunchedEffect(state.chatMessages.size) {
         if (state.chatMessages.isNotEmpty()) {
-            listState.animateScrollToItem(state.chatMessages.size - 1)
+            val newest = state.chatMessages.size - 1
+            if (scrollInstantly) listState.scrollToItem(newest) else listState.animateScrollToItem(newest)
         }
     }
 
@@ -300,6 +306,10 @@ fun ChatScreen(
             } else {
                 val ordered = state.chatMessages
                 itemsIndexed(ordered, key = { _, m -> m.id }) { index, message ->
+                    // Token-driven list motion. Material's default spring here ignored the system
+                    // "remove animations" setting, so a reduced-motion user still got a bouncy list.
+                    val itemFade = skyFadeSpec()
+                    val itemPlacement = skyPlacementSpec()
                     val previous = ordered.getOrNull(index - 1)
                     // A date divider whenever the day changes, so a long conversation has a spine.
                     if (previous == null || !sameDay(previous.createdAt, message.createdAt)) {
@@ -321,7 +331,11 @@ fun ChatScreen(
                         showSender = previous == null ||
                             previous.senderName != message.senderName ||
                             !sameDay(previous.createdAt, message.createdAt),
-                        modifier = Modifier.animateItem(),
+                        modifier = Modifier.animateItem(
+                            fadeInSpec = itemFade,
+                            placementSpec = itemPlacement,
+                            fadeOutSpec = itemFade,
+                        ),
                         onRetry = { onRetryMessage(message) },
                         onLongPress = { actionTarget = message },
                         onOpenMedia = {

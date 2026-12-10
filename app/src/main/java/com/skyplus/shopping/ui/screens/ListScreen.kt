@@ -45,6 +45,9 @@ import com.skyplus.shopping.ui.Motion
 import com.skyplus.shopping.ui.categoryLabel
 import com.skyplus.shopping.ui.categoryLabelRes
 import com.skyplus.shopping.ui.motionDuration
+import com.skyplus.shopping.ui.skyContentSizeSpec
+import com.skyplus.shopping.ui.skyFadeSpec
+import com.skyplus.shopping.ui.skyPlacementSpec
 import com.skyplus.shopping.ui.formatQuantity
 import com.skyplus.shopping.ui.priorityLabelRes
 import com.skyplus.shopping.ui.unitLabelRes
@@ -306,9 +309,17 @@ fun ListScreen(
             }
         } else {
             items(visible, key = { it.id }) { item ->
+                // Token-driven list motion: the bare `animateItem()` used Material's default spring,
+                // which ignored the system "remove animations" setting.
+                val itemFade = skyFadeSpec()
+                val itemPlacement = skyPlacementSpec()
                 ShoppingItemRow(
                     item = item,
-                    modifier = Modifier.animateItem(),
+                    modifier = Modifier.animateItem(
+                        fadeInSpec = itemFade,
+                        placementSpec = itemPlacement,
+                        fadeOutSpec = itemFade,
+                    ),
                     onToggle = { onToggle(item) },
                     onEdit = { onEdit(item) },
                     onDelete = { itemToDelete = item },
@@ -768,7 +779,7 @@ private fun CompactPill(
     content: Color,
     onClick: (() -> Unit)? = null
 ) {
-    val baseModifier = Modifier.animateContentSize()
+    val baseModifier = Modifier.animateContentSize(animationSpec = skyContentSizeSpec())
     Surface(
         color = container,
         contentColor = content,

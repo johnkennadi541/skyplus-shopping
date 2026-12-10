@@ -30,6 +30,7 @@ import com.skyplus.shopping.data.HouseholdMember
 import com.skyplus.shopping.data.Plan
 import com.skyplus.shopping.data.PlanOption
 import com.skyplus.shopping.data.PlanVote
+import com.skyplus.shopping.ui.skyContentSizeSpec
 import com.skyplus.shopping.ui.theme.SkySpacing
 
 /**
@@ -82,7 +83,7 @@ fun PlansScreen(
             val planVotes = votes.filter { it.planId == plan.id }
             val myVote = planVotes.firstOrNull { it.memberKey == myMemberKey }
 
-            Card(modifier = Modifier.fillMaxWidth().animateContentSize()) {
+            Card(modifier = Modifier.fillMaxWidth().animateContentSize(animationSpec = skyContentSizeSpec())) {
                 Column(
                     modifier = Modifier.padding(SkySpacing.lg),
                     verticalArrangement = Arrangement.spacedBy(SkySpacing.sm),

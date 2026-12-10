@@ -28,6 +28,7 @@ import androidx.compose.ui.unit.dp
 import com.skyplus.shopping.R
 import com.skyplus.shopping.data.HouseholdMember
 import com.skyplus.shopping.data.SplitCalculator
+import com.skyplus.shopping.ui.skyContentSizeSpec
 import com.skyplus.shopping.ui.theme.SkySpacing
 
 /**
@@ -72,7 +73,7 @@ fun ExpenseDialog(
             Column(
                 modifier = Modifier
                     .verticalScroll(rememberScrollState())
-                    .animateContentSize(),
+                    .animateContentSize(animationSpec = skyContentSizeSpec()),
                 verticalArrangement = Arrangement.spacedBy(SkySpacing.sm),
             ) {
                 OutlinedTextField(
