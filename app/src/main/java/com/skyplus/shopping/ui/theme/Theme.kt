@@ -86,6 +86,29 @@ fun skyRaisedSurface(): Color =
     }
 
 /**
+ * Which branch [skyCardSurface] takes. Split out as a pure function so a JVM test can assert both
+ * themes without a Compose runtime, the same way [com.skyplus.shopping.ui.motionDurationOrZero]
+ * carries the motion decision.
+ */
+internal fun skyCardSurfaceFor(isDark: Boolean): Color =
+    if (isDark) SkySurfaceRaisedDark else SkySurfaceVariantLight
+
+/**
+ * The surface a card sits on, for whichever theme is active.
+ *
+ * [skyRaisedSurface] is the wrong value for a card in light: it is `#FFFFFF`, the same as the page
+ * surface, so a card painted with it loses its edge against the `#F8FAFC` background - 1.05:1, which
+ * is invisible. A card needs the grey step (`#E2E8F0`) in light and the raised step (`#243043`) in
+ * dark, and no single existing accessor returns that pair. Hence this one.
+ *
+ * `skyRaisedSurface()` is deliberately left alone: it is used for sheets and fields, where a white
+ * fill on a white page is the intended look.
+ */
+@Composable
+fun skyCardSurface(): Color =
+    skyCardSurfaceFor(MaterialTheme.colorScheme.surface.luminance() < 0.5f)
+
+/**
  * The focus ring for a field that is being edited. Never used at rest: a border that is always
  * drawn is decoration, and this app draws none.
  */

@@ -25,7 +25,7 @@ import com.skyplus.shopping.BuildConfig
 import com.skyplus.shopping.R
 import com.skyplus.shopping.ui.ShoppingUiState
 import com.skyplus.shopping.ui.theme.SkySpacing
-import com.skyplus.shopping.ui.theme.skyRaisedSurface
+import com.skyplus.shopping.ui.theme.skyCardSurface
 
 @Composable
 fun ProfileScreen(
@@ -447,7 +447,7 @@ fun ProfileScreen(
             Card(
                 modifier = Modifier.fillMaxWidth(),
                 colors = CardDefaults.cardColors(
-                    containerColor = skyRaisedSurface()
+                    containerColor = skyCardSurface()
                 )
             ) {
                 Column(
