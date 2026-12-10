@@ -176,7 +176,7 @@ fun ProfileScreen(
         // is visited once a month costs a permanent slot on every screen.
         Column(
             modifier = Modifier.padding(SkySpacing.lg),
-            verticalArrangement = Arrangement.spacedBy(SkySpacing.sm)
+            verticalArrangement = Arrangement.spacedBy(SkySpacing.md)
         ) {
             Text(
                 text = stringResource(R.string.settings_title),
@@ -202,8 +202,6 @@ fun ProfileScreen(
                 }
             }
 
-            HorizontalDivider()
-
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -222,8 +220,6 @@ fun ProfileScreen(
                 }
                 Switch(checked = biometricLock, onCheckedChange = onBiometricLockChange)
             }
-
-            HorizontalDivider()
 
             Text(
                 text = stringResource(R.string.settings_sound),
@@ -293,7 +289,7 @@ fun ProfileScreen(
 
         Column(
             modifier = Modifier.padding(SkySpacing.lg),
-            verticalArrangement = Arrangement.spacedBy(SkySpacing.xs)
+            verticalArrangement = Arrangement.spacedBy(SkySpacing.sm)
         ) {
             Text(
                 text = stringResource(R.string.household_code),
@@ -306,7 +302,6 @@ fun ProfileScreen(
                 color = MaterialTheme.colorScheme.primary
             )
             if (members.isNotEmpty()) {
-                HorizontalDivider()
                 Text(
                     text = stringResource(R.string.members_title, members.size),
                     style = MaterialTheme.typography.labelMedium,
