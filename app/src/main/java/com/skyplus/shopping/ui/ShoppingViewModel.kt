@@ -1101,7 +1101,8 @@ class ShoppingViewModel(application: Application) : AndroidViewModel(application
     // ---- voice notes ----
 
     private val recorder = VoiceRecorder(appContext)
-    val voicePlayer = VoicePlayer(viewModelScope)
+    // The application context, not an Activity: the player must not keep a screen alive.
+    val voicePlayer = VoicePlayer(appContext, viewModelScope)
 
     /**
      * Plays or pauses a voice note.

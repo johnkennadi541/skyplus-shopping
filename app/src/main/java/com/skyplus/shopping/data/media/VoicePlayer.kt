@@ -1,6 +1,8 @@
 package com.skyplus.shopping.data.media
 
+import android.content.Context
 import android.media.MediaPlayer
+import android.net.Uri
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -15,7 +17,7 @@ import kotlinx.coroutines.launch
  * One player for the whole screen on purpose: two clips playing over each other is the kind of thing
  * that happens when each bubble owns a player, and the fix afterwards is always a singleton.
  */
-class VoicePlayer(private val scope: CoroutineScope) {
+class VoicePlayer(private val context: Context, private val scope: CoroutineScope) {
 
     data class State(
         /** The message id currently loaded, or null. */
@@ -59,8 +61,11 @@ class VoicePlayer(private val scope: CoroutineScope) {
 
     /**
      * @param headers sent with the request. Media is private now, so a voice note is only playable
-     *   with the listener's ID token attached; `MediaPlayer.setDataSource(url, headers)` is the one
-     *   API that can do that without copying the file to disk first.
+     *   with the listener's ID token attached. `MediaPlayer.setDataSource(Context, Uri, headers)` is
+     *   the overload that carries them; the plain `setDataSource(String)` sends none.
+     *
+     *   [context] must be the application context. It is only used to open the stream, but a
+     *   player that outlives the screen would hold an Activity alive if it kept one.
      */
     private fun play(messageId: String, url: String, headers: Map<String, String>) {
         release()
@@ -69,7 +74,7 @@ class VoicePlayer(private val scope: CoroutineScope) {
         state.value = State(messageId = messageId, isPlaying = false)
 
         runCatching {
-            if (headers.isEmpty()) created.setDataSource(url) else created.setDataSource(url, headers)
+            created.setDataSource(context, Uri.parse(url), headers)
             created.setOnPreparedListener {
                 it.start()
                 state.value = state.value.copy(
