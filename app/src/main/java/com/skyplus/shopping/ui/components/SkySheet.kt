@@ -13,7 +13,9 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.TextStyle
 import com.skyplus.shopping.ui.theme.SkySpacing
 import com.skyplus.shopping.ui.theme.skyRaisedSurface
 
@@ -30,6 +32,11 @@ import com.skyplus.shopping.ui.theme.skyRaisedSurface
  *
  * @param title the sheet's heading; the content follows underneath
  * @param onDismissRequest called on scrim tap, drag-down and back
+ * @param containerColor the sheet's fill. Defaults to the raised theme surface; the chat passes its
+ *   own composer colour so the sheet belongs to the conversation it opened from.
+ * @param contentColor the colour of the content inside
+ * @param titleColor and @param titleStyle exist for the same reason: the chat's sheet heading is a
+ *   small muted label, not a section title, and forcing the default would visibly enlarge it.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -37,6 +44,10 @@ fun SkySheet(
     title: String,
     onDismissRequest: () -> Unit,
     modifier: Modifier = Modifier,
+    containerColor: Color = skyRaisedSurface(),
+    contentColor: Color = MaterialTheme.colorScheme.onSurface,
+    titleColor: Color = MaterialTheme.colorScheme.onSurface,
+    titleStyle: TextStyle = MaterialTheme.typography.titleMedium,
     testTag: String = "sky_sheet",
     content: @Composable ColumnScope.() -> Unit,
 ) {
@@ -45,8 +56,8 @@ fun SkySheet(
         onDismissRequest = onDismissRequest,
         modifier = modifier.testTag(testTag),
         sheetState = sheetState,
-        containerColor = skyRaisedSurface(),
-        contentColor = MaterialTheme.colorScheme.onSurface,
+        containerColor = containerColor,
+        contentColor = contentColor,
         dragHandle = { BottomSheetDefaults.DragHandle() },
     ) {
         Column(
@@ -58,8 +69,8 @@ fun SkySheet(
         ) {
             Text(
                 text = title,
-                style = MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.colorScheme.onSurface,
+                style = titleStyle,
+                color = titleColor,
             )
             content()
         }

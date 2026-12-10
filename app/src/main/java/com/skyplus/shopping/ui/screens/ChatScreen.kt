@@ -10,7 +10,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -44,6 +43,11 @@ import com.skyplus.shopping.data.ChatMessage
 import com.skyplus.shopping.data.ShoppingItem
 import com.skyplus.shopping.ui.Motion
 import com.skyplus.shopping.ui.animationsEnabled
+import com.skyplus.shopping.ui.components.SkyBubble
+import com.skyplus.shopping.ui.components.SkyBubbleSide
+import com.skyplus.shopping.ui.components.SkyField
+import com.skyplus.shopping.ui.components.SkyRow
+import com.skyplus.shopping.ui.components.SkySheet
 import com.skyplus.shopping.ui.components.SyncStatusPill
 import com.skyplus.shopping.ui.skyFadeSpec
 import com.skyplus.shopping.ui.skyPlacementSpec
@@ -485,25 +489,28 @@ fun ChatScreen(
                         tint = com.skyplus.shopping.ui.theme.ChatColors.Muted
                     )
                 }
-                OutlinedTextField(
+                SkyField(
                     value = input,
                     onValueChange = { input = it.take(300) },
-                    placeholder = {
-                        Text(
-                            stringResource(R.string.chat_hint),
-                            color = com.skyplus.shopping.ui.theme.ChatColors.Muted
-                        )
-                    },
+                    // No label: the hint sits inside the field, as it does today.
+                    label = null,
+                    placeholder = stringResource(R.string.chat_hint),
+                    singleLine = false,
                     maxLines = 4,
                     shape = MaterialTheme.shapes.extraLarge,
-                    colors = androidx.compose.material3.OutlinedTextFieldDefaults.colors(
+                    testTag = "chat_composer",
+                    // No focus ring in the conversation: the composer's own colour is the affordance.
+                    focusBorderColor = androidx.compose.ui.graphics.Color.Transparent,
+                    colors = androidx.compose.material3.TextFieldDefaults.colors(
                         focusedContainerColor = com.skyplus.shopping.ui.theme.ChatColors.ComposerField,
                         unfocusedContainerColor = com.skyplus.shopping.ui.theme.ChatColors.ComposerField,
                         focusedTextColor = com.skyplus.shopping.ui.theme.ChatColors.OnCanvas,
                         unfocusedTextColor = com.skyplus.shopping.ui.theme.ChatColors.OnCanvas,
-                        focusedBorderColor = androidx.compose.ui.graphics.Color.Transparent,
-                        unfocusedBorderColor = androidx.compose.ui.graphics.Color.Transparent,
-                        cursorColor = com.skyplus.shopping.ui.theme.ChatColors.Accent
+                        focusedPlaceholderColor = com.skyplus.shopping.ui.theme.ChatColors.Muted,
+                        unfocusedPlaceholderColor = com.skyplus.shopping.ui.theme.ChatColors.Muted,
+                        cursorColor = com.skyplus.shopping.ui.theme.ChatColors.Accent,
+                        focusedIndicatorColor = androidx.compose.ui.graphics.Color.Transparent,
+                        unfocusedIndicatorColor = androidx.compose.ui.graphics.Color.Transparent,
                     ),
                     modifier = Modifier
                         .weight(1f)
@@ -572,18 +579,15 @@ fun ChatScreen(
         // A bottom sheet, not a centred dialog. The brief was explicit, and it is also right: the
         // thumb is already at the bottom of the screen, and a sheet that slides up from there is
         // one gesture instead of a reach.
-        ModalBottomSheet(
+        SkySheet(
+            title = stringResource(R.string.chat_attach_title),
             onDismissRequest = { showAttachDialog = false },
             containerColor = com.skyplus.shopping.ui.theme.ChatColors.ComposerBar,
-            contentColor = com.skyplus.shopping.ui.theme.ChatColors.OnCanvas
+            contentColor = com.skyplus.shopping.ui.theme.ChatColors.OnCanvas,
+            titleColor = com.skyplus.shopping.ui.theme.ChatColors.Muted,
+            titleStyle = MaterialTheme.typography.titleSmall,
+            testTag = "chat_attach_sheet",
         ) {
-            Column(modifier = Modifier.padding(bottom = SkySpacing.lg)) {
-                Text(
-                    text = stringResource(R.string.chat_attach_title),
-                    style = MaterialTheme.typography.titleSmall,
-                    color = com.skyplus.shopping.ui.theme.ChatColors.Muted,
-                    modifier = Modifier.padding(horizontal = SkySpacing.lg, vertical = SkySpacing.sm)
-                )
 
                 AttachRow(
                     label = stringResource(R.string.chat_send_photo),
@@ -693,7 +697,6 @@ fun ChatScreen(
                         }
                     }
                 }
-            }
         }
     }
 
@@ -755,38 +758,44 @@ fun ChatScreen(
     }
 
     actionTarget?.let { message ->
-        AlertDialog(
+        SkySheet(
+            title = message.text,
             onDismissRequest = { actionTarget = null },
-            title = { Text(message.text) },
-            text = null,
-            confirmButton = {
-                TextButton(onClick = {
+            testTag = "chat_message_actions",
+        ) {
+            SkyRow(
+                title = stringResource(R.string.chat_convert_item),
+                onClick = {
                     onConvert(message)
                     convertedNotice = message.text
                     actionTarget = null
-                }) { Text(stringResource(R.string.chat_convert_item)) }
-            },
-            dismissButton = {
-                Row {
-                    // Copy first: it is the harmless action, and the one people reach for when a
-                    // message contains an address or a price they need elsewhere.
-                    TextButton(onClick = {
-                        val clipboard =
-                            context.getSystemService(android.content.Context.CLIPBOARD_SERVICE)
-                                as android.content.ClipboardManager
-                        clipboard.setPrimaryClip(
-                            android.content.ClipData.newPlainText("message", message.text)
-                        )
-                        actionTarget = null
-                    }) { Text(stringResource(R.string.chat_copy)) }
-
-                    TextButton(onClick = {
-                        onDelete(message)
-                        actionTarget = null
-                    }) { Text(stringResource(R.string.chat_delete)) }
-                }
-            }
-        )
+                },
+                testTag = "chat_action_convert",
+            )
+            // Copy second: it is the harmless action, and the one people reach for when a message
+            // contains an address or a price they need elsewhere.
+            SkyRow(
+                title = stringResource(R.string.chat_copy),
+                onClick = {
+                    val clipboard =
+                        context.getSystemService(android.content.Context.CLIPBOARD_SERVICE)
+                            as android.content.ClipboardManager
+                    clipboard.setPrimaryClip(
+                        android.content.ClipData.newPlainText("message", message.text)
+                    )
+                    actionTarget = null
+                },
+                testTag = "chat_action_copy",
+            )
+            SkyRow(
+                title = stringResource(R.string.chat_delete),
+                onClick = {
+                    onDelete(message)
+                    actionTarget = null
+                },
+                testTag = "chat_action_delete",
+            )
+        }
     }
 }
 
@@ -816,21 +825,21 @@ private fun MessageBubble(
         val isMedia = isPhoto ||
             message.mediaType == com.skyplus.shopping.data.media.MediaType.VIDEO
 
-        Card(
-            modifier = modifier
-                .widthIn(max = 300.dp)
-                .combinedClickable(onClick = {}, onLongClick = onLongPress),
-            colors = CardDefaults.cardColors(
-                // The chat has its own palette: a dark canvas makes photos look like photos, and
-                // every pair here was checked for contrast rather than picked by eye.
-                containerColor = when {
-                    isMedia -> com.skyplus.shopping.ui.theme.ChatColors.Incoming
-                    isMine -> com.skyplus.shopping.ui.theme.ChatColors.Outgoing
-                    else -> com.skyplus.shopping.ui.theme.ChatColors.Incoming
-                },
-                contentColor = if (isMine) com.skyplus.shopping.ui.theme.ChatColors.OnOutgoing
-                else com.skyplus.shopping.ui.theme.ChatColors.OnIncoming
-            )
+        SkyBubble(
+            side = if (isMine) SkyBubbleSide.Mine else SkyBubbleSide.Theirs,
+            modifier = modifier.widthIn(max = 300.dp),
+            // The chat has its own palette: a dark canvas makes photos look like photos, and every
+            // pair here was checked for contrast rather than picked by eye.
+            containerColor = when {
+                isMedia -> com.skyplus.shopping.ui.theme.ChatColors.Incoming
+                isMine -> com.skyplus.shopping.ui.theme.ChatColors.Outgoing
+                else -> com.skyplus.shopping.ui.theme.ChatColors.Incoming
+            },
+            contentColor = if (isMine) com.skyplus.shopping.ui.theme.ChatColors.OnOutgoing
+            else com.skyplus.shopping.ui.theme.ChatColors.OnIncoming,
+            onLongClick = onLongPress,
+            // The bubble pads its own content: a photo must stay edge to edge.
+            contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp),
         ) {
             Column(
                 modifier = Modifier.padding(
@@ -1229,32 +1238,22 @@ private fun AttachRow(
     @androidx.annotation.DrawableRes icon: Int,
     onClick: () -> Unit,
 ) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable(onClick = onClick)
-            .padding(horizontal = SkySpacing.lg, vertical = SkySpacing.sm),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(SkySpacing.md)
-    ) {
-        Icon(
-            painter = androidx.compose.ui.res.painterResource(icon),
-            contentDescription = null,
-            tint = com.skyplus.shopping.ui.theme.ChatColors.Accent
-        )
-        Column {
-            Text(
-                text = label,
-                style = MaterialTheme.typography.bodyLarge,
-                color = com.skyplus.shopping.ui.theme.ChatColors.OnCanvas
+    SkyRow(
+        title = label,
+        supporting = hint,
+        leading = {
+            Icon(
+                painter = androidx.compose.ui.res.painterResource(icon),
+                contentDescription = null,
+                tint = com.skyplus.shopping.ui.theme.ChatColors.Accent
             )
-            Text(
-                text = hint,
-                style = MaterialTheme.typography.labelSmall,
-                color = com.skyplus.shopping.ui.theme.ChatColors.Muted
-            )
-        }
-    }
+        },
+        onClick = onClick,
+        titleColor = com.skyplus.shopping.ui.theme.ChatColors.OnCanvas,
+        supportingColor = com.skyplus.shopping.ui.theme.ChatColors.Muted,
+        supportingStyle = MaterialTheme.typography.labelSmall,
+        testTag = "chat_attach_row",
+    )
 }
 
 /**

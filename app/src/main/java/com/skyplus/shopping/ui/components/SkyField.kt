@@ -8,16 +8,36 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
+import androidx.compose.material3.TextFieldColors
 import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import com.skyplus.shopping.ui.theme.skyFocusOutline
 import com.skyplus.shopping.ui.theme.skyRaisedSurface
+
+/**
+ * The default colour set: a raised fill with no visible indicator, because the focus border drawn by
+ * [SkyField] is the only line. Chat passes its own [TextFieldColors] so the composer keeps its
+ * palette exactly.
+ */
+@Composable
+fun skyFieldColors(): TextFieldColors = TextFieldDefaults.colors(
+    focusedContainerColor = skyRaisedSurface(),
+    unfocusedContainerColor = skyRaisedSurface(),
+    disabledContainerColor = skyRaisedSurface(),
+    errorContainerColor = skyRaisedSurface(),
+    // The Material indicator is hidden on purpose: the focus border above is the only line.
+    focusedIndicatorColor = Color.Transparent,
+    unfocusedIndicatorColor = Color.Transparent,
+    disabledIndicatorColor = Color.Transparent,
+    errorIndicatorColor = Color.Transparent,
+)
 
 /**
  * A text field with no border at rest.
@@ -37,17 +57,23 @@ import com.skyplus.shopping.ui.theme.skyRaisedSurface
 fun SkyField(
     value: String,
     onValueChange: (String) -> Unit,
-    label: String,
+    label: String? = null,
     modifier: Modifier = Modifier,
+    placeholder: String? = null,
     singleLine: Boolean = true,
+    /** Only used when [singleLine] is false. A chat composer needs room for four lines. */
+    maxLines: Int = 1,
+    /** The field's corner radius. The chat composer is pill-shaped, not the default 10 dp. */
+    shape: Shape = MaterialTheme.shapes.small,
     enabled: Boolean = true,
     isError: Boolean = false,
     keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
     testTag: String = "sky_field",
+    colors: TextFieldColors = skyFieldColors(),
+    focusBorderColor: Color = skyFocusOutline(),
 ) {
     val interactionSource = remember { MutableInteractionSource() }
     val focused by interactionSource.collectIsFocusedAsState()
-    val shape = MaterialTheme.shapes.small
 
     TextField(
         value = value,
@@ -56,27 +82,19 @@ fun SkyField(
             .fillMaxWidth()
             .border(
                 width = if (focused) 1.dp else 0.dp,
-                color = if (focused) skyFocusOutline() else Color.Transparent,
+                color = if (focused) focusBorderColor else Color.Transparent,
                 shape = shape,
             )
             .testTag(testTag),
         enabled = enabled,
         singleLine = singleLine,
+        maxLines = if (singleLine) 1 else maxLines,
         isError = isError,
-        label = { Text(text = label) },
+        label = if (label == null) null else { { Text(text = label) } },
+        placeholder = if (placeholder == null) null else { { Text(text = placeholder) } },
         shape = shape,
         keyboardOptions = keyboardOptions,
         interactionSource = interactionSource,
-        colors = TextFieldDefaults.colors(
-            focusedContainerColor = skyRaisedSurface(),
-            unfocusedContainerColor = skyRaisedSurface(),
-            disabledContainerColor = skyRaisedSurface(),
-            errorContainerColor = skyRaisedSurface(),
-            // The Material indicator is hidden on purpose: the focus border above is the only line.
-            focusedIndicatorColor = Color.Transparent,
-            unfocusedIndicatorColor = Color.Transparent,
-            disabledIndicatorColor = Color.Transparent,
-            errorIndicatorColor = Color.Transparent,
-        ),
+        colors = colors,
     )
 }

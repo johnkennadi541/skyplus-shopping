@@ -1,7 +1,9 @@
 package com.skyplus.shopping.ui.components
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -41,6 +43,10 @@ enum class SkyBubbleSide {
  * @param contentColor the colour of everything inside
  * @param shape overridable for the rare case where a bubble is not a bubble (e.g. a full-bleed photo)
  * @param onClick when non-null the whole bubble is tappable; when null nothing is clickable
+ * @param onLongClick when non-null the bubble also answers a long press. A chat bubble needs this
+ *   for its action menu, and losing it would be a functional regression rather than a visual one.
+ * @param contentPadding the inner padding. The chat passes zero and pads its own content, because a
+ *   photo bubble must stay edge to edge.
  * @param testTag a stable tag for UI tests
  */
 @Composable
@@ -51,24 +57,31 @@ fun SkyBubble(
     contentColor: Color = MaterialTheme.colorScheme.onSurface,
     shape: Shape = if (side == SkyBubbleSide.Mine) SkyBubbleShapes.mine else SkyBubbleShapes.theirs,
     onClick: (() -> Unit)? = null,
+    onLongClick: (() -> Unit)? = null,
+    contentPadding: PaddingValues = PaddingValues(
+        horizontal = SkySpacing.md,
+        vertical = SkySpacing.bubble,
+    ),
     testTag: String = "sky_bubble",
     content: @Composable () -> Unit,
 ) {
-    val clickable = if (onClick == null) Modifier else Modifier.clickable(onClick = onClick)
+    val interaction = when {
+        onLongClick != null -> Modifier.combinedClickable(
+            onClick = onClick ?: {},
+            onLongClick = onLongClick,
+        )
+        onClick != null -> Modifier.clickable(onClick = onClick)
+        else -> Modifier
+    }
     Surface(
         modifier = modifier
-            .then(clickable)
+            .then(interaction)
             .testTag(testTag),
         shape = shape,
         color = containerColor,
         contentColor = contentColor,
     ) {
-        Box(
-            modifier = Modifier.padding(
-                horizontal = SkySpacing.md,
-                vertical = SkySpacing.bubble,
-            )
-        ) {
+        Box(modifier = Modifier.padding(contentPadding)) {
             content()
         }
     }

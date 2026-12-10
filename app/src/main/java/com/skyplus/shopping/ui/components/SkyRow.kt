@@ -13,6 +13,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.skyplus.shopping.ui.theme.SkySpacing
@@ -35,6 +36,10 @@ import com.skyplus.shopping.ui.theme.SkyTabularNumbers
  * @param leading a slot before the title, for a checkbox or a thumbnail
  * @param trailing a slot after the value, for a chevron or a menu
  * @param onClick when non-null the row is tappable; when null nothing is clickable
+ * @param titleColor and @param supportingColor are typed overrides for the two text colours. The chat
+ *   passes its own palette; every other caller keeps the theme defaults.
+ * @param supportingStyle lets the chat keep its hint at caption size instead of the default body
+ *   size, so adopting the component does not silently enlarge secondary text.
  */
 @Composable
 fun SkyRow(
@@ -45,6 +50,9 @@ fun SkyRow(
     leading: (@Composable () -> Unit)? = null,
     trailing: (@Composable () -> Unit)? = null,
     onClick: (() -> Unit)? = null,
+    titleColor: Color = MaterialTheme.colorScheme.onSurface,
+    supportingColor: Color = MaterialTheme.colorScheme.onSurfaceVariant,
+    supportingStyle: TextStyle = MaterialTheme.typography.bodySmall,
     testTag: String = "sky_row",
 ) {
     val base = Modifier
@@ -63,15 +71,15 @@ fun SkyRow(
             Text(
                 text = title,
                 style = MaterialTheme.typography.bodyLarge,
-                color = MaterialTheme.colorScheme.onSurface,
+                color = titleColor,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
             if (supporting != null) {
                 Text(
                     text = supporting,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    style = supportingStyle,
+                    color = supportingColor,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
