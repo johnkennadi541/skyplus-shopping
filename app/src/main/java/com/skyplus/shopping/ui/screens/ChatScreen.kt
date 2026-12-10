@@ -285,8 +285,6 @@ fun ChatScreen(
             }
         }
 
-        HorizontalDivider()
-
         LazyColumn(
             state = listState,
             modifier = Modifier
@@ -355,8 +353,6 @@ fun ChatScreen(
                 }
             }
         }
-
-        HorizontalDivider()
 
         Column(
             modifier = Modifier
@@ -648,11 +644,6 @@ fun ChatScreen(
                         }
                     }
                 }
-
-                HorizontalDivider(
-                    modifier = Modifier.padding(vertical = SkySpacing.sm),
-                    color = com.skyplus.shopping.ui.theme.ChatColors.ComposerField
-                )
 
                 Text(
                     text = stringResource(R.string.chat_attach_item),
