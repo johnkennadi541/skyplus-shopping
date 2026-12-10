@@ -18,6 +18,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextAlign
 import com.skyplus.shopping.R
 import com.skyplus.shopping.data.Expense
 import com.skyplus.shopping.data.HouseholdMember
@@ -70,13 +71,16 @@ fun BalancesScreen(
         }
 
         if (settlements.isEmpty()) {
-            Card(modifier = Modifier.fillMaxWidth()) {
-                Text(
-                    text = stringResource(R.string.balances_all_settled),
-                    style = MaterialTheme.typography.bodyMedium,
-                    modifier = Modifier.padding(SkySpacing.lg),
-                )
-            }
+            // No card. "Everyone is settled up." is one sentence, and a panel for a sentence makes
+            // the success state shout. Plain centred text, on the page.
+            Text(
+                text = stringResource(R.string.balances_all_settled),
+                style = MaterialTheme.typography.bodyMedium,
+                textAlign = TextAlign.Center,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(SkySpacing.lg),
+            )
         } else {
             Card(modifier = Modifier.fillMaxWidth()) {
                 Column(

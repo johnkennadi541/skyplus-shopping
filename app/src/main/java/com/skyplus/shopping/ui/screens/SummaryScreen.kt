@@ -3,6 +3,8 @@ package com.skyplus.shopping.ui.screens
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.KeyboardArrowRight
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -15,6 +17,7 @@ import com.skyplus.shopping.ui.ShoppingUiState
 import com.skyplus.shopping.ui.asRupees
 import com.skyplus.shopping.ui.categoryLabel
 import com.skyplus.shopping.ui.categoryLabelRes
+import com.skyplus.shopping.ui.components.SkyRow
 import com.skyplus.shopping.ui.theme.SkySpacing
 
 @Composable
@@ -39,10 +42,22 @@ fun SummaryScreen(
         )
 
         // The ledger lives one tap from the spend figures, because "who owes whom" is the question
-        // people ask straight after looking at what the month cost.
-        OutlinedButton(onClick = onOpenBalances, modifier = Modifier.fillMaxWidth()) {
-            Text(stringResource(R.string.balances_title))
-        }
+        // people ask straight after looking at what the month cost. A row, not an outlined button:
+        // a border around the most ordinary move on the screen makes navigation look like a decision.
+        SkyRow(
+            title = stringResource(R.string.summary_balances_title),
+            supporting = stringResource(R.string.balances_title),
+            trailing = {
+                // Decorative: the row's own label already says where it goes, so the chevron must
+                // not add a second announcement to TalkBack.
+                Icon(
+                    imageVector = Icons.Filled.KeyboardArrowRight,
+                    contentDescription = null,
+                )
+            },
+            onClick = onOpenBalances,
+            testTag = "summary_balances_row",
+        )
 
         Card(
             modifier = Modifier.fillMaxWidth(),

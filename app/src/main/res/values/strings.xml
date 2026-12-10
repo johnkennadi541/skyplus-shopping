@@ -95,6 +95,7 @@
     <string name="summary_purchased">Bought</string>
     <string name="summary_pending">To buy</string>
     <string name="summary_by_category">By category</string>
+    <string name="summary_balances_title">Balances</string>
 
     <!-- Profile -->
     <string name="share_with_qr">Share with QR code</string>

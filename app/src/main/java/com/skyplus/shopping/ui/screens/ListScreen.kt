@@ -725,13 +725,16 @@ private fun StepperButton(
 
 @Composable
 private fun EmptyHint(text: String) {
-    Card(modifier = Modifier.fillMaxWidth()) {
-        Text(
-            text = text,
-            style = MaterialTheme.typography.bodyMedium,
-            modifier = Modifier.padding(SkySpacing.xl)
-        )
-    }
+    // No card: a panel around one sentence gives an empty list the weight of a panel, and nothing
+    // is being contained. Centred and quiet, sitting on the page it belongs to.
+    Text(
+        text = text,
+        style = MaterialTheme.typography.bodyMedium,
+        textAlign = TextAlign.Center,
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(SkySpacing.xl),
+    )
 }
 
 @Composable
