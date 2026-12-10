@@ -8,7 +8,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 
-private val LightScheme = lightColorScheme(
+// Internal rather than private: the surface-role regression tests in ThemeContrastTest assert the
+// five container roles directly, and a file-private scheme cannot be reached from another file.
+internal val LightScheme = lightColorScheme(
     primary = SkyIndigo,
     onPrimary = Color.White,
     primaryContainer = SkyIndigo,
@@ -26,11 +28,24 @@ private val LightScheme = lightColorScheme(
     surfaceVariant = SkySurfaceVariantLight,
     onSurfaceVariant = SkyMutedLight,
     outline = SkyOutlineLight,
+    // The five surface-container roles are otherwise left at the Material 3 baseline - a purple-tinted
+    // set (#F3EDF7, #ECE6F0, #E6E0E9, ...) that belongs to no SKYPLUS token. Every dialog, the
+    // item-editor sheet, the navigation bar and the six default-filled cards are painted from these
+    // roles, so leaving them unset kept those surfaces off-palette and put the dialog body text at
+    // 3.88:1 against its own container, below the floor this theme is meant to hold.
+    //
+    // Three roles collapse to the page tone on purpose. Giving `surfaceContainer` its own step would
+    // put the navigation-bar label at 3.86:1; the flat ladder is what keeps it at 4.55:1.
+    surfaceContainerLowest = SkySurfaceLight,
+    surfaceContainerLow = SkyBackgroundLight,
+    surfaceContainer = SkyBackgroundLight,
+    surfaceContainerHigh = SkyBackgroundLight,
+    surfaceContainerHighest = SkySurfaceVariantLight,
     error = SkyNegative,
     onError = Color.White
 )
 
-private val DarkScheme = darkColorScheme(
+internal val DarkScheme = darkColorScheme(
     primary = SkyIndigo,
     onPrimary = Color.White,
     primaryContainer = SkyIndigo,
@@ -48,6 +63,13 @@ private val DarkScheme = darkColorScheme(
     surfaceVariant = SkySurfaceDark,
     onSurfaceVariant = SkyMutedDark,
     outline = SkyOutlineDark,
+    // Same reasoning as the light scheme. `surfaceContainerHighest` is deliberately the same pair
+    // `skyCardSurface()` returns, so all nine filled cards share one colour instead of two.
+    surfaceContainerLowest = SkyBackgroundDark,
+    surfaceContainerLow = SkySurfaceDark,
+    surfaceContainer = SkySurfaceDark,
+    surfaceContainerHigh = SkySurfaceDark,
+    surfaceContainerHighest = SkySurfaceRaisedDark,
     // Light red, because this scheme's surfaces are dark: SkyNegative measures 3.03:1 here, below
     // the 4.5:1 floor. See the note on SkyNegativeDark.
     error = SkyNegativeDark,

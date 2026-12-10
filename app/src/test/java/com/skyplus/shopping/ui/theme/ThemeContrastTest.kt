@@ -163,4 +163,135 @@ class ThemeContrastTest {
         assertTrue("outgoing bubble changed", ChatColors.Outgoing == Color(0xFF005C4B))
         assertTrue("incoming bubble changed", ChatColors.Incoming == Color(0xFF202C33))
     }
+
+    // ---- The five surface-container roles --------------------------------------------------
+    //
+    // Material 3 paints dialogs, the item-editor sheet, the navigation bar, the six default-filled
+    // cards and the settings switch from these five roles. The theme never set them, so every one of
+    // those surfaces was drawn with the Material baseline - a purple-tinted set belonging to no
+    // SKYPLUS token. These tests pin the mapping and the contrast it buys.
+
+    @Test
+    fun `light surface container roles come from the palette`() {
+        assertTrue("light Lowest changed", LightScheme.surfaceContainerLowest == SkySurfaceLight)
+        assertTrue("light Low changed", LightScheme.surfaceContainerLow == SkyBackgroundLight)
+        assertTrue("light Container changed", LightScheme.surfaceContainer == SkyBackgroundLight)
+        assertTrue("light High changed", LightScheme.surfaceContainerHigh == SkyBackgroundLight)
+        assertTrue(
+            "light Highest changed",
+            LightScheme.surfaceContainerHighest == SkySurfaceVariantLight
+        )
+    }
+
+    @Test
+    fun `dark surface container roles come from the palette`() {
+        assertTrue("dark Lowest changed", DarkScheme.surfaceContainerLowest == SkyBackgroundDark)
+        assertTrue("dark Low changed", DarkScheme.surfaceContainerLow == SkySurfaceDark)
+        assertTrue("dark Container changed", DarkScheme.surfaceContainer == SkySurfaceDark)
+        assertTrue("dark High changed", DarkScheme.surfaceContainerHigh == SkySurfaceDark)
+        assertTrue(
+            "dark Highest changed",
+            DarkScheme.surfaceContainerHighest == SkySurfaceRaisedDark
+        )
+    }
+
+    @Test
+    fun `the highest container is the card surface in both themes`() {
+        // Six filled Cards take their colour from this role; three pass an explicit colour and two of
+        // those use skyCardSurface(). Pointing the role at the same pair is what makes all nine cards
+        // one colour instead of two, so the two must not drift apart.
+        assertTrue(
+            "the light card role and skyCardSurface() have diverged",
+            LightScheme.surfaceContainerHighest == skyCardSurfaceFor(isDark = false)
+        )
+        assertTrue(
+            "the dark card role and skyCardSurface() have diverged",
+            DarkScheme.surfaceContainerHighest == skyCardSurfaceFor(isDark = true)
+        )
+    }
+
+    @Test
+    fun `light container hierarchy darkens as the role rises`() {
+        val lowest = luminance(LightScheme.surfaceContainerLowest)
+        val low = luminance(LightScheme.surfaceContainerLow)
+        val container = luminance(LightScheme.surfaceContainer)
+        val high = luminance(LightScheme.surfaceContainerHigh)
+        val highest = luminance(LightScheme.surfaceContainerHighest)
+        assertTrue("Lowest must be the lightest of the five", lowest >= low)
+        assertTrue("Low must not be lighter than Lowest", low >= container)
+        assertTrue("Container must not be lighter than Low", container >= high)
+        assertTrue("High must not be lighter than Container", high >= highest)
+    }
+
+    @Test
+    fun `dark container hierarchy lightens as the role rises`() {
+        val lowest = luminance(DarkScheme.surfaceContainerLowest)
+        val low = luminance(DarkScheme.surfaceContainerLow)
+        val container = luminance(DarkScheme.surfaceContainer)
+        val high = luminance(DarkScheme.surfaceContainerHigh)
+        val highest = luminance(DarkScheme.surfaceContainerHighest)
+        assertTrue("Lowest must be the darkest of the five", lowest <= low)
+        assertTrue("Low must not be darker than Lowest", low <= container)
+        assertTrue("Container must not be darker than Low", container <= high)
+        assertTrue("High must not be darker than Container", high <= highest)
+    }
+
+    @Test
+    fun `dialog and sheet text clear the floor on the new containers`() {
+        // Before this mapping the light dialog body measured 3.88:1, the light dialog error 3.94:1,
+        // the item-sheet body 4.31:1 and the navigation label 4.14:1 against the Material baseline
+        // containers. These assertions are what record the fix, at the narrowest margin 4.55:1.
+        assertReadable(
+            "light dialog body",
+            LightScheme.onSurfaceVariant,
+            LightScheme.surfaceContainerHigh
+        )
+        assertReadable("light dialog error", LightScheme.error, LightScheme.surfaceContainerHigh)
+        assertReadable(
+            "light sheet body",
+            LightScheme.onSurfaceVariant,
+            LightScheme.surfaceContainerLow
+        )
+        assertReadable(
+            "light navigation label",
+            LightScheme.onSurfaceVariant,
+            LightScheme.surfaceContainer
+        )
+        assertReadable(
+            "dark dialog body",
+            DarkScheme.onSurfaceVariant,
+            DarkScheme.surfaceContainerHigh
+        )
+        assertReadable("dark dialog error", DarkScheme.error, DarkScheme.surfaceContainerHigh)
+        assertReadable(
+            "dark sheet body",
+            DarkScheme.onSurfaceVariant,
+            DarkScheme.surfaceContainerLow
+        )
+        assertReadable(
+            "dark navigation label",
+            DarkScheme.onSurfaceVariant,
+            DarkScheme.surfaceContainer
+        )
+    }
+
+    @Test
+    fun `card ink clears the floor on the new highest container`() {
+        assertReadable("light card ink", LightScheme.onSurface, LightScheme.surfaceContainerHighest)
+        assertReadable("dark card ink", DarkScheme.onSurface, DarkScheme.surfaceContainerHighest)
+    }
+
+    @Test
+    fun `light card muted text is still below the floor and that is known`() {
+        // Deliberately not fixed by the container mapping, and deliberately not asserted as passing.
+        // A card surface needs a fill at luminance >= 0.943 for SkyMutedLight to clear 4.5:1, and
+        // #E2E8F0 sits at 0.802 - a fill that light would have no edge against the page at all.
+        // Recorded so nobody reads this mapping as having solved card text contrast, and so that
+        // fixing it later forces this note to be rewritten rather than quietly outgrown.
+        val ratio = contrast(LightScheme.onSurfaceVariant, LightScheme.surfaceContainerHighest)
+        assertTrue(
+            "light card muted text now measures %.2f:1 - if that is intended, the known limitation in Theme.kt's surface-container comment needs updating".format(ratio),
+            ratio < bodyTextFloor
+        )
+    }
 }
