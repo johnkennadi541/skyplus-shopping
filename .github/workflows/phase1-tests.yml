@@ -25,6 +25,7 @@ on:
       - feature/gamma-p1-chat-bubble-ui
       - feature/gamma-p2-profile-cleanup
       - feature/gamma-p2-batch2-summary
+      - fix/gamma-p2-batch3-targeted-spacing
   workflow_dispatch:
 
 # Read-only. The job only checks out source and runs Gradle; it needs nothing else.
