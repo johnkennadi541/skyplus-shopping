@@ -960,11 +960,10 @@ private fun QuickReplyDock(
             CompactChip(statusOutOfStock) { onSend(statusOutOfStock, attached, true) }
 
             // A divider instead of a second heading: the group changes, the height does not.
-            Box(
-                modifier = Modifier
-                    .height(20.dp)
-                    .width(1.dp)
-                    .background(MaterialTheme.colorScheme.outlineVariant)
+            VerticalDivider(
+                modifier = Modifier.height(20.dp),
+                thickness = 1.dp,
+                color = MaterialTheme.colorScheme.outlineVariant
             )
 
             CompactChip(replyOkay, filled = true) { onSend(replyOkay, attached, false) }
