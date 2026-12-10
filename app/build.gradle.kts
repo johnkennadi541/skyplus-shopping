@@ -31,6 +31,21 @@ val mediaUploadUrl: String =
         ?: System.getenv("SKYPLUS_MEDIA_UPLOAD_URL")
         ?: ""
 
+// The Worker's origin, derived from the upload URL.
+//
+// A chat row now stores an opaque reference (`hh-4f2a/9f1c....jpg`) rather than a permanent public
+// URL, so the app has to know where to resolve it. Deriving it keeps one configuration value for
+// both directions: set the upload URL and reads follow.
+val mediaBaseUrl: String =
+    if (mediaUploadUrl.isBlank()) {
+        ""
+    } else {
+        runCatching {
+            val uri = java.net.URI(mediaUploadUrl)
+            "${uri.scheme}://${uri.authority}"
+        }.getOrDefault("")
+    }
+
 val stableKeyAlias: String = System.getenv("SKYPLUS_KEY_ALIAS") ?: "skyplus"
 val stableKeyPassword: String = System.getenv("SKYPLUS_KEY_PASSWORD") ?: stableKeystorePassword
 val stableKeystoreFile: File? =
@@ -59,6 +74,9 @@ android {
         // Where photos go before a message references them. Blank until a bucket or upload endpoint
         // exists, and the app says so plainly rather than failing at the moment you tap send.
         buildConfigField("String", "MEDIA_UPLOAD_URL", "\"$mediaUploadUrl\"")
+        // Where a stored media reference is resolved. Private media is read through the Worker, so
+        // the app never holds a permanent public address for anything it uploaded.
+        buildConfigField("String", "MEDIA_BASE_URL", "\"$mediaBaseUrl\"")
         buildConfigField("String", "APPSYNC_REGION", "\"$appSyncRegion\"")
         buildConfigField("String", "COGNITO_DOMAIN", "\"$cognitoDomain\"")
         buildConfigField("String", "COGNITO_CLIENT_ID", "\"$cognitoClientId\"")
@@ -125,6 +143,13 @@ android {
             excludes += "/META-INF/{AL2.0,LGPL2.1}"
         }
     }
+}
+
+// Room writes the schema of every version it builds into app/schemas. Exporting it is what makes a
+// migration test possible: a test can open a database at an older version and run the real
+// migrations against it, instead of assuming they work.
+ksp {
+    arg("room.schemaLocation", "$projectDir/schemas")
 }
 
 dependencies {

@@ -1,0 +1,32 @@
+# SkyPlus Shopping media Worker.
+#
+# DO NOT RUN `wrangler deploy` FROM THIS FILE.
+#
+# This file exists so the Worker's bindings are reviewable in the repository. The deployed Worker
+# `skyplus-media` is a production resource and is out of scope for the A-01 branch: no deploy, no
+# binding change, no secret change, no route change.
+#
+# The bucket name below matches production so the code and the deployment cannot silently disagree.
+# The `[vars]` block is deliberately empty: the Cognito and membership values are plain-text
+# configuration, not secrets, but they are still not committed. Set them in the Cloudflare
+# dashboard, or with `wrangler secret put` if they are ever treated as secrets.
+#
+# See worker/README.md for the exact values to set and why each one is required.
+
+name = "skyplus-media"
+main = "src/worker.js"
+compatibility_date = "2025-01-01"
+
+# Existing production binding. Unchanged.
+[[r2_buckets]]
+binding = "MEDIA_BUCKET"
+bucket_name = "skyplus-media"
+
+# Required before this Worker can serve a single request. Absent values fail closed with 503.
+# [vars]
+# COGNITO_REGION = "ap-south-1"
+# COGNITO_USER_POOL_ID = "ap-south-1_XXXXXXXXX"
+# COGNITO_CLIENT_ID = "XXXXXXXXXXXXXXXXXXXXXXXXXX"
+# MEMBERSHIP_ENDPOINT = "https://XXXXXXXXXXXX.appsync-api.ap-south-1.amazonaws.com/graphql"
+# MEMBERSHIP_REGION = "ap-south-1"
+# MEMBERSHIP_QUERY = "query SkyplusMembership($householdId: ID!) { listHouseholdMembers(householdId: $householdId) { memberSub } }"

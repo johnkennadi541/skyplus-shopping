@@ -1,0 +1,14 @@
+{
+  "name": "skyplus-media-worker",
+  "private": true,
+  "version": "2.0.0",
+  "description": "Private media upload/download Worker for SkyPlus Shopping (Cloudflare Workers + R2)",
+  "type": "module",
+  "scripts": {
+    "test": "node --test test/",
+    "test:watch": "node --test --watch test/"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

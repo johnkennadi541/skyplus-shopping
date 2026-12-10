@@ -288,10 +288,22 @@ class ShoppingViewModel(application: Application) : AndroidViewModel(application
     val mediaUploader: MediaUploader = if (BuildConfig.MEDIA_UPLOAD_URL.isNotBlank()) {
         HttpMediaUploader(
             endpoint = BuildConfig.MEDIA_UPLOAD_URL,
-            authTokenProvider = { com.skyplus.shopping.auth.CognitoSignIn.validIdToken(tokenStore) }
+            authTokenProvider = { com.skyplus.shopping.auth.CognitoSignIn.validIdToken(tokenStore) },
+            // The token says who is asking; the household says which one they are acting in. The
+            // Worker checks the two agree before it stores a byte.
+            householdIdProvider = { uiState.value.householdCode }
         )
     } else {
         NotConfiguredUploader()
+    }
+
+    init {
+        // Private media: every photo, video and voice note in the chat is now read with the
+        // signed-in user's ID token attached, and the read refuses to leave the phone without one.
+        com.skyplus.shopping.data.media.MediaAccess.install(
+            baseUrl = BuildConfig.MEDIA_BASE_URL,
+            tokenProvider = { com.skyplus.shopping.auth.CognitoSignIn.validIdToken(tokenStore) }
+        )
     }
 
     private data class SyncUiState(
@@ -976,7 +988,7 @@ class ShoppingViewModel(application: Application) : AndroidViewModel(application
                         "${compressed.rotationDegrees} degrees"
                 )
                 val name = "photo-" + System.currentTimeMillis() + ".jpg"
-                val url = mediaUploader.upload(
+                val upload = mediaUploader.upload(
                     bytes = compressed.bytes,
                     fileName = name,
                     mimeType = compressed.mimeType,
@@ -989,8 +1001,10 @@ class ShoppingViewModel(application: Application) : AndroidViewModel(application
                         text = caption,
                         createdAt = System.currentTimeMillis(),
                         mediaType = MediaType.IMAGE,
-                        mediaUrl = url,
-                        thumbnailUrl = url,
+                        // The reference, not a permanent public URL: opaque, household-scoped, and
+                        // still valid after the Worker moves host.
+                        mediaUrl = upload.reference,
+                        thumbnailUrl = upload.reference,
                         mediaName = name,
                         mediaMimeType = compressed.mimeType,
                         mediaSize = compressed.bytes.size.toLong()
@@ -1036,7 +1050,7 @@ class ShoppingViewModel(application: Application) : AndroidViewModel(application
                 val bytes = appContext.contentResolver.openInputStream(uri)?.use { it.readBytes() }
                     ?: throw SyncException("That video could not be read")
 
-                val videoUrl = mediaUploader.upload(
+                val videoUpload = mediaUploader.upload(
                     bytes = bytes,
                     fileName = meta.displayName,
                     mimeType = meta.mimeType,
@@ -1045,7 +1059,7 @@ class ShoppingViewModel(application: Application) : AndroidViewModel(application
 
                 // The frame is uploaded after the clip so its progress does not jump backwards.
                 val thumbBytes = VideoInspector.thumbnail(appContext, uri)
-                val thumbUrl = if (thumbBytes != null) {
+                val thumbUpload = if (thumbBytes != null) {
                     mediaUploader.upload(
                         bytes = thumbBytes,
                         fileName = meta.displayName + "-thumb.jpg",
@@ -1056,7 +1070,7 @@ class ShoppingViewModel(application: Application) : AndroidViewModel(application
                     )
                 } else {
                     // A video without a preview still plays; it just shows a placeholder.
-                    ""
+                    null
                 }
 
                 chatRepository.send(
@@ -1066,8 +1080,8 @@ class ShoppingViewModel(application: Application) : AndroidViewModel(application
                         text = caption,
                         createdAt = System.currentTimeMillis(),
                         mediaType = MediaType.VIDEO,
-                        mediaUrl = videoUrl,
-                        thumbnailUrl = thumbUrl,
+                        mediaUrl = videoUpload.reference,
+                        thumbnailUrl = thumbUpload?.reference.orEmpty(),
                         mediaName = meta.displayName,
                         mediaMimeType = meta.mimeType,
                         mediaSize = meta.sizeBytes,
@@ -1088,6 +1102,24 @@ class ShoppingViewModel(application: Application) : AndroidViewModel(application
 
     private val recorder = VoiceRecorder(appContext)
     val voicePlayer = VoicePlayer(viewModelScope)
+
+    /**
+     * Plays or pauses a voice note.
+     *
+     * The note is private, so the address and the token are resolved here, on a coroutine, before
+     * the player is handed anything. Without a token nothing is played at all - better than a
+     * player that sits at 0:00 and looks broken.
+     */
+    fun toggleVoice(messageId: String, ref: String) {
+        viewModelScope.launch {
+            val url = com.skyplus.shopping.data.media.MediaAccess.absolute(ref)
+            if (url.isBlank()) return@launch
+            val headers = runCatching {
+                com.skyplus.shopping.data.media.MediaAccess.headers()
+            }.getOrNull() ?: return@launch
+            voicePlayer.toggle(messageId, url, headers)
+        }
+    }
 
     private val recordingState = MutableStateFlow<RecordingState>(RecordingState.Idle)
     val recording: StateFlow<RecordingState> = recordingState.asStateFlow()
@@ -1178,7 +1210,7 @@ class ShoppingViewModel(application: Application) : AndroidViewModel(application
             try {
                 val bytes = file.readBytes()
                 val name = "voice-" + System.currentTimeMillis() + ".m4a"
-                val url = mediaUploader.upload(
+                val upload = mediaUploader.upload(
                     bytes = bytes,
                     fileName = name,
                     mimeType = "audio/mp4",
@@ -1191,7 +1223,7 @@ class ShoppingViewModel(application: Application) : AndroidViewModel(application
                         text = "",
                         createdAt = System.currentTimeMillis(),
                         mediaType = MediaType.AUDIO,
-                        mediaUrl = url,
+                        mediaUrl = upload.reference,
                         mediaName = name,
                         mediaMimeType = "audio/mp4",
                         mediaSize = size,

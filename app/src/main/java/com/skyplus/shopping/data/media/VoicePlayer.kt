@@ -37,7 +37,7 @@ class VoicePlayer(private val scope: CoroutineScope) {
      * Plays [url] for [messageId]. Tapping the one that is playing pauses it; tapping another stops
      * the first, because two notes playing at once is never what anyone wanted.
      */
-    fun toggle(messageId: String, url: String) {
+    fun toggle(messageId: String, url: String, headers: Map<String, String> = emptyMap()) {
         val current = state.value
         if (current.messageId == messageId) {
             val active = player
@@ -54,17 +54,22 @@ class VoicePlayer(private val scope: CoroutineScope) {
                 return
             }
         }
-        play(messageId, url)
+        play(messageId, url, headers)
     }
 
-    private fun play(messageId: String, url: String) {
+    /**
+     * @param headers sent with the request. Media is private now, so a voice note is only playable
+     *   with the listener's ID token attached; `MediaPlayer.setDataSource(url, headers)` is the one
+     *   API that can do that without copying the file to disk first.
+     */
+    private fun play(messageId: String, url: String, headers: Map<String, String>) {
         release()
         val created = MediaPlayer()
         player = created
         state.value = State(messageId = messageId, isPlaying = false)
 
         runCatching {
-            created.setDataSource(url)
+            if (headers.isEmpty()) created.setDataSource(url) else created.setDataSource(url, headers)
             created.setOnPreparedListener {
                 it.start()
                 state.value = state.value.copy(

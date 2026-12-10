@@ -90,4 +90,25 @@ class MultipartBodyTest {
         assertNull(MultipartBody.parseUrl("{\"url\":\"\"}"))
         assertNull(MultipartBody.parseUrl("not json at all"))
     }
+
+    @Test
+    fun `a reply with a reference is read, and it is preferred over the url`() {
+        val reply =
+            "{\"id\":\"hh-4f2a/9f1c.jpg\",\"url\":\"https://cdn.example.com/media/hh-4f2a/9f1c.jpg\",\"mimeType\":\"image/jpeg\",\"size\":1234}"
+        assertEquals("hh-4f2a/9f1c.jpg", MultipartBody.parseId(reply))
+        assertEquals("https://cdn.example.com/media/hh-4f2a/9f1c.jpg", MultipartBody.parseUrl(reply))
+    }
+
+    @Test
+    fun `an older reply with only a url still works`() {
+        val reply = "{\"url\":\"https://cdn.example.com/a.jpg\"}"
+        assertNull(MultipartBody.parseId(reply))
+        assertEquals("https://cdn.example.com/a.jpg", MultipartBody.parseUrl(reply))
+    }
+
+    @Test
+    fun `a reference is never taken from an empty id field`() {
+        assertNull(MultipartBody.parseId("{\"id\":\"\"}"))
+        assertNull(MultipartBody.parseId("{\"id\":null}"))
+    }
 }

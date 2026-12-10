@@ -76,16 +76,27 @@ object MultipartBody {
     fun contentType(boundary: String): String = "multipart/form-data; boundary=$boundary"
 
     /**
+     * Reads the reference out of an endpoint's reply.
+     *
+     * The Worker answers `{"id": "hh-4f2a/9f1c....jpg", "url": "https://.../media/hh-4f2a/..."}`.
+     * The `id` is what a message should store: it is stable, opaque and household-scoped, whereas
+     * the `url` embeds a hostname that may change.
+     */
+    fun parseId(body: String): String? = parseField(body, "id")
+
+    /**
      * Reads the url out of an endpoint's reply.
      *
      * The endpoint answers `{"url": "https://..."}`. Anything else is reported as a contract
      * mismatch rather than stored as a message pointing nowhere.
      */
-    fun parseUrl(body: String): String? {
+    fun parseUrl(body: String): String? = parseField(body, "url")
+
+    private fun parseField(body: String, name: String): String? {
         // Deliberately not org.json: in a JVM unit test that class is an Android stub that throws,
-        // so a parser built on it cannot be tested at all. The reply is one key, and a regex reads
-        // it without pretending to be a full JSON parser.
-        val match = Regex("\"url\"\\s*:\\s*\"([^\"]+)\"").find(body) ?: return null
+        // so a parser built on it cannot be tested at all. The reply is a handful of keys, and a
+        // regex reads one without pretending to be a full JSON parser.
+        val match = Regex("\"$name\"\\s*:\\s*\"([^\"]+)\"").find(body) ?: return null
         return match.groupValues.getOrNull(1)?.takeIf { it.isNotBlank() }
     }
 }

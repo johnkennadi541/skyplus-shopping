@@ -686,7 +686,22 @@ fun ChatScreen(
         PhotoViewer(url = url, onClose = { viewerUrl = null })
     }
 
-    playerUrl?.let { url ->
+    playerUrl?.let { ref ->
+        // The clip is private, so the address and the token are both resolved before the player is
+        // built. `VideoView.setVideoURI(uri, headers)` repeats them on every range request, which is
+        // what a video needs to seek at all.
+        var videoUri by remember(ref) { mutableStateOf<android.net.Uri?>(null) }
+        var videoHeaders by remember(ref) { mutableStateOf<Map<String, String>>(emptyMap()) }
+        LaunchedEffect(ref) {
+            val resolved = com.skyplus.shopping.data.media.MediaAccess.absolute(ref)
+            val headers = runCatching {
+                com.skyplus.shopping.data.media.MediaAccess.headers()
+            }.getOrNull()
+            if (resolved.isNotBlank() && headers != null) {
+                videoHeaders = headers
+                videoUri = android.net.Uri.parse(resolved)
+            }
+        }
         androidx.compose.ui.window.Dialog(
             onDismissRequest = { playerUrl = null },
             properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)
@@ -698,16 +713,26 @@ fun ChatScreen(
                     .clickable { playerUrl = null },
                 contentAlignment = Alignment.Center
             ) {
-                androidx.compose.ui.viewinterop.AndroidView(
-                    factory = { ctx ->
-                        android.widget.VideoView(ctx).apply {
-                            setMediaController(android.widget.MediaController(ctx).also { it.setAnchorView(this) })
-                            setVideoURI(android.net.Uri.parse(url))
-                            setOnPreparedListener { it.isLooping = false; start() }
-                        }
-                    },
-                    modifier = Modifier.fillMaxSize()
-                )
+                val uri = videoUri
+                val headers = videoHeaders
+                if (uri != null) {
+                    androidx.compose.ui.viewinterop.AndroidView(
+                        factory = { ctx ->
+                            android.widget.VideoView(ctx).apply {
+                                setMediaController(android.widget.MediaController(ctx).also { it.setAnchorView(this) })
+                                setVideoURI(uri, headers)
+                                setOnPreparedListener { it.isLooping = false; start() }
+                            }
+                        },
+                        modifier = Modifier.fillMaxSize()
+                    )
+                } else {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(24.dp),
+                        color = androidx.compose.ui.graphics.Color.White,
+                        strokeWidth = 2.dp
+                    )
+                }
             }
         }
     }
@@ -1052,7 +1077,11 @@ private fun RemotePhoto(
     LaunchedEffect(url) {
         bitmap = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
             runCatching {
-                java.net.URL(url).openStream().use { android.graphics.BitmapFactory.decodeStream(it) }
+                // Private media: the read carries the viewer's ID token and fails closed when there
+                // is none, instead of showing a spinner that never resolves.
+                com.skyplus.shopping.data.media.MediaAccess.openStream(url).use {
+                    android.graphics.BitmapFactory.decodeStream(it)
+                }
             }.getOrNull()
         }
     }
@@ -1228,7 +1257,10 @@ private fun PhotoViewer(url: String, onClose: () -> Unit) {
     LaunchedEffect(url) {
         bitmap = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
             runCatching {
-                java.net.URL(url).openStream().use { android.graphics.BitmapFactory.decodeStream(it) }
+                // Same authenticated read as the thumbnail: the full-size photo is private too.
+                com.skyplus.shopping.data.media.MediaAccess.openStream(url).use {
+                    android.graphics.BitmapFactory.decodeStream(it)
+                }
             }.getOrNull()
         }
         failed = bitmap == null

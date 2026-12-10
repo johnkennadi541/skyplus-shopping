@@ -20,7 +20,9 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         PlanVote::class
     ],
     version = 10,
-    exportSchema = false
+    // Room writes the schema of every version into app/schemas, which is what lets a test open a
+    // database at version 9 and run the real 9 -> 10 migration against it.
+    exportSchema = true
 )
 abstract class ShoppingDatabase : RoomDatabase() {
 
@@ -45,8 +47,10 @@ abstract class ShoppingDatabase : RoomDatabase() {
          * Additive only, with defaults, so every existing message keeps its place and its meaning:
          * an old message is treated as sent-but-unread, which is the truth as far as this app knows.
          *
-         * The destructive fallback stays for now because this is still pre-release and a v2 database
-         * has no migration path; it must be removed before the first Play release.
+         * The destructive fallback that used to sit beside these migrations has been removed. It
+         * meant that any future version bump without a written migration would silently wipe every
+         * chat message, photo reference and list on the device - the exact loss this app cannot
+         * afford. A missing migration must now fail loudly in development instead.
          */
         /**
          * Adds the members table.
@@ -244,6 +248,23 @@ abstract class ShoppingDatabase : RoomDatabase() {
                 }
             }
 
+        /**
+         * Every migration this database has, oldest first.
+         *
+         * Exposed to the module so a test can run the whole chain against a real database and count
+         * the rows before and after. A migration nobody tests is a migration that is only assumed
+         * to work.
+         */
+        internal val ALL_MIGRATIONS: Array<Migration> = arrayOf(
+            MIGRATION_3_4,
+            MIGRATION_4_5,
+            MIGRATION_5_6,
+            MIGRATION_6_7,
+            MIGRATION_7_8,
+            MIGRATION_8_9,
+            MIGRATION_9_10
+        )
+
         @Volatile
         private var instance: ShoppingDatabase? = null
 
@@ -254,13 +275,9 @@ abstract class ShoppingDatabase : RoomDatabase() {
                     ShoppingDatabase::class.java,
                     DB_NAME
                 )
-                    // Pre-release only: no real user data exists yet, so a schema
-                    // change wipes and rebuilds. The first Play Store release must
-                    // replace this with written migrations.
-                    .addMigrations(
-                        MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10
-                    )
-                    .fallbackToDestructiveMigration()
+                    // No fallbackToDestructiveMigration. A schema change with no written migration
+                    // must crash in development, not delete a household's chat history on a phone.
+                    .addMigrations(*ALL_MIGRATIONS)
                     .build()
                     .also { instance = it }
             }

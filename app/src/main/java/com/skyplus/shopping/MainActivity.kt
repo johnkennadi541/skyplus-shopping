@@ -403,7 +403,7 @@ private fun ShoppingRoot(
                     onStopRecording = viewModel::stopAndSendRecording,
                     onCancelRecording = viewModel::cancelRecording,
                     onClearRecordingError = viewModel::clearRecordingError,
-                    onToggleVoice = viewModel.voicePlayer::toggle,
+                    onToggleVoice = viewModel::toggleVoice,
                     onReleasePlayer = viewModel.voicePlayer::release
                 )
 
