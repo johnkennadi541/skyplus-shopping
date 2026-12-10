@@ -47,6 +47,10 @@ jobs:
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v6
+        with:
+          # Pinned to the same Gradle the APK build uses. Without a wrapper in the repository,
+          # setup-gradle takes the latest release, and AGP 8.7.3 is not built for a Gradle major.
+          gradle-version: '8.9'
 
       # No secrets are passed. The unit tests are pure JVM and need no backend configuration.
       - name: Run unit tests

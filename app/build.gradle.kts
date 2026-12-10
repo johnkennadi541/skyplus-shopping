@@ -1,4 +1,5 @@
 import java.io.File
+import java.net.URI
 
 plugins {
     alias(libs.plugins.android.application)
@@ -41,7 +42,7 @@ val mediaBaseUrl: String =
         ""
     } else {
         runCatching {
-            val uri = java.net.URI(mediaUploadUrl)
+            val uri = URI(mediaUploadUrl)
             "${uri.scheme}://${uri.authority}"
         }.getOrDefault("")
     }
