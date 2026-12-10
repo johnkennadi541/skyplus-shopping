@@ -116,7 +116,7 @@ internal val SkyOutlineFocusDark = Color(0xFF93C5FD)
 
 /*
  * Known limitation, recorded here rather than fixed in a foundations phase:
- * SkyIndigo #1E3A8A as a *foreground* on the dark surface #1E293B measures 1.54:1, which is
+ * SkyIndigo #1E3A8A as a *foreground* on the dark surface #1E293B measures 1.41:1, which is
  * unreadable. The dark scheme is still safe because primary is only used as a container with
  * onPrimary = White (10.36:1). Any future screen that wants indigo text on a dark surface must
  * use a lighter tint instead. Changing the dark scheme is a visual change and is out of scope.

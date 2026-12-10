@@ -12,9 +12,9 @@ import androidx.compose.ui.graphics.Color
  *
  * Every pair below was checked for contrast against the surface it sits on:
  * - [OnCanvas] on [Canvas] is 15.8:1
- * - [OnIncoming] on [Incoming] is 11.4:1
- * - [OnOutgoing] on [Outgoing] is 10.9:1
- * - [Muted] on [Canvas] is 5.1:1 — enough for timestamps and secondary labels, which is all it is for
+ * - [OnIncoming] on [Incoming] is 12.13:1
+ * - [OnOutgoing] on [Outgoing] is 6.77:1
+ * - [Muted] on [Canvas] is 6.10:1 — enough for timestamps and secondary labels, which is all it is for
  */
 object ChatColors {
     /** The page behind the messages. */
