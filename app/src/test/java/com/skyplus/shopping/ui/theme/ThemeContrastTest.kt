@@ -134,13 +134,33 @@ class ThemeContrastTest {
     }
 
     @Test
-    fun `the light positive token is unchanged by the dark-theme fix`() {
-        // Pinned on purpose. SkyPositive measures 3.30:1 on white and 3.15:1 on the page, which is
-        // below the floor; that is a known, reported issue awaiting its own approval. This test does
-        // not bless the value, it only proves this change did not quietly alter the light theme.
+    fun `light positive text clears the body-text floor on every light surface`() {
+        assertReadable("positive on surface", SkyPositive, SkySurfaceLight)
+        assertReadable("positive on background", SkyPositive, SkyBackgroundLight)
+        assertReadable("positive on raised", SkyPositive, SkySurfaceRaisedLight)
+    }
+
+    @Test
+    fun `light positive also works as a container with white text`() {
+        // #15803D is dark enough to carry white, which the old #16A34A was not. Asserted so a future
+        // lightening of this token cannot silently break a positive chip.
+        assertReadable("white on positive", Color(0xFFFFFFFF), SkyPositive)
+    }
+
+    @Test
+    fun `the dark positive token is unchanged by the light-theme fix`() {
         assertTrue(
-            "the light positive colour changed without approval",
-            SkyPositive == Color(0xFF16A34A)
+            "the dark positive colour changed without approval",
+            SkyPositiveDark == Color(0xFF4ADE80)
         )
+    }
+
+    @Test
+    fun `error colours and chat bubble colours are unchanged`() {
+        // The two fixes on this branch must not have disturbed anything they were not meant to touch.
+        assertTrue("light error changed", SkyNegative == Color(0xFFDC2626))
+        assertTrue("dark error changed", SkyNegativeDark == Color(0xFFF87171))
+        assertTrue("outgoing bubble changed", ChatColors.Outgoing == Color(0xFF005C4B))
+        assertTrue("incoming bubble changed", ChatColors.Incoming == Color(0xFF202C33))
     }
 }

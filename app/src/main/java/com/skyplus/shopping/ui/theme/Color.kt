@@ -24,14 +24,26 @@ internal val SkyInkDark = Color(0xFFF8FAFC)
 internal val SkyMutedDark = Color(0xFF94A3B8)
 internal val SkyOutlineDark = Color(0xFF334155)
 
-internal val SkyPositive = Color(0xFF16A34A)      // money saved / under budget, light theme
+/**
+ * Positive green for the light theme - "money saved", "under budget".
+ *
+ * It started at `#16A34A`, which measured 3.30:1 on white and 3.15:1 on the page: below the 4.5:1
+ * floor, for text a user is meant to read. Darkened two steps to `#15803D`, measured against every
+ * light surface in the app:
+ *   on surface    #FFFFFF ...... 5.02:1
+ *   on background #F8FAFC ...... 4.79:1
+ *   on raised     #FFFFFF ...... 5.02:1
+ * Worst case 4.79:1. Unlike the dark green it also works as a container with white text (5.02:1), so
+ * a positive chip is safe either way round.
+ */
+internal val SkyPositive = Color(0xFF15803D)
 
 /**
  * Positive green for the dark theme.
  *
  * [SkyPositive] is a dark green. It is currently **not wired into either colour scheme and is used
  * by no screen**, so nothing renders it today - but it is the colour the "money saved / under
- * budget" figures will use, and it does not clear the floor on a dark surface:
+ * budget" figures will use, and it did not clear the floor on a dark surface:
  *   on background #0B1120 ...... 5.71:1  (passes)
  *   on surface    #1E293B ...... 4.44:1  (fails)
  *   on raised     #243043 ...... 4.04:1  (fails)
@@ -43,11 +55,6 @@ internal val SkyPositive = Color(0xFF16A34A)      // money saved / under budget,
  *   on raised     #243043 ....... 7.63:1
  * Worst case 7.63:1. Used as a container it takes dark ink, not white: white on it is 1.74:1 while
  * `SkyInkLight` is 10.25:1.
- *
- * **Open issue, deliberately not fixed here:** [SkyPositive] on the *light* surfaces measures 3.30:1
- * on white and 3.15:1 on the page, which also fails 4.5:1. The approved scope for this change was
- * the dark theme and said to preserve light behaviour, so the light value is untouched. Fixing it
- * is a separate decision.
  */
 internal val SkyPositiveDark = Color(0xFF4ADE80)
 internal val SkyNegative = Color(0xFFDC2626)      // money over budget, light theme
