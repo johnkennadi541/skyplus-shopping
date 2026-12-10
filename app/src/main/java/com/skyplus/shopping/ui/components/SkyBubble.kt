@@ -1,5 +1,6 @@
 package com.skyplus.shopping.ui.components
 
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Box
@@ -49,6 +50,7 @@ enum class SkyBubbleSide {
  *   photo bubble must stay edge to edge.
  * @param testTag a stable tag for UI tests
  */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun SkyBubble(
     side: SkyBubbleSide,
