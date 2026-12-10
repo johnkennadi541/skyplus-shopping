@@ -26,6 +26,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import com.skyplus.shopping.R
+import com.skyplus.shopping.ui.components.SkyField
 import com.skyplus.shopping.data.HouseholdMember
 import com.skyplus.shopping.data.Plan
 import com.skyplus.shopping.data.PlanOption
@@ -186,11 +187,12 @@ fun PlanDialog(
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
                 )
-                OutlinedTextField(
+                SkyField(
                     value = optionText,
                     onValueChange = { optionText = it.take(300) },
-                    label = { Text(stringResource(R.string.plans_options)) },
-                    supportingText = { Text(stringResource(R.string.plans_options_hint)) },
+                    label = stringResource(R.string.plans_options),
+                    supportingText = stringResource(R.string.plans_options_hint),
+                    singleLine = false,
                     minLines = 3,
                     modifier = Modifier.fillMaxWidth(),
                 )

@@ -33,6 +33,7 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.skyplus.shopping.R
+import com.skyplus.shopping.ui.components.SkyField
 import com.skyplus.shopping.data.ShoppingItem
 import com.skyplus.shopping.data.ShoppingPriority
 import com.skyplus.shopping.data.StapleItem
@@ -874,10 +875,11 @@ private fun ImportDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.import_title)) },
         text = {
-            OutlinedTextField(
+            SkyField(
                 value = text,
                 onValueChange = { text = it },
-                placeholder = { Text(stringResource(R.string.import_hint)) },
+                placeholder = stringResource(R.string.import_hint),
+                singleLine = false,
                 minLines = 5,
                 maxLines = 10,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text),

@@ -38,6 +38,7 @@ import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.ui.res.painterResource
 import com.skyplus.shopping.ui.categoryIconRes
+import com.skyplus.shopping.ui.components.SkyField
 import com.skyplus.shopping.ui.theme.SkySpacing
 
 @OptIn(
@@ -209,20 +210,16 @@ fun ItemEditorDialog(
                     }
 
                 Row(horizontalArrangement = Arrangement.spacedBy(SkySpacing.md)) {
-                    OutlinedTextField(
+                    SkyField(
                         value = quantity,
                         onValueChange = { input ->
                             quantity = input.filter { it.isDigit() || it == '.' }.take(6)
                         },
-                        label = {
-                            Text(
-                                stringResource(R.string.item_quantity_with_unit, unitName)
-                            )
-                        },
+                        label = stringResource(R.string.item_quantity_with_unit, unitName),
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                         singleLine = true,
                         isError = quantityError != null,
-                        supportingText = quantityError?.let { { Text(it) } },
+                        supportingText = quantityError,
                         modifier = Modifier.weight(1f)
                     )
                     OutlinedTextField(
