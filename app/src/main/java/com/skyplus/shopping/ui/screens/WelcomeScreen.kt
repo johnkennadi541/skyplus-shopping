@@ -55,9 +55,9 @@ fun WelcomeScreen(
             .background(
                 Brush.verticalGradient(
                     listOf(
-                        Color(0xFF0B141A),
+                        ChatColors.Canvas,
                         Color(0xFF10242C),
-                        Color(0xFF0B141A)
+                        ChatColors.Canvas
                     )
                 )
             ),
@@ -72,7 +72,7 @@ fun WelcomeScreen(
         ) {
             // A glass card: a light tint over the gradient, a soft edge, no hard border.
             Surface(
-                shape = RoundedCornerShape(28.dp),
+                shape = MaterialTheme.shapes.extraLarge,
                 color = Color.White.copy(alpha = 0.07f),
                 contentColor = ChatColors.OnCanvas,
                 modifier = Modifier.fillMaxWidth()

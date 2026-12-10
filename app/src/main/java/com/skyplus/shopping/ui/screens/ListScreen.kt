@@ -6,7 +6,6 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.KeyboardOptions
@@ -51,6 +50,7 @@ import com.skyplus.shopping.ui.skyPlacementSpec
 import com.skyplus.shopping.ui.formatQuantity
 import com.skyplus.shopping.ui.priorityLabelRes
 import com.skyplus.shopping.ui.unitLabelRes
+import com.skyplus.shopping.ui.theme.SkyBubbleShapes
 import com.skyplus.shopping.ui.theme.SkySpacing
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -786,7 +786,7 @@ private fun CompactPill(
     Surface(
         color = container,
         contentColor = content,
-        shape = RoundedCornerShape(50),
+        shape = SkyBubbleShapes.pill,
         modifier = if (onClick == null) baseModifier else baseModifier.clickable { onClick() }
     ) {
         Text(

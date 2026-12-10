@@ -2,7 +2,6 @@ package com.skyplus.shopping.ui.components
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -13,6 +12,7 @@ import androidx.compose.ui.res.stringResource
 import com.skyplus.shopping.R
 import com.skyplus.shopping.ui.ShoppingUiState
 import com.skyplus.shopping.ui.skyContentSizeSpec
+import com.skyplus.shopping.ui.theme.SkyBubbleShapes
 import com.skyplus.shopping.ui.theme.SkySpacing
 
 /**
@@ -55,7 +55,7 @@ fun SyncStatusPill(
     Surface(
         color = container,
         contentColor = content,
-        shape = RoundedCornerShape(50),
+        shape = SkyBubbleShapes.pill,
         modifier = modifier.animateContentSize(animationSpec = skyContentSizeSpec()).clickable { onSyncNow() }
     ) {
         Text(
