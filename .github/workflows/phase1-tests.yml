@@ -24,6 +24,7 @@ on:
       - feature/gamma-p0-motion-foundation
       - feature/gamma-p1-chat-bubble-ui
       - feature/gamma-p2-profile-cleanup
+      - feature/gamma-p2-batch2-summary
   workflow_dispatch:
 
 # Read-only. The job only checks out source and runs Gradle; it needs nothing else.
