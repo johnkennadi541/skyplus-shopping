@@ -25,7 +25,26 @@ internal val SkyMutedDark = Color(0xFF94A3B8)
 internal val SkyOutlineDark = Color(0xFF334155)
 
 internal val SkyPositive = Color(0xFF16A34A)      // money saved / under budget
-internal val SkyNegative = Color(0xFFDC2626)      // money over budget
+internal val SkyNegative = Color(0xFFDC2626)      // money over budget, light theme
+
+/**
+ * Error red for the dark theme.
+ *
+ * [SkyNegative] is a dark red. On the light background it is fine - 4.83:1 on white, 4.62:1 on the
+ * page - but on a dark surface it disappears: 3.03:1 on `surface`, 2.75:1 on `raised`, 3.90:1 on
+ * `background`. Every one of those is below the 4.5:1 WCAG AA floor for normal text, and `error` is
+ * used as *text* in thirteen places (form errors, the sign-out button, the over-budget figure), so
+ * the failure was visible, not theoretical.
+ *
+ * This is the same red, two steps lighter. Measured against every dark surface in the app:
+ *   on background #0B1120 ...... 6.81:1
+ *   on surface    #1E293B ...... 5.29:1
+ *   on raised     #243043 ...... 4.81:1
+ * Worst case 4.81:1, which clears the floor with margin on all three.
+ *
+ * The light theme keeps [SkyNegative] unchanged; nothing about light-mode rendering moves.
+ */
+internal val SkyNegativeDark = Color(0xFFF87171)
 
 /*
  * ---- The surface ladder (Gamma UI, Phase 1) ------------------------------------------------

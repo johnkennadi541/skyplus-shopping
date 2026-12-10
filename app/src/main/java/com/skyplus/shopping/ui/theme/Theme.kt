@@ -48,8 +48,12 @@ private val DarkScheme = darkColorScheme(
     surfaceVariant = SkySurfaceDark,
     onSurfaceVariant = SkyMutedDark,
     outline = SkyOutlineDark,
-    error = SkyNegative,
-    onError = Color.White
+    // Light red, because this scheme's surfaces are dark: SkyNegative measures 3.03:1 here, below
+    // the 4.5:1 floor. See the note on SkyNegativeDark.
+    error = SkyNegativeDark,
+    // The pair follows the colour. Error is never used as a container in this app, but if it ever
+    // is, white on this red would be 2.77:1 while dark ink is 6.45:1.
+    onError = SkyInkLight
 )
 
 @Composable
