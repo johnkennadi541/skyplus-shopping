@@ -105,4 +105,42 @@ class ThemeContrastTest {
         assertReadable("muted dark on background", SkyMutedDark, SkyBackgroundDark)
         assertReadable("muted dark on raised", SkyMutedDark, SkySurfaceRaisedDark)
     }
+
+    @Test
+    fun `dark positive text clears the body-text floor on every dark surface`() {
+        assertReadable("positive on background", SkyPositiveDark, SkyBackgroundDark)
+        assertReadable("positive on surface", SkyPositiveDark, SkySurfaceDark)
+        assertReadable("positive on raised", SkyPositiveDark, SkySurfaceRaisedDark)
+    }
+
+    @Test
+    fun `dark positive used as a container takes dark ink, not white`() {
+        // The pair must stay consistent: a light green needs dark text on it.
+        assertReadable("dark ink on positive", SkyInkLight, SkyPositiveDark)
+        val white = Color(0xFFFFFFFF)
+        assertTrue(
+            "white on the dark positive colour now measures %.2f:1 - if that is intended, re-check the pairing"
+                .format(contrast(white, SkyPositiveDark)),
+            contrast(white, SkyPositiveDark) < bodyTextFloor
+        )
+    }
+
+    @Test
+    fun `the two positive tokens are different`() {
+        assertTrue(
+            "the dark scheme must not fall back to the light positive colour",
+            SkyPositive.value != SkyPositiveDark.value
+        )
+    }
+
+    @Test
+    fun `the light positive token is unchanged by the dark-theme fix`() {
+        // Pinned on purpose. SkyPositive measures 3.30:1 on white and 3.15:1 on the page, which is
+        // below the floor; that is a known, reported issue awaiting its own approval. This test does
+        // not bless the value, it only proves this change did not quietly alter the light theme.
+        assertTrue(
+            "the light positive colour changed without approval",
+            SkyPositive == Color(0xFF16A34A)
+        )
+    }
 }

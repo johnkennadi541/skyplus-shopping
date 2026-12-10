@@ -96,3 +96,19 @@ fun skyFocusOutline(): Color =
     } else {
         SkyOutlineFocusLight
     }
+
+/**
+ * The positive / "money saved, under budget" colour for the current theme.
+ *
+ * A `ColorScheme` has no slot for a success colour - Material only gives error a place - so this is
+ * exposed as an accessor for the same reason as [skyRaisedSurface]. Without it, a screen has no way
+ * to pick the accessible value and would reach for the light one on a dark background, which is
+ * exactly the failure this exists to prevent.
+ */
+@Composable
+fun skyPositive(): Color =
+    if (MaterialTheme.colorScheme.surface.luminance() < 0.5f) {
+        SkyPositiveDark
+    } else {
+        SkyPositive
+    }
