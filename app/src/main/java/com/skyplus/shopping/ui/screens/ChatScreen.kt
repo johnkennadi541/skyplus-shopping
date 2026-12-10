@@ -1019,7 +1019,9 @@ private fun MessageTickIndicator(tick: MessageTick, onRetry: () -> Unit) {
         MessageTick.FAILED ->
             IconButton(
                 onClick = onRetry,
-                modifier = Modifier.size(28.dp)
+                modifier = Modifier
+                    .minimumInteractiveComponentSize()
+                    .size(28.dp)
             ) {
                 Icon(
                     Icons.Filled.Error,
