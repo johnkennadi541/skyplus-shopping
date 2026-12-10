@@ -1502,4 +1502,17 @@ class ShoppingViewModel(application: Application) : AndroidViewModel(application
 
     private fun categoryName(key: String): String =
         getApplication<Application>().getString(categoryLabelRes(key))
+
+    /**
+     * The chat screen releases the player when it leaves composition, but the ViewModel can outlive
+     * that screen and can be cleared without it - on sign-out, or when the activity finishes for
+     * good. A MediaPlayer holds a codec and a file descriptor, so it is released here as well.
+     *
+     * [VoicePlayer.release] is safe to call more than once: it nulls the player, so a second call
+     * has nothing left to release and cannot double-free.
+     */
+    override fun onCleared() {
+        voicePlayer.release()
+        super.onCleared()
+    }
 }
