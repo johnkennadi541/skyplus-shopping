@@ -34,6 +34,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.skyplus.shopping.R
 import com.skyplus.shopping.ui.components.SkyField
+import com.skyplus.shopping.ui.components.SkySheet
 import com.skyplus.shopping.data.ShoppingItem
 import com.skyplus.shopping.data.ShoppingPriority
 import com.skyplus.shopping.data.StapleItem
@@ -871,31 +872,36 @@ private fun ImportDialog(
 ) {
     var text by remember { mutableStateOf("") }
 
-    AlertDialog(
+    SkySheet(
+        title = stringResource(R.string.import_title),
         onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.import_title)) },
-        text = {
-            SkyField(
-                value = text,
-                onValueChange = { text = it },
-                placeholder = stringResource(R.string.import_hint),
-                singleLine = false,
-                minLines = 5,
-                maxLines = 10,
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text),
-                modifier = Modifier.fillMaxWidth()
-            )
-        },
-        confirmButton = {
+        testTag = "import_sheet",
+    ) {
+        SkyField(
+            value = text,
+            onValueChange = { text = it },
+            placeholder = stringResource(R.string.import_hint),
+            singleLine = false,
+            minLines = 5,
+            maxLines = 10,
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text),
+            modifier = Modifier.fillMaxWidth()
+        )
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.End,
+        ) {
+            TextButton(
+                onClick = onDismiss,
+                modifier = Modifier.testTag("import_cancel")
+            ) { Text(stringResource(R.string.cancel)) }
             TextButton(
                 enabled = text.isNotBlank(),
-                onClick = { onConfirm(text) }
+                onClick = { onConfirm(text) },
+                modifier = Modifier.testTag("import_confirm")
             ) { Text(stringResource(R.string.import_confirm)) }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) }
         }
-    )
+    }
 }
 
 /**

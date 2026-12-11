@@ -1,15 +1,10 @@
 package com.skyplus.shopping.ui.screens
 
-import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
@@ -22,13 +17,13 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.unit.dp
 import com.skyplus.shopping.R
 import com.skyplus.shopping.data.HouseholdMember
 import com.skyplus.shopping.data.SplitCalculator
-import com.skyplus.shopping.ui.skyContentSizeSpec
+import com.skyplus.shopping.ui.components.SkySheet
 import com.skyplus.shopping.ui.theme.SkySpacing
 
 /**
@@ -53,12 +48,25 @@ fun ExpenseDialog(
     var customAmounts by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
 
     val amountMinor = remember(amountText) { parseRupeesToMinor(amountText) }
+
+    // Only the people still selected can hold a custom amount.
+    //
+    // Without this filter a member who is deselected keeps the amount they were given in the map.
+    // Their field is no longer drawn - the fields follow the selection - but their number still
+    // counts towards the total, so the shares stop adding up and Save stays disabled with nothing
+    // on screen to correct. That is a dead end the user cannot see, let alone escape.
+    val customShares =
+        remember(participants, customAmounts) {
+            customAmounts
+                .filterKeys { it in participants }
+                .mapValues { (_, text) -> parseRupeesToMinor(text) }
+        }
     val sharePreview =
-        remember(amountMinor, participants, custom, customAmounts) {
+        remember(amountMinor, participants, custom, customShares) {
             if (!custom) {
                 SplitCalculator.splitEqually(amountMinor, participants.toList())
             } else {
-                customAmounts.mapValues { (_, text) -> parseRupeesToMinor(text) }
+                customShares
             }
         }
     val sharesAddUp = !custom || sharePreview.values.sum() == amountMinor
@@ -66,130 +74,145 @@ fun ExpenseDialog(
         description.isNotBlank() && amountMinor > 0 && paidBy.isNotBlank() &&
             participants.isNotEmpty() && sharesAddUp
 
-    AlertDialog(
+    SkySheet(
+        title = stringResource(R.string.expense_add_title),
         onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.expense_add_title)) },
-        text = {
-            Column(
-                modifier = Modifier
-                    .verticalScroll(rememberScrollState())
-                    .animateContentSize(animationSpec = skyContentSizeSpec()),
-                verticalArrangement = Arrangement.spacedBy(SkySpacing.sm),
-            ) {
-                OutlinedTextField(
-                    value = description,
-                    onValueChange = { description = it.take(60) },
-                    label = { Text(stringResource(R.string.expense_description)) },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth(),
+        scrollable = true,
+        testTag = "expense_sheet",
+    ) {
+        OutlinedTextField(
+            value = description,
+            onValueChange = { description = it.take(60) },
+            label = { Text(stringResource(R.string.expense_description)) },
+            singleLine = true,
+            modifier = Modifier
+                .fillMaxWidth()
+                .testTag("expense_description"),
+        )
+        OutlinedTextField(
+            value = amountText,
+            onValueChange = { input ->
+                // Digits and one dot only: the field is money, not free text.
+                amountText = input.filter { it.isDigit() || it == '.' }.take(10)
+            },
+            label = { Text(stringResource(R.string.expense_amount)) },
+            singleLine = true,
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+            modifier = Modifier
+                .fillMaxWidth()
+                .testTag("expense_amount"),
+        )
+
+        Text(
+            text = stringResource(R.string.expense_paid_by),
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Row(horizontalArrangement = Arrangement.spacedBy(SkySpacing.sm)) {
+            members.forEach { member ->
+                FilterChip(
+                    selected = paidBy == member.memberKey,
+                    onClick = { paidBy = member.memberKey },
+                    label = { Text(member.displayName) },
+                    modifier = Modifier.testTag("expense_payer_${member.memberKey}"),
                 )
-                OutlinedTextField(
-                    value = amountText,
-                    onValueChange = { input ->
-                        // Digits and one dot only: the field is money, not free text.
-                        amountText = input.filter { it.isDigit() || it == '.' }.take(10)
+            }
+        }
+
+        Text(
+            text = stringResource(R.string.expense_split_among),
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Row(horizontalArrangement = Arrangement.spacedBy(SkySpacing.sm)) {
+            members.forEach { member ->
+                val selected = member.memberKey in participants
+                FilterChip(
+                    selected = selected,
+                    onClick = {
+                        participants =
+                            if (selected) participants - member.memberKey
+                            else participants + member.memberKey
                     },
-                    label = { Text(stringResource(R.string.expense_amount)) },
+                    label = { Text(member.displayName) },
+                    modifier = Modifier.testTag("expense_participant_${member.memberKey}"),
+                )
+            }
+        }
+
+        Row(horizontalArrangement = Arrangement.spacedBy(SkySpacing.sm)) {
+            FilterChip(
+                selected = !custom,
+                onClick = { custom = false },
+                label = { Text(stringResource(R.string.expense_equal)) },
+                modifier = Modifier.testTag("expense_equal"),
+            )
+            FilterChip(
+                selected = custom,
+                onClick = { custom = true },
+                label = { Text(stringResource(R.string.expense_custom)) },
+                modifier = Modifier.testTag("expense_custom"),
+            )
+        }
+
+        if (custom) {
+            members.filter { it.memberKey in participants }.forEach { member ->
+                OutlinedTextField(
+                    value = customAmounts[member.memberKey].orEmpty(),
+                    onValueChange = { input ->
+                        customAmounts =
+                            customAmounts + (member.memberKey to
+                                input.filter { c -> c.isDigit() || c == '.' }.take(10))
+                    },
+                    label = { Text(member.displayName) },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("expense_custom_amount_${member.memberKey}"),
+                )
+            }
+            Text(
+                text =
+                    if (sharesAddUp) stringResource(R.string.expense_shares_match)
+                    else stringResource(R.string.expense_shares_mismatch),
+                style = MaterialTheme.typography.bodySmall,
+                color =
+                    if (sharesAddUp) MaterialTheme.colorScheme.onSurfaceVariant
+                    else MaterialTheme.colorScheme.error,
+                modifier = Modifier.testTag("expense_shares_message"),
+            )
+        } else {
+            // Showing the split before saving is what stops the argument later.
+            sharePreview.forEach { (member, share) ->
+                Row(
                     modifier = Modifier.fillMaxWidth(),
-                )
-
-                Text(
-                    text = stringResource(R.string.expense_paid_by),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                Row(horizontalArrangement = Arrangement.spacedBy(SkySpacing.sm)) {
-                    members.forEach { member ->
-                        FilterChip(
-                            selected = paidBy == member.memberKey,
-                            onClick = { paidBy = member.memberKey },
-                            label = { Text(member.displayName) },
-                        )
-                    }
-                }
-
-                Text(
-                    text = stringResource(R.string.expense_split_among),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                Row(horizontalArrangement = Arrangement.spacedBy(SkySpacing.sm)) {
-                    members.forEach { member ->
-                        val selected = member.memberKey in participants
-                        FilterChip(
-                            selected = selected,
-                            onClick = {
-                                participants =
-                                    if (selected) participants - member.memberKey
-                                    else participants + member.memberKey
-                            },
-                            label = { Text(member.displayName) },
-                        )
-                    }
-                }
-
-                Row(horizontalArrangement = Arrangement.spacedBy(SkySpacing.sm)) {
-                    FilterChip(
-                        selected = !custom,
-                        onClick = { custom = false },
-                        label = { Text(stringResource(R.string.expense_equal)) },
-                    )
-                    FilterChip(
-                        selected = custom,
-                        onClick = { custom = true },
-                        label = { Text(stringResource(R.string.expense_custom)) },
-                    )
-                }
-
-                if (custom) {
-                    members.filter { it.memberKey in participants }.forEach { member ->
-                        OutlinedTextField(
-                            value = customAmounts[member.memberKey].orEmpty(),
-                            onValueChange = { input ->
-                                customAmounts =
-                                    customAmounts + (member.memberKey to
-                                        input.filter { c -> c.isDigit() || c == '.' }.take(10))
-                            },
-                            label = { Text(member.displayName) },
-                            singleLine = true,
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                            modifier = Modifier.fillMaxWidth(),
-                        )
-                    }
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
                     Text(
-                        text =
-                            if (sharesAddUp) stringResource(R.string.expense_shares_match)
-                            else stringResource(R.string.expense_shares_mismatch),
+                        text = members.firstOrNull { it.memberKey == member }?.displayName
+                            ?: member,
                         style = MaterialTheme.typography.bodySmall,
-                        color =
-                            if (sharesAddUp) MaterialTheme.colorScheme.onSurfaceVariant
-                            else MaterialTheme.colorScheme.error,
                     )
-                } else {
-                    // Showing the split before saving is what stops the argument later.
-                    sharePreview.forEach { (member, share) ->
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                        ) {
-                            Text(
-                                text = members.firstOrNull { it.memberKey == member }?.displayName
-                                    ?: member,
-                                style = MaterialTheme.typography.bodySmall,
-                            )
-                            Text(
-                                text = formatMinor(share),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-                    }
+                    Text(
+                        text = formatMinor(share),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
                 }
             }
-        },
-        confirmButton = {
+        }
+
+        // The dialog's button bar, now the last row of the sheet. A sheet has no confirmButton
+        // slot, and a save control that scrolls with the form is honest about where the form ends.
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.End,
+        ) {
+            TextButton(
+                onClick = onDismiss,
+                modifier = Modifier.testTag("expense_cancel"),
+            ) { Text(stringResource(R.string.cancel)) }
             Button(
                 enabled = canSave,
                 onClick = {
@@ -198,16 +221,13 @@ fun ExpenseDialog(
                         amountMinor,
                         paidBy,
                         participants.toList(),
-                        if (custom) sharePreview else emptyMap(),
+                        if (custom) customShares else emptyMap(),
                     )
                 },
+                modifier = Modifier.testTag("expense_save"),
             ) { Text(stringResource(R.string.save)) }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) }
-        },
-        modifier = Modifier.padding(horizontal = 0.dp),
-    )
+        }
+    }
 }
 
 /**

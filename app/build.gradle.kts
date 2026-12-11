@@ -204,5 +204,23 @@ dependencies {
     testImplementation(libs.coroutines.test)
     testImplementation(libs.androidx.test.core)
 
+    // Compose UI tests, run on the JVM by Robolectric rather than on a device.
+    //
+    // `testImplementation`, not `androidTestImplementation`: no emulator, no `connectedAndroidTest`,
+    // and the exact `gradle :app:testDebugUnitTest` the CI already runs picks them up. Robolectric
+    // 4.14.1 (above) supplies the Android runtime, so a sheet or a dialog is composed for real -
+    // window, animation and semantics tree included - without a phone.
+    //
+    // The BOM is repeated here because `implementation(platform(...))` above does not constrain the
+    // test configurations; without it the two Compose test artifacts would resolve at no version.
+    testImplementation(platform(libs.androidx.compose.bom))
+    testImplementation(libs.androidx.ui.test.junit4)
+    testImplementation(libs.androidx.test.ext.junit)
+
+    // The Compose rule hosts its content in a ComponentActivity. This artifact declares that
+    // activity in the debug manifest, which is the manifest Robolectric reads, so the test has a
+    // real Activity to attach its windows to. Debug-only: it must never reach a release build.
+    debugImplementation(libs.androidx.ui.test.manifest)
+
     debugImplementation(libs.androidx.ui.tooling)
 }

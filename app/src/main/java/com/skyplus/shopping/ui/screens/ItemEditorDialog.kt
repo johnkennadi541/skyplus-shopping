@@ -7,9 +7,7 @@ import android.speech.RecognizerIntent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material3.*
@@ -18,7 +16,10 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.skyplus.shopping.R
@@ -39,6 +40,7 @@ import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.ui.res.painterResource
 import com.skyplus.shopping.ui.categoryIconRes
 import com.skyplus.shopping.ui.components.SkyField
+import com.skyplus.shopping.ui.components.SkySheet
 import com.skyplus.shopping.ui.theme.SkySpacing
 
 @OptIn(
@@ -104,17 +106,16 @@ fun ItemEditorDialog(
     // A bottom sheet, not a dialog: the dialog was a tall window with everything open at once,
     // which is heavy for a form filled in with one hand. The sheet is compact, scrolls only when it
     // has to, and the categories collapse.
-    androidx.compose.material3.ModalBottomSheet(
-        onDismissRequest = onDismiss
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = SkySpacing.lg)
-                .padding(bottom = SkySpacing.xl)
-                .verticalScroll(rememberScrollState()),
-            verticalArrangement = Arrangement.spacedBy(SkySpacing.sm)
-        ) {
+    SkySheet(
+        title = stringResource(
+            if (initial == null) R.string.add_item else R.string.edit_item
+        ),
+        onDismissRequest = onDismiss,
+        scrollable = true,
+        testTag = "item_editor_sheet",
+        // The heading line carries the Save action, which the default title row cannot. The sheet
+        // therefore draws no title of its own and the header draws it - one heading, not two.
+        header = {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -124,7 +125,11 @@ fun ItemEditorDialog(
                     text = stringResource(
                         if (initial == null) R.string.add_item else R.string.edit_item
                     ),
-                    style = MaterialTheme.typography.titleMedium
+                    style = MaterialTheme.typography.titleMedium,
+                    // The sheet draws no title of its own when a header is supplied, so this Text
+                    // is the sheet's heading and must say so. Without it the item editor would be
+                    // the one sheet TalkBack's heading navigation cannot reach.
+                    modifier = Modifier.semantics { heading() }
                 )
                 TextButton(
                     enabled = name.isNotBlank() && (quantity.toDoubleOrNull() ?: 0.0) > 0.0,
@@ -138,9 +143,12 @@ fun ItemEditorDialog(
                             price.toDoubleOrNull() ?: 0.0,
                             priority
                         )
-                    }
+                    },
+                    modifier = Modifier.testTag("item_editor_save")
                 ) { Text(stringResource(R.string.save)) }
             }
+        }
+    ) {
                 OutlinedTextField(
                     value = name,
                     onValueChange = { name = it.take(60) },
@@ -394,6 +402,5 @@ fun ItemEditorDialog(
                     maxLines = 3,
                     modifier = Modifier.fillMaxWidth()
                 )
-            }
-        }
     }
+}
