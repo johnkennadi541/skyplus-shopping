@@ -20,6 +20,7 @@ import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -50,7 +51,7 @@ import org.robolectric.shadows.ShadowDialog
  * `sdk = [33]` matches the other Robolectric tests in this repository.
  */
 @RunWith(AndroidJUnit4::class)
-@Config(sdk = [33])
+@Config(sdk = [33], qualifiers = "w411dp-h891dp")
 class SkySheetTest {
 
     @get:Rule
@@ -183,7 +184,22 @@ class SkySheetTest {
 
         awaitSheet("sky_sheet")
 
-        val pixels = rule.onNodeWithTag("sky_sheet").captureToImage().toPixelMap()
+        // captureToImage() first waits for the composition to be idle, and a ModalBottomSheet in a
+        // dialog window never reports idle under Robolectric's native graphics - that wait is what
+        // timed out on CI. Stopping the clock first captures what is on screen instead of waiting
+        // for a frame that never arrives.
+        //
+        // The clock's own setting is saved and put back rather than assumed to be `true`: this test
+        // must leave the clock exactly as it found it, and `finally` guarantees that even when the
+        // capture throws.
+        val previousAutoAdvance = rule.mainClock.autoAdvance
+        val pixels = try {
+            rule.mainClock.autoAdvance = false
+            rule.mainClock.advanceTimeByFrame()
+            rule.onNodeWithTag("sky_sheet").captureToImage().toPixelMap()
+        } finally {
+            rule.mainClock.autoAdvance = previousAutoAdvance
+        }
         var matching = 0
         var sampled = 0
         // Sampled on a grid rather than at one coordinate: the sheet's fill is behind a title and a
@@ -242,21 +258,26 @@ class SkySheetTest {
         awaitSheet("expense_sheet")
         rule.onNodeWithTag("expense_description").performTextInput("Groceries")
         rule.onNodeWithTag("expense_amount").performTextInput("100")
-        rule.onNodeWithTag("expense_custom").performClick()
+        rule.onNodeWithTag("expense_custom").performScrollTo().performClick()
 
         // Nothing typed yet: zero shares against ₹100 is a mismatch, so Save is refused.
-        rule.onNodeWithTag("expense_shares_message").assertIsDisplayed()
+        // The form is taller than the sheet's window, so everything from the custom fields down is
+        // scrolled to before it is asserted on - a node that exists but is off screen cannot be
+        // displayed, and cannot take text input because it cannot take focus.
+        rule.onNodeWithTag("expense_shares_message").performScrollTo().assertIsDisplayed()
         rule.onNodeWithTag("expense_save").assertIsNotEnabled()
 
-        rule.onNodeWithTag("expense_custom_amount_name:asha").performTextInput("60")
+        rule.onNodeWithTag("expense_custom_amount_name:asha").performScrollTo()
+            .performTextInput("60")
         // ₹60 against ₹100 is still ₹40 short.
         rule.onNodeWithTag("expense_save").assertIsNotEnabled()
 
-        rule.onNodeWithTag("expense_custom_amount_name:bala").performTextInput("40")
-        rule.onNodeWithTag("expense_shares_message").assertIsDisplayed()
+        rule.onNodeWithTag("expense_custom_amount_name:bala").performScrollTo()
+            .performTextInput("40")
+        rule.onNodeWithTag("expense_shares_message").performScrollTo().assertIsDisplayed()
         rule.onNodeWithTag("expense_save").assertIsEnabled()
 
-        rule.onNodeWithTag("expense_save").performClick()
+        rule.onNodeWithTag("expense_save").performScrollTo().performClick()
         rule.waitForIdle()
 
         // ₹60 and ₹40 in paise, exactly - not 0.6 and 0.4, and not 5999 from a rounding step.
@@ -286,16 +307,18 @@ class SkySheetTest {
         awaitSheet("expense_sheet")
         rule.onNodeWithTag("expense_description").performTextInput("Groceries")
         rule.onNodeWithTag("expense_amount").performTextInput("100")
-        rule.onNodeWithTag("expense_custom").performClick()
+        rule.onNodeWithTag("expense_custom").performScrollTo().performClick()
 
-        rule.onNodeWithTag("expense_custom_amount_name:asha").performTextInput("100")
-        rule.onNodeWithTag("expense_custom_amount_name:bala").performTextInput("40")
+        rule.onNodeWithTag("expense_custom_amount_name:asha").performScrollTo()
+            .performTextInput("100")
+        rule.onNodeWithTag("expense_custom_amount_name:bala").performScrollTo()
+            .performTextInput("40")
 
         // Rs 100 + Rs 40 against a Rs 100 expense is a mismatch, so Save is refused.
         rule.onNodeWithTag("expense_save").assertIsNotEnabled()
 
         // Deselect Bala. His field is gone - and his Rs 40 has to leave the total with it.
-        rule.onNodeWithTag("expense_participant_name:bala").performClick()
+        rule.onNodeWithTag("expense_participant_name:bala").performScrollTo().performClick()
         rule.onNodeWithTag("expense_custom_amount_name:bala").assertDoesNotExist()
 
         // Asha's Rs 100 now matches the expense exactly. This is the assertion that catches the
@@ -303,7 +326,7 @@ class SkySheetTest {
         // Save would stay disabled for ever, with no field on screen to correct.
         rule.onNodeWithTag("expense_save").assertIsEnabled()
 
-        rule.onNodeWithTag("expense_save").performClick()
+        rule.onNodeWithTag("expense_save").performScrollTo().performClick()
         rule.waitForIdle()
 
         assertEquals(mapOf("name:asha" to 10_000L), confirmedShares)
