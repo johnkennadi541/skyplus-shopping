@@ -579,7 +579,23 @@ class ShoppingViewModel(application: Application) : AndroidViewModel(application
                 if (syncEngine.isConfigured) performSync()
             }
         }
+
+        // The live connection. AppSync pushes a change the moment another phone writes one, and all
+        // this does with it is run the same sync — a nudge, not a second copy of the merge rules.
+        // The poll above stays as the fallback for when the socket is down.
+        viewModelScope.launch {
+            settings.householdCode.collect { code ->
+                if (code.isBlank() || !syncEngine.isConfigured) return@collect
+                realtime.connect(code)
+            }
+        }
     }
+
+    private val realtime = com.skyplus.shopping.data.sync.AppSyncRealtime(
+        endpoint = com.skyplus.shopping.data.SyncConfig.endpoint,
+        tokenProvider = { com.skyplus.shopping.auth.CognitoSignIn.validIdToken(tokenStore) },
+        onChange = { syncTrigger.tryEmit(Unit) }
+    )
 
     private companion object {
         /** How often an open app asks the server for other people's changes. */

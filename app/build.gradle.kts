@@ -190,6 +190,10 @@ dependencies {
     implementation(libs.androidx.material3)
     implementation(libs.androidx.material.icons.extended)
 
+    // A WebSocket, which is the one thing plain HTTP cannot do: AppSync pushes changes
+    // down this connection instead of being asked every twenty seconds.
+    implementation(libs.okhttp)
+
     implementation(libs.androidx.room.runtime)
     implementation(libs.androidx.room.ktx)
     ksp(libs.androidx.room.compiler)
