@@ -1488,12 +1488,25 @@ class ShoppingViewModel(application: Application) : AndroidViewModel(application
     }
 
     fun joinHousehold(memberName: String, code: String) {
-        val clean = memberName.trim()
         val normalised = HouseholdCodes.normalise(code)
-        if (clean.isEmpty() || !HouseholdCodes.isValid(normalised)) return
+        if (!HouseholdCodes.isValid(normalised)) return
+        // A name is a label, not a credential.
+        //
+        // This used to refuse the join when the name was blank, and refuse it silently. On a phone
+        // signed in with an account but with no name saved yet, that is exactly what a scan looked
+        // like: the camera closed, the code was valid, and nothing whatsoever happened. Joining
+        // matters more than the label, so the label gets a placeholder the person can change.
+        val clean = memberName.trim().ifBlank { "Member" }
         viewModelScope.launch {
             settings.setMemberName(clean)
             settings.setHouseholdCode(normalised)
+            // Join, then prove it.
+            //
+            // Saving the code locally is invisible: the screen looks the same whether the join
+            // worked or not, which is exactly what "I scanned it and nothing happened" looks like
+            // from the other side. Running the sync here makes the header say Synced - or says
+            // why it could not - so the scan ends in something the person can see.
+            performSync()
         }
     }
 
