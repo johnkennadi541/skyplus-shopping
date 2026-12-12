@@ -64,7 +64,6 @@ import androidx.compose.ui.graphics.graphicsLayer
 import com.skyplus.shopping.ui.unitLabelRes
 import com.skyplus.shopping.ui.ShoppingUiState
 import com.skyplus.shopping.ui.motionDuration
-import androidx.compose.foundation.BorderStroke
 import com.skyplus.shopping.ui.theme.BrandOnErrorContainer
 import com.skyplus.shopping.ui.theme.ChatColors
 import com.skyplus.shopping.ui.theme.SkyBubble
@@ -629,7 +628,10 @@ fun ChatScreen(
         ModalBottomSheet(
             onDismissRequest = { showAttachDialog = false },
             containerColor = com.skyplus.shopping.ui.theme.ChatColors.ComposerBar,
-            contentColor = com.skyplus.shopping.ui.theme.ChatColors.OnCanvas
+            contentColor = com.skyplus.shopping.ui.theme.ChatColors.OnCanvas,
+            // The default scrim is near-black, which on a dark chat looks like the screen switched
+            // off. Dimming the canvas itself keeps the conversation readable underneath.
+            scrimColor = com.skyplus.shopping.ui.theme.ChatColors.Canvas.copy(alpha = 0.55f)
         ) {
             Column(modifier = Modifier.padding(bottom = SkySpacing.lg)) {
                 Text(
@@ -874,13 +876,17 @@ private fun MessageBubble(
             modifier = modifier
                 .widthIn(max = bubbleMax)
                 .combinedClickable(onClick = {}, onLongClick = onLongPress),
-            // A photo is its own frame, so only a text bubble gets the 1 dp highlight. Without it a
-            // borderless bubble on a navy canvas is a shape nobody can find: the two surfaces differ
-            // by 1.85:1 on tone alone.
-            border = if (isPhoto) null else BorderStroke(
-                SkyBubble.HighlightWidth,
-                ChatColors.BubbleHighlight
+            // A classic chat bubble: rounded everywhere except the corner nearest its owner, so a
+            // run of messages reads as one column from one person. The 1 dp outline is gone - it
+            // was there to separate the bubble from the canvas, but a shadow does that without
+            // drawing a box around every message.
+            shape = androidx.compose.foundation.shape.RoundedCornerShape(
+                topStart = 18.dp,
+                topEnd = 18.dp,
+                bottomEnd = if (isMine) 4.dp else 18.dp,
+                bottomStart = if (isMine) 18.dp else 4.dp
             ),
+            border = null,
             elevation = CardDefaults.cardElevation(
                 defaultElevation = if (isPhoto) SkyElevation.Flat else ChatColors.BubbleShadowElevation
             ),
