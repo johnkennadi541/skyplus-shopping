@@ -17,7 +17,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Chat
 import androidx.compose.material.icons.filled.Add
@@ -296,12 +296,12 @@ private fun ShoppingRoot(
     // lambda would forbid them.
     val lock = rememberAppLock(enabled = state.biometricLock, activity = activity)
     if (lock.locked) {
-        Box(Modifier.fillMaxSize().safeDrawingPadding()) { AppLockScreen(lock) }
+        Box(Modifier.fillMaxSize().systemBarsPadding()) { AppLockScreen(lock) }
         return
     }
 
     if (!signedIn) {
-        Box(Modifier.fillMaxSize().safeDrawingPadding()) {
+        Box(Modifier.fillMaxSize().systemBarsPadding()) {
         AuthScreen(
             store = tokenStore,
             canDismiss = false,
@@ -347,7 +347,7 @@ private fun ShoppingRoot(
     }
 
     if (!state.isSetupDone) {
-        Box(Modifier.fillMaxSize().safeDrawingPadding()) {
+        Box(Modifier.fillMaxSize().systemBarsPadding()) {
             SetupScreen(
                 state = state,
                 startInJoinMode = startJoinMode,
