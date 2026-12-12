@@ -83,6 +83,8 @@ import com.skyplus.shopping.ui.screens.SetupScreen
 import com.skyplus.shopping.ui.screens.WelcomeScreen
 import com.skyplus.shopping.ui.screens.SummaryScreen
 import com.skyplus.shopping.ui.components.PillNavItem
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.isImeVisible
 import com.skyplus.shopping.ui.components.PillNavigation
 import com.skyplus.shopping.ui.theme.SkyPlusShoppingTheme
 
@@ -358,9 +360,16 @@ private fun ShoppingRoot(
         return
     }
 
+    @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
     Scaffold(
         snackbarHost = { SnackbarHost(snackbarHostState) },
         bottomBar = {
+            // No tab bar while the keyboard is up.
+            //
+            // The chat lifts its composer above the keyboard, but the tab bar kept its own height
+            // underneath, so the composer floated a tab bar's worth of space above the keyboard.
+            // Hiding it while typing removes the gap, and it is what every chat app does.
+            if (WindowInsets.isImeVisible) return@Scaffold
             PillNavigation(
                 items = listOf(
                     PillNavItem(stringResource(R.string.tab_home), Icons.Filled.Home),
