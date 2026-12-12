@@ -2,7 +2,9 @@ name: Build Debug APK
 
 on:
   push:
-    branches: [ main ]
+    # bubble-ui is a testing branch: it exists so this workflow can build a signed APK that
+    # installs over the current release. Remove it here once the branch is gone.
+    branches: [ main, bubble-ui ]
   workflow_dispatch:
 
 permissions:
