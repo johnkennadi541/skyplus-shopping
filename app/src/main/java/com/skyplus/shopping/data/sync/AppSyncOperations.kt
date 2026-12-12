@@ -42,8 +42,14 @@ object AppSyncOperations {
      * The app has been able to write a membership since the beginning but never able to read one
      * back, so Members always showed 0 - not a display bug, a missing query. This is that query.
      */
+    // Only the fields the deployed Membership type actually has.
+    //
+    // Asking for `status` and `role` was a mistake: they exist in the design document and not in the
+    // schema that is live, and GraphQL rejects a selection it cannot resolve. The whole query failed,
+    // the pull treated a failure as "no members", and Members read 0 even in a household with people
+    // in it. Adding the two fields back here is the last step of that schema change, not the first.
     const val LIST_MEMBERSHIPS =
-        "query ListMemberships(\$householdId: ID!) { listMemberships(householdId: \$householdId) { householdId memberSub displayName joinedAt status role } }"
+        "query ListMemberships(\$householdId: ID!) { listMemberships(householdId: \$householdId) { householdId memberSub displayName joinedAt } }"
 
     const val PUT_STAPLE =
         "mutation PutStaple(\$input: StapleItemInput!) { putStapleItem(input: \$input) { id createdAt } }"
