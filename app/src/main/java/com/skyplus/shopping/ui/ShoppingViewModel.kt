@@ -279,7 +279,8 @@ class ShoppingViewModel(application: Application) : AndroidViewModel(application
             ),
         itemDao = itemDao,
         chatDao = chatDao,
-        stapleDao = stapleDao
+        stapleDao = stapleDao,
+        memberDao = memberDao
     )
 
     /** Progress for the photo being sent, so the composer can show it. */

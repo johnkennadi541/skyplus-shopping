@@ -21,7 +21,8 @@ class SyncEngine(
     private val client: AppSyncClient,
     private val itemDao: ShoppingItemDao,
     private val chatDao: ChatMessageDao,
-    private val stapleDao: StapleItemDao
+    private val stapleDao: StapleItemDao,
+    private val memberDao: com.skyplus.shopping.data.HouseholdMemberDao
 ) {
 
     val isConfigured: Boolean
@@ -41,7 +42,8 @@ class SyncEngine(
             // would pull nothing and look like a data loss.
             joinHousehold(householdId, displayName)
             val pushed = pushItems() + pushChat() + pushStaples()
-            val pulled = pullItems(householdId) + pullChat(householdId) + pullStaples(householdId)
+            val pulled = pullItems(householdId) + pullChat(householdId) + pullStaples(householdId) +
+                pullMemberships(householdId)
             SyncResult.Success(pushed = pushed, pulled = pulled)
         } catch (error: SyncException) {
             SyncResult.Failure(error.message ?: "Sync failed")
@@ -230,6 +232,55 @@ class SyncEngine(
                 stapleDao.upsert(row)
                 count++
             }
+        }
+        return count
+    }
+
+    /**
+     * Reads the household's members, so the app can finally say who is in it.
+     *
+     * Deliberately forgiving: until the query exists on the server, every call fails, and a failed
+     * membership read must not fail the whole sync or the list would stop updating because of a
+     * cosmetic feature. Anything unexpected here counts as "no members this time".
+     */
+    private suspend fun pullMemberships(householdId: String): Int {
+        val response = runCatching {
+            client.execute(
+                AppSyncOperations.LIST_MEMBERSHIPS,
+                JSONObject().put("householdId", householdId)
+            )
+        }.getOrNull() ?: return 0
+
+        val remote = response
+            .optJSONObject("data")
+            ?.optJSONArray("listMemberships")
+            ?: return 0
+
+        var count = 0
+        for (index in 0 until remote.length()) {
+            val row = remote.optJSONObject(index) ?: continue
+            val memberSub = row.optString("memberSub")
+            if (memberSub.isBlank()) continue
+            val household = row.optString("householdId")
+            if (household.isNotBlank() && household != householdId) continue
+            val name = row.optString("displayName").ifBlank { "Member" }
+
+            // One row per person per household. memberSub is the Cognito subject, which is stable
+            // across reinstalls, so the same person never appears twice.
+            memberDao.upsert(
+                com.skyplus.shopping.data.HouseholdMember(
+                    id = householdId + ":" + memberSub,
+                    householdId = householdId,
+                    memberKey = memberSub,
+                    displayName = name,
+                    role = row.optString("role").ifBlank { "member" },
+                    accountId = memberSub,
+                    // The wire carries epoch seconds, the app keeps millis - the same conversion
+                    // every other mapper in AppSyncOperations uses.
+                    joinedAt = row.optLong("joinedAt", 0L) * 1000L
+                )
+            )
+            count++
         }
         return count
     }

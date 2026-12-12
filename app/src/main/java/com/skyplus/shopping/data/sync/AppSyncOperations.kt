@@ -36,6 +36,15 @@ object AppSyncOperations {
     const val JOIN_HOUSEHOLD =
         "mutation Join(\$input: MembershipInput!) { joinHousehold(input: \$input) { householdId memberSub displayName } }"
 
+    /**
+     * Who is in this household.
+     *
+     * The app has been able to write a membership since the beginning but never able to read one
+     * back, so Members always showed 0 - not a display bug, a missing query. This is that query.
+     */
+    const val LIST_MEMBERSHIPS =
+        "query ListMemberships(\$householdId: ID!) { listMemberships(householdId: \$householdId) { householdId memberSub displayName joinedAt status role } }"
+
     const val PUT_STAPLE =
         "mutation PutStaple(\$input: StapleItemInput!) { putStapleItem(input: \$input) { id createdAt } }"
 }
