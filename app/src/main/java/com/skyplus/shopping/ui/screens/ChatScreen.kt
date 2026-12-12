@@ -265,10 +265,9 @@ fun ChatScreen(
         }
     }
 
-    // No imePadding here: MainActivity already wraps every screen in safeDrawingPadding, which
-    // includes the keyboard. Asking for it twice is what put a keyboard-height gap between the
-    // typing bar and the keyboard itself.
-    Column(modifier = Modifier.fillMaxSize()) {
+    // The root's safeDrawingPadding does not hand the keyboard inset down to this screen, so the
+    // composer stayed behind the keyboard. This is the one place that has to ask for it.
+    Column(modifier = Modifier.fillMaxSize().imePadding()) {
         Column(
             modifier = Modifier
                 // The header and the conversation are one surface now. A light bar over a dark
@@ -313,7 +312,9 @@ fun ChatScreen(
                 .weight(1f)
                 .background(com.skyplus.shopping.ui.theme.ChatColors.Canvas),
             contentPadding = PaddingValues(horizontal = SkySpacing.md, vertical = SkySpacing.sm),
-            verticalArrangement = Arrangement.spacedBy(SkySpacing.xs)
+            // Bottom-aligned: a chat grows upwards from the composer. Top-aligned messages left
+            // the whole lower half of the screen empty, which is what made the chat look abandoned.
+            verticalArrangement = Arrangement.spacedBy(SkySpacing.xs, Alignment.Bottom)
         ) {
             if (state.chatMessages.isEmpty()) {
                 item {
@@ -554,8 +555,8 @@ fun ChatScreen(
                         // A 1 dp boundary at 4.00:1 against the bar behind it. Without it the field
                         // and the composer bar are two navies 1.85:1 apart, which is a field nobody
                         // can find.
-                        focusedBorderColor = ChatColors.ComposerFieldBorder,
-                        unfocusedBorderColor = ChatColors.ComposerFieldBorder,
+                        focusedBorderColor = androidx.compose.ui.graphics.Color.Transparent,
+                        unfocusedBorderColor = androidx.compose.ui.graphics.Color.Transparent,
                         cursorColor = ChatColors.Accent
                     ),
                     modifier = Modifier
