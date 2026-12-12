@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A rounded outline around the one square of camera. Sage, thin, no fill. -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android"
+    android:shape="rectangle">
+    <stroke
+        android:width="2dp"
+        android:color="@color/scan_frame_stroke" />
+    <corners android:radius="20dp" />
+</shape>

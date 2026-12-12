@@ -266,13 +266,16 @@ fun ChatScreen(
         }
     }
 
-    Column(modifier = Modifier.fillMaxSize().imePadding()) {
+    // No imePadding here: MainActivity already wraps every screen in safeDrawingPadding, which
+    // includes the keyboard. Asking for it twice is what put a keyboard-height gap between the
+    // typing bar and the keyboard itself.
+    Column(modifier = Modifier.fillMaxSize()) {
         Column(
             modifier = Modifier
                 // The header and the conversation are one surface now. A light bar over a dark
                 // list was a seam that made the chat look like two screens stacked.
                 .background(ChatColors.Canvas)
-                .padding(horizontal = SkySpacing.lg, vertical = SkySpacing.sm)
+                .padding(horizontal = SkySpacing.md, vertical = SkySpacing.xs)
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
@@ -310,8 +313,8 @@ fun ChatScreen(
             modifier = Modifier
                 .weight(1f)
                 .background(com.skyplus.shopping.ui.theme.ChatColors.Canvas),
-            contentPadding = PaddingValues(SkySpacing.lg),
-            verticalArrangement = Arrangement.spacedBy(SkySpacing.sm)
+            contentPadding = PaddingValues(horizontal = SkySpacing.md, vertical = SkySpacing.sm),
+            verticalArrangement = Arrangement.spacedBy(SkySpacing.xs)
         ) {
             if (state.chatMessages.isEmpty()) {
                 item {
@@ -366,15 +369,10 @@ fun ChatScreen(
             }
         }
 
-        HorizontalDivider()
-
         Column(
             modifier = Modifier
                 .background(com.skyplus.shopping.ui.theme.ChatColors.Canvas)
-                // The composer has to sit on top of the keyboard, not behind it. Without this the
-                // input is hidden the moment the user starts typing - the "keyboard gap".
-                .imePadding()
-                .padding(SkySpacing.sm)
+                .padding(horizontal = SkySpacing.sm, vertical = SkySpacing.xs)
         ) {
             AnimatedVisibility(
                 visible = convertedNotice != null,

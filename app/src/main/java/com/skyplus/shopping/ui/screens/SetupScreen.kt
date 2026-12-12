@@ -131,9 +131,13 @@ fun SetupScreen(
                             ScanOptions()
                                 .apply {
                                     setDesiredBarcodeFormats(ScanOptions.QR_CODE)
-                                    setPrompt("Point the camera at the household QR")
+                                    setPrompt("")
                                     setBeepEnabled(false)
-                                    setOrientationLocked(false)
+                                    // Portrait, and our own square-of-camera screen.
+                                    setOrientationLocked(true)
+                                    setCaptureActivity(
+                                        com.skyplus.shopping.ui.scan.HouseholdScanActivity::class.java
+                                    )
                                 }
                         )
                     },

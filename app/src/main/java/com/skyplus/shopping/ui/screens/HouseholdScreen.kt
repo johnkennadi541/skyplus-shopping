@@ -207,9 +207,14 @@ fun HouseholdScreen(
                             scanLauncher.launch(
                                 ScanOptions().apply {
                                     setDesiredBarcodeFormats(ScanOptions.QR_CODE)
-                                    setPrompt("Point the camera at the household QR")
+                                    setPrompt("")
                                     setBeepEnabled(false)
-                                    setOrientationLocked(false)
+                                    // Portrait, and our own square-of-camera screen. Unlocked
+                                    // orientation is what made it open sideways.
+                                    setOrientationLocked(true)
+                                    setCaptureActivity(
+                                        com.skyplus.shopping.ui.scan.HouseholdScanActivity::class.java
+                                    )
                                 }
                             )
                         } catch (error: Throwable) {

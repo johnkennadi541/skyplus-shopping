@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The scanner's own colours, outside the Compose theme: this screen is an Activity the
+         barcode library draws, so it needs resources, not tokens. Same palette as the app. -->
+    <color name="scan_background">#FF0B1218</color>
+    <color name="scan_text">#FFF7F8F6</color>
+    <color name="scan_hint">#FFB7D8C5</color>
+    <color name="scan_frame_stroke">#FFB7D8C5</color>
+</resources>
