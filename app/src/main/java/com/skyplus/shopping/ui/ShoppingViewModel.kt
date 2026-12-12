@@ -21,6 +21,7 @@ import com.skyplus.shopping.data.media.VoiceRules
 import com.skyplus.shopping.data.media.CameraFiles
 import com.skyplus.shopping.data.sync.SyncException
 import com.skyplus.shopping.data.ChatMessage
+import com.skyplus.shopping.data.Deal
 import com.skyplus.shopping.data.DEFAULT_LIST_ID
 import com.skyplus.shopping.data.ChatNotifications
 import com.skyplus.shopping.data.Expense
@@ -254,6 +255,7 @@ class ShoppingViewModel(application: Application) : AndroidViewModel(application
     private val memberDao = database.householdMemberDao()
     private val expenseDao = database.expenseDao()
     private val planDao = database.planDao()
+    private val dealDao = database.dealDao()
 
     private val repository = ShoppingRepository(itemDao)
     private val chatRepository = ChatRepository(chatDao)
@@ -323,6 +325,65 @@ class ShoppingViewModel(application: Application) : AndroidViewModel(application
             started = SharingStarted.WhileSubscribed(5_000),
             initialValue = DEFAULT_LIST_ID
         )
+
+    /**
+     * When the notifications screen was last opened.
+     *
+     * Deliberately a flow of its own rather than a field on [ShoppingUiState]: the state object is
+     * built by one large combine, and adding a field to it would mean threading a new source
+     * through every branch of that chain to carry a single number that only one screen reads.
+     */
+    val notificationsSeenAt: StateFlow<Long> =
+        settings.notificationsSeenAt.stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5_000),
+            initialValue = 0L
+        )
+
+    /** Marks the feed seen. The screen passes the newest entry's time, not "now". */
+    /**
+     * Records a price someone saw.
+     *
+     * Refuses an empty name or a price of zero rather than writing a row nobody can read: a deal
+     * with no price is a note, and the app already has notes.
+     */
+    fun addDeal(
+        itemName: String,
+        priceMinor: Long,
+        store: String,
+        note: String,
+        expiresAt: Long
+    ) {
+        val clean = itemName.trim().take(40)
+        if (clean.isEmpty() || priceMinor <= 0L) return
+        val current = uiState.value
+        if (current.householdCode.isBlank()) return
+        val me = current.members.firstOrNull { it.displayName == current.memberName }?.memberKey
+            ?: current.memberName
+        viewModelScope.launch {
+            dealDao.upsert(
+                Deal(
+                    householdId = current.householdCode,
+                    itemName = clean,
+                    priceMinor = priceMinor,
+                    store = store.trim().take(40),
+                    note = note.trim().take(120),
+                    addedBy = me,
+                    expiresAt = expiresAt
+                )
+            )
+        }
+    }
+
+    /** Soft delete, so the removal can reach the server later. */
+    fun deleteDeal(id: String) {
+        viewModelScope.launch { dealDao.softDelete(id) }
+    }
+
+    fun markNotificationsSeen(at: Long) {
+        if (at <= 0L) return
+        viewModelScope.launch { settings.setNotificationsSeen(at) }
+    }
 
     /** Creates a named list and switches to it, because that is why it was created. */
     fun createList(name: String) {
@@ -417,6 +478,25 @@ class ShoppingViewModel(application: Application) : AndroidViewModel(application
             if (code.isBlank()) flowOf(emptyList<Expense>()) else expenseDao.observe(code)
         }
 
+    /**
+     * The prices this household has recorded, newest first.
+     *
+     * A flow of its own rather than a field on ShoppingUiState for the same reason the notification
+     * timestamp is: one screen reads it, and threading it through the state combine would cost more
+     * than it explains.
+     */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    val deals: StateFlow<List<Deal>> =
+        settings.householdCode
+            .flatMapLatest { code ->
+                if (code.isBlank()) flowOf(emptyList<Deal>()) else dealDao.observeDeals(code)
+            }
+            .stateIn(
+                scope = viewModelScope,
+                started = SharingStarted.WhileSubscribed(5_000),
+                initialValue = emptyList()
+            )
+
     @OptIn(ExperimentalCoroutinesApi::class)
     private val planFlow: Flow<List<Plan>> =
         settings.householdCode.flatMapLatest { code ->
@@ -484,6 +564,9 @@ class ShoppingViewModel(application: Application) : AndroidViewModel(application
         }
     }
 
+    // flatMapLatest is still experimental in this coroutines version. Opting in here, at the one
+    // place that uses it, is what the compiler asks for - and it clears the last warning in the app.
+    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
     val uiState: StateFlow<ShoppingUiState> = combine(
         settings.activeListId.flatMapLatest { listId -> repository.observeItems(listId) },
         profileFlow,

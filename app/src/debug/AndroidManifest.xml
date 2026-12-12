@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+
+    <!--
+        Debug builds only: swap the application class for one that records crashes.
+
+        tools:replace is required because the main manifest already declares android:name.
+        Release builds are untouched and keep SkyPlusApp, and this file is not merged into them.
+    -->
+    <application
+        android:name=".DebugSkyPlusApp"
+        tools:replace="android:name" />
+</manifest>

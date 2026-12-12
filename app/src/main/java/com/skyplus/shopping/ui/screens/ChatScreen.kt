@@ -19,7 +19,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.filled.AttachFile
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Send
+import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -42,13 +42,19 @@ import com.skyplus.shopping.data.tick
 import com.skyplus.shopping.data.ChatMessage
 import com.skyplus.shopping.data.ShoppingItem
 import com.skyplus.shopping.ui.Motion
-import com.skyplus.shopping.ui.components.SyncStatusPill
+import com.skyplus.shopping.ui.components.PillChip
+import com.skyplus.shopping.ui.components.SyncBadge
+import com.skyplus.shopping.ui.components.syncVisualState
+import com.skyplus.shopping.ui.dayLabel
+import com.skyplus.shopping.ui.sameDay
 import com.skyplus.shopping.ui.formatQuantity
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -58,6 +64,11 @@ import androidx.compose.ui.graphics.graphicsLayer
 import com.skyplus.shopping.ui.unitLabelRes
 import com.skyplus.shopping.ui.ShoppingUiState
 import com.skyplus.shopping.ui.motionDuration
+import androidx.compose.foundation.BorderStroke
+import com.skyplus.shopping.ui.theme.BrandOnErrorContainer
+import com.skyplus.shopping.ui.theme.ChatColors
+import com.skyplus.shopping.ui.theme.SkyBubble
+import com.skyplus.shopping.ui.theme.SkyElevation
 import com.skyplus.shopping.ui.theme.SkySpacing
 import kotlinx.coroutines.delay
 import java.text.SimpleDateFormat
@@ -257,24 +268,42 @@ fun ChatScreen(
 
     Column(modifier = Modifier.fillMaxSize().imePadding()) {
         Column(
-            modifier = Modifier.padding(horizontal = SkySpacing.lg, vertical = SkySpacing.sm)
+            modifier = Modifier
+                // The header and the conversation are one surface now. A light bar over a dark
+                // list was a seam that made the chat look like two screens stacked.
+                .background(ChatColors.Canvas)
+                .padding(horizontal = SkySpacing.lg, vertical = SkySpacing.sm)
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     text = stringResource(R.string.chat_title),
                     style = MaterialTheme.typography.titleMedium,
+                    color = ChatColors.OnCanvas,
                     modifier = Modifier.weight(1f)
                 )
-                // The same pill the list shows: a message waiting to send is exactly the moment
+                // The same badge the list shows: a message waiting to send is exactly the moment
                 // someone needs to know the cloud is not reachable.
-                SyncStatusPill(state = state, onSyncNow = onSyncNow)
-                TextButton(onClick = onOpenPlans) {
-                    Text(stringResource(R.string.plans_open))
-                }
+                SyncBadge(
+                    state = syncVisualState(
+                        ready = state.syncReady,
+                        syncing = state.isSyncing,
+                        error = state.lastSyncError,
+                        pending = state.pendingSyncCount
+                    ),
+                    label = syncLabel(state),
+                    onClick = onSyncNow
+                )
+                PillChip(
+                    text = stringResource(R.string.plans_open),
+                    accent = true,
+                    onClick = onOpenPlans
+                )
             }
         }
 
-        HorizontalDivider()
+        // Decorative: the header and the list are the same colour, so this is a hairline that
+        // separates them without pretending to be a control boundary.
+        HorizontalDivider(color = ChatColors.TimestampOutgoing.copy(alpha = 0.35f))
 
         LazyColumn(
             state = listState,
@@ -355,7 +384,7 @@ fun ChatScreen(
                 Text(
                     text = stringResource(R.string.chat_converted, convertedNotice.orEmpty()),
                     style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.secondary,
+                    color = ChatColors.Accent,
                     modifier = Modifier.padding(horizontal = SkySpacing.sm, vertical = SkySpacing.xs)
                 )
             }
@@ -407,7 +436,9 @@ fun ChatScreen(
                     Text(
                         text = message,
                         style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.error,
+                        // The theme's error red measures 2.8:1 on the navy canvas; this tone is
+                        // 7.37:1, which is what makes a failure readable in a dark chat.
+                        color = ChatColors.Danger,
                         modifier = Modifier.weight(1f)
                     )
                     TextButton(onClick = { captureError = null }) { Text("OK") }
@@ -427,6 +458,8 @@ fun ChatScreen(
                     ) {
                         LinearProgressIndicator(
                             progress = { percent },
+                            color = ChatColors.Accent,
+                            trackColor = ChatColors.OnCanvas.copy(alpha = 0.16f),
                             modifier = Modifier.weight(1f)
                         )
                         Text(
@@ -447,7 +480,7 @@ fun ChatScreen(
                         Text(
                             text = message,
                             style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.error,
+                            color = ChatColors.Danger,
                             modifier = Modifier.weight(1f)
                         )
                         TextButton(onClick = onDismissPhotoError) { Text("OK") }
@@ -476,7 +509,8 @@ fun ChatScreen(
                     placeholder = {
                         Text(
                             stringResource(R.string.chat_hint),
-                            color = com.skyplus.shopping.ui.theme.ChatColors.Muted
+                            // 4.55:1 on the field fill. The shared Muted tone is 3.70:1 there.
+                            color = ChatColors.TimestampIncoming
                         )
                     },
                     maxLines = 4,
@@ -486,9 +520,12 @@ fun ChatScreen(
                         unfocusedContainerColor = com.skyplus.shopping.ui.theme.ChatColors.ComposerField,
                         focusedTextColor = com.skyplus.shopping.ui.theme.ChatColors.OnCanvas,
                         unfocusedTextColor = com.skyplus.shopping.ui.theme.ChatColors.OnCanvas,
-                        focusedBorderColor = androidx.compose.ui.graphics.Color.Transparent,
-                        unfocusedBorderColor = androidx.compose.ui.graphics.Color.Transparent,
-                        cursorColor = com.skyplus.shopping.ui.theme.ChatColors.Accent
+                        // A 1 dp boundary at 4.00:1 against the bar behind it. Without it the field
+                        // and the composer bar are two navies 1.85:1 apart, which is a field nobody
+                        // can find.
+                        focusedBorderColor = ChatColors.ComposerFieldBorder,
+                        unfocusedBorderColor = ChatColors.ComposerFieldBorder,
+                        cursorColor = ChatColors.Accent
                     ),
                     modifier = Modifier
                         .weight(1f)
@@ -513,7 +550,7 @@ fun ChatScreen(
                             }
                         ) {
                             Icon(
-                                Icons.Filled.Send,
+                                Icons.AutoMirrored.Filled.Send,
                                 contentDescription = stringResource(R.string.chat_send),
                                 tint = com.skyplus.shopping.ui.theme.ChatColors.OnAccent
                             )
@@ -762,6 +799,10 @@ private fun MessageBubble(
         com.skyplus.shopping.data.media.VoicePlayer.State(),
     onToggleVoice: (String, String) -> Unit = { _, _ -> }
 ) {
+    // The bubble takes at most 82% of the row instead of a fixed 300 dp: at 200% font scale a
+    // fixed width clips the text, and a clipped message cannot be read at any font size.
+    BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+    val bubbleMax = maxWidth * 0.82f
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = if (isMine) Arrangement.End else Arrangement.Start
@@ -776,8 +817,18 @@ private fun MessageBubble(
 
         Card(
             modifier = modifier
-                .widthIn(max = 300.dp)
+                .widthIn(max = bubbleMax)
                 .combinedClickable(onClick = {}, onLongClick = onLongPress),
+            // A photo is its own frame, so only a text bubble gets the 1 dp highlight. Without it a
+            // borderless bubble on a navy canvas is a shape nobody can find: the two surfaces differ
+            // by 1.85:1 on tone alone.
+            border = if (isPhoto) null else BorderStroke(
+                SkyBubble.HighlightWidth,
+                ChatColors.BubbleHighlight
+            ),
+            elevation = CardDefaults.cardElevation(
+                defaultElevation = if (isPhoto) SkyElevation.Flat else ChatColors.BubbleShadowElevation
+            ),
             colors = CardDefaults.cardColors(
                 // The chat has its own palette: a dark canvas makes photos look like photos, and
                 // every pair here was checked for contrast rather than picked by eye.
@@ -841,6 +892,9 @@ private fun MessageBubble(
                         } else {
                             0f
                         },
+                        // The shared voice tint measures 1.38:1 on the Sage bubble.
+                        trackColor = if (isMine) ChatColors.VoiceTrackOnOutgoing
+                        else ChatColors.VoiceTrack,
                         onToggle = { onToggleVoice(message.id, message.mediaUrl) }
                     )
                 }
@@ -864,7 +918,11 @@ private fun MessageBubble(
                     Text(
                         text = (if (isMine) "" else message.senderName + " · ") +
                             timeFormat.format(Date(message.createdAt)),
-                        style = MaterialTheme.typography.labelSmall
+                        style = MaterialTheme.typography.labelSmall,
+                        // One grey cannot serve both bubbles: 4.55:1 on incoming, 4.90:1 on
+                        // outgoing, and the shared Muted tone fails on the Sage bubble.
+                        color = if (isMine) ChatColors.TimestampOutgoing
+                        else ChatColors.TimestampIncoming
                     )
                     if (isMine) {
                         Spacer(modifier = Modifier.width(SkySpacing.xs))
@@ -876,6 +934,7 @@ private fun MessageBubble(
                 }
             }
         }
+    }
     }
 }
 
@@ -983,13 +1042,18 @@ private fun MessageTickIndicator(tick: MessageTick, onRetry: () -> Unit) {
                 Icon(
                     Icons.Filled.Error,
                     contentDescription = description,
-                    tint = MaterialTheme.colorScheme.error
+                    // Deep red, 6.51:1 on the Sage bubble. The theme's error tone measures 1.28:1
+                    // here, which is invisible: a tick is only useful if it can be seen.
+                    tint = BrandOnErrorContainer
                 )
             }
         else -> {
+            // The ticks sit inside an outgoing Sage bubble. Champagne (the old read tick) measures
+            // 1.18:1 there, and the theme's onPrimary is 1.1:1 in dark mode, so both are read from
+            // the chat palette instead: unread 4.90:1, read 9.45:1.
             val color =
-                if (tick == MessageTick.READ) MaterialTheme.colorScheme.tertiary
-                else MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.7f)
+                if (tick == MessageTick.READ) ChatColors.OnOutgoing
+                else ChatColors.TimestampOutgoing
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier.semantics { contentDescription = description }
@@ -1013,32 +1077,68 @@ private fun MessageTickIndicator(tick: MessageTick, onRetry: () -> Unit) {
     }
 }
 
-/** True when two timestamps fall on the same calendar day. */
-private fun sameDay(a: Long, b: Long): Boolean {
-    val first = java.util.Calendar.getInstance().apply { timeInMillis = a }
-    val second = java.util.Calendar.getInstance().apply { timeInMillis = b }
-    return first.get(java.util.Calendar.YEAR) == second.get(java.util.Calendar.YEAR) &&
-        first.get(java.util.Calendar.DAY_OF_YEAR) == second.get(java.util.Calendar.DAY_OF_YEAR)
+/** The words beside the sync dot. Strings live here because they are translated per screen. */
+@Composable
+private fun syncLabel(state: ShoppingUiState): String = when {
+    !state.syncReady -> stringResource(R.string.sync_local_only)
+    state.isSyncing -> stringResource(R.string.sync_running)
+    state.lastSyncError != null -> stringResource(R.string.sync_failed)
+    state.pendingSyncCount > 0 -> stringResource(R.string.sync_pending, state.pendingSyncCount)
+    state.lastSyncedAt > 0L -> stringResource(R.string.sync_done)
+    else -> stringResource(R.string.sync_tap)
 }
 
-/** "Today", "Yesterday", or a date. A divider that says 09/12/2026 every time helps nobody. */
-private fun dayLabel(millis: Long): String {
-    val now = java.util.Calendar.getInstance()
-    val then = java.util.Calendar.getInstance().apply { timeInMillis = millis }
-    val sameYear = now.get(java.util.Calendar.YEAR) == then.get(java.util.Calendar.YEAR)
-    return when {
-        sameDay(millis, System.currentTimeMillis()) -> "Today"
-        sameDay(millis, System.currentTimeMillis() - 86_400_000L) -> "Yesterday"
-        sameYear -> java.text.SimpleDateFormat("d MMM", Locale.getDefault()).format(Date(millis))
-        else -> java.text.SimpleDateFormat("d MMM yyyy", Locale.getDefault()).format(Date(millis))
+/**
+ * The largest a chat photo is ever drawn at. 1080 px is more than any bubble needs and well under
+ * what a phone camera produces, which is the point: the old code decoded a 12 MP photo at full size
+ * and held it in memory.
+ */
+private const val PHOTO_TARGET_PX = 1080
+
+/**
+ * A small cache, evicted by size, so scrolling back up a conversation does not re-download and
+ * re-decode the same photos.
+ */
+private val photoCache =
+    object : android.util.LruCache<String, android.graphics.Bitmap>(8 * 1024 * 1024) {
+        override fun sizeOf(key: String, value: android.graphics.Bitmap): Int = value.byteCount
     }
+
+/**
+ * Downloads and decodes a chat photo at a sane size.
+ *
+ * Two passes: the first reads only the dimensions, the second decodes with an inSampleSize that
+ * lands near [PHOTO_TARGET_PX]. A single pass with BitmapFactory.decodeStream allocates the whole
+ * photo — on a 12 MP camera image that is about 48 MB, which is how a chat screen closes an app on
+ * a cheap phone.
+ *
+ * Still not a library. Coil would be a dependency and a few megabytes for something a shopping list
+ * needs once per photo.
+ */
+private fun decodePhoto(url: String): android.graphics.Bitmap? {
+    photoCache.get(url)?.let { return it }
+    val bytes = runCatching {
+        java.net.URL(url).openStream().use { it.readBytes() }
+    }.getOrNull() ?: return null
+
+    val bounds = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
+    android.graphics.BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
+
+    var sample = 1
+    while (bounds.outWidth > 0 && bounds.outWidth / (sample * 2) >= PHOTO_TARGET_PX) {
+        sample *= 2
+    }
+    val options = android.graphics.BitmapFactory.Options().apply { inSampleSize = sample }
+    val bitmap = runCatching {
+        android.graphics.BitmapFactory.decodeByteArray(bytes, 0, bytes.size, options)
+    }.getOrNull() ?: return null
+
+    photoCache.put(url, bitmap)
+    return bitmap
 }
 
 /**
  * A photo in a bubble, decoded off the main thread.
- *
- * Deliberately not a library: one bitmap, one size, no cache. Coil would be a dependency and a few
- * megabytes for something a shopping list needs exactly once per photo.
  */
 @Composable
 private fun RemotePhoto(
@@ -1051,9 +1151,7 @@ private fun RemotePhoto(
     var bitmap by remember(url) { mutableStateOf<android.graphics.Bitmap?>(null) }
     LaunchedEffect(url) {
         bitmap = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-            runCatching {
-                java.net.URL(url).openStream().use { android.graphics.BitmapFactory.decodeStream(it) }
-            }.getOrNull()
+            decodePhoto(url)
         }
     }
     // Full bleed fills the bubble; the inline version sits inside a text bubble at a fixed size.
@@ -1142,6 +1240,7 @@ private fun VoiceBubble(
     durationMs: Long,
     isPlaying: Boolean,
     progress: Float,
+    trackColor: Color,
     onToggle: () -> Unit,
 ) {
     Row(
@@ -1155,17 +1254,21 @@ private fun VoiceBubble(
             if (isPlaying) {
                 Icon(
                     painter = androidx.compose.ui.res.painterResource(R.drawable.ic_pause),
-                    contentDescription = stringResource(R.string.voice_pause)
+                    contentDescription = stringResource(R.string.voice_pause),
+                    tint = trackColor
                 )
             } else {
                 Icon(
                     imageVector = Icons.Rounded.PlayArrow,
-                    contentDescription = stringResource(R.string.voice_play)
+                    contentDescription = stringResource(R.string.voice_play),
+                    tint = trackColor
                 )
             }
         }
         LinearProgressIndicator(
             progress = { progress },
+            color = trackColor,
+            trackColor = trackColor.copy(alpha = 0.3f),
             modifier = Modifier.weight(1f)
         )
         Text(

@@ -1,34 +1,29 @@
 package com.skyplus.shopping.ui.screens
 
-import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.ShoppingCart
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -37,18 +32,40 @@ import com.skyplus.shopping.data.ShoppingItem
 import com.skyplus.shopping.data.ShoppingPriority
 import com.skyplus.shopping.data.StapleItem
 import com.skyplus.shopping.ui.ItemFilter
+import com.skyplus.shopping.ui.Motion
 import com.skyplus.shopping.ui.ShoppingUiState
 import com.skyplus.shopping.ui.SortOrder
 import com.skyplus.shopping.ui.asRupees
-import com.skyplus.shopping.ui.Motion
 import com.skyplus.shopping.ui.categoryLabel
-import com.skyplus.shopping.ui.categoryLabelRes
-import com.skyplus.shopping.ui.motionDuration
 import com.skyplus.shopping.ui.formatQuantity
-import com.skyplus.shopping.ui.priorityLabelRes
+import com.skyplus.shopping.ui.greetingRes
+import com.skyplus.shopping.ui.partOfDayRes
+import com.skyplus.shopping.ui.motionDuration
 import com.skyplus.shopping.ui.unitLabelRes
+import com.skyplus.shopping.ui.components.EmptyState
+import com.skyplus.shopping.ui.components.HeroCard
+import com.skyplus.shopping.ui.components.HeroStat
+import com.skyplus.shopping.ui.components.PillChip
+import com.skyplus.shopping.ui.components.PremiumCard
+import com.skyplus.shopping.ui.components.QuantityStepper
+import com.skyplus.shopping.ui.components.SectionHeader
+import com.skyplus.shopping.ui.components.SyncBadge
+import com.skyplus.shopping.ui.components.SyncVisualState
+import com.skyplus.shopping.ui.theme.BrandChampagne
+import com.skyplus.shopping.ui.theme.SkyGlass
 import com.skyplus.shopping.ui.theme.SkySpacing
 
+/**
+ * The screen the app is actually for.
+ *
+ * The signature is deliberately unchanged from the previous version: every callback the activity
+ * passes in is still here, with the same name and the same meaning. Only the drawing changed.
+ *
+ * Reading order matters. The top answers "how am I doing" — the budget, as one hero card. The
+ * middle answers "where is that item" — search, filters, sort. The bottom is the list itself, which
+ * stays flat: a shopping list is read forty times in a shop, and a bubble around every line is noise
+ * a thumb has to work through.
+ */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun ListScreen(
@@ -67,6 +84,7 @@ fun ListScreen(
     onSyncNow: () -> Unit,
     onQuantityChange: (ShoppingItem, Boolean) -> Unit,
     onImport: (String) -> Unit,
+    onOpenDeals: () -> Unit = {},
     lists: List<Pair<String, String>> = emptyList(),
     activeListId: String = "default",
     onSwitchList: (String) -> Unit = {},
@@ -99,35 +117,21 @@ fun ListScreen(
                     .horizontalScroll(rememberScrollState()),
                 horizontalArrangement = Arrangement.spacedBy(SkySpacing.xs)
             ) {
-                AssistChip(
-                    onClick = { onSwitchList("default") },
-                    label = { Text(stringResource(R.string.list_default)) },
-                    colors = if (activeListId == "default") {
-                        androidx.compose.material3.AssistChipDefaults.assistChipColors(
-                            containerColor = MaterialTheme.colorScheme.primaryContainer,
-                            labelColor = MaterialTheme.colorScheme.onPrimaryContainer
-                        )
-                    } else {
-                        androidx.compose.material3.AssistChipDefaults.assistChipColors()
-                    }
+                PillChip(
+                    text = stringResource(R.string.list_default),
+                    selected = activeListId == "default",
+                    onClick = { onSwitchList("default") }
                 )
                 lists.forEach { (id, name) ->
-                    AssistChip(
-                        onClick = { onSwitchList(id) },
-                        label = { Text(name) },
-                        colors = if (activeListId == id) {
-                            androidx.compose.material3.AssistChipDefaults.assistChipColors(
-                                containerColor = MaterialTheme.colorScheme.primaryContainer,
-                                labelColor = MaterialTheme.colorScheme.onPrimaryContainer
-                            )
-                        } else {
-                            androidx.compose.material3.AssistChipDefaults.assistChipColors()
-                        }
+                    PillChip(
+                        text = name,
+                        selected = activeListId == id,
+                        onClick = { onSwitchList(id) }
                     )
                 }
-                AssistChip(
-                    onClick = { showNewList = true },
-                    label = { Text(stringResource(R.string.list_add)) }
+                PillChip(
+                    text = stringResource(R.string.list_add),
+                    onClick = { showNewList = true }
                 )
             }
         }
@@ -142,7 +146,8 @@ fun ListScreen(
                     } else {
                         stringResource(greetingRes(), state.memberName)
                     },
-                style = MaterialTheme.typography.headlineSmall
+                style = MaterialTheme.typography.headlineSmall,
+                modifier = Modifier.padding(top = SkySpacing.xs)
             )
         }
 
@@ -153,39 +158,25 @@ fun ListScreen(
                     .horizontalScroll(rememberScrollState()),
                 horizontalArrangement = Arrangement.spacedBy(SkySpacing.sm)
             ) {
-                FilterChip(
+                PillChip(
+                    text = stringResource(R.string.filter_all) + " (" + state.items.size + ")",
                     selected = state.filter == ItemFilter.ALL,
-                    onClick = { onFilter(ItemFilter.ALL) },
-                    label = {
-                        Text(
-                            stringResource(R.string.filter_all) + " (" + state.items.size + ")"
-                        )
-                    }
+                    onClick = { onFilter(ItemFilter.ALL) }
                 )
-                FilterChip(
+                PillChip(
+                    text = stringResource(R.string.filter_to_buy) + " (" + state.toBuyCount + ")",
                     selected = state.filter == ItemFilter.TO_BUY,
-                    onClick = { onFilter(ItemFilter.TO_BUY) },
-                    label = {
-                        Text(
-                            stringResource(R.string.filter_to_buy) +
-                                " (" + state.toBuyCount + ")"
-                        )
-                    }
+                    onClick = { onFilter(ItemFilter.TO_BUY) }
                 )
-                FilterChip(
+                PillChip(
+                    text = stringResource(R.string.filter_in_cart) + " (" + state.inCartCount + ")",
                     selected = state.filter == ItemFilter.IN_CART,
-                    onClick = { onFilter(ItemFilter.IN_CART) },
-                    label = {
-                        Text(
-                            stringResource(R.string.filter_in_cart) +
-                                " (" + state.inCartCount + ")"
-                        )
-                    }
+                    onClick = { onFilter(ItemFilter.IN_CART) }
                 )
             }
         }
 
-        item { BudgetCard(state = state, onEditBudget = onEditBudget) }
+        item { BudgetHero(state = state, onEditBudget = onEditBudget) }
 
         // Search sits below the overview: the top of the screen answers "how am I doing", and the
         // search answers "where is that item" - a question asked second.
@@ -196,6 +187,7 @@ fun ListScreen(
                 leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
                 placeholder = { Text(stringResource(R.string.search_hint)) },
                 singleLine = true,
+                shape = RoundedCornerShape(99.dp),
                 modifier = Modifier.fillMaxWidth()
             )
         }
@@ -214,57 +206,50 @@ fun ListScreen(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(SkySpacing.xs)
             ) {
-                TextButton(onClick = { onSort(nextSort(state.sort)) }) {
-                    Text(
-                        stringResource(R.string.sort_prefix) + ": " +
-                            stringResource(sortLabelRes(state.sort))
+                PillChip(
+                    text = stringResource(R.string.deals_title),
+                    onClick = onOpenDeals
+                )
+                PillChip(
+                    text = stringResource(R.string.sort_prefix) + ": " +
+                        stringResource(sortLabelRes(state.sort)),
+                    onClick = { onSort(nextSort(state.sort)) }
+                )
+                if (state.inCartCount > 0) {
+                    PillChip(
+                        text = stringResource(R.string.finish_trip),
+                        onClick = { showFinish = true }
+                    )
+                    PillChip(
+                        text = stringResource(R.string.clear_checked),
+                        onClick = { confirmClear = true }
                     )
                 }
-                if (state.inCartCount > 0) {
-                    TextButton(onClick = { showFinish = true }) {
-                        Text(stringResource(R.string.finish_trip))
-                    }
-                }
-                if (state.inCartCount > 0) {
-                    TextButton(onClick = { confirmClear = true }) {
-                        Text(stringResource(R.string.clear_checked))
-                    }
-                }
-                TextButton(onClick = { showImport = true }) {
-                    Text(stringResource(R.string.import_action))
-                }
-                TextButton(onClick = onShareList) {
-                    Text(stringResource(R.string.share_list))
-                }
+                PillChip(
+                    text = stringResource(R.string.import_action),
+                    onClick = { showImport = true }
+                )
+                PillChip(
+                    text = stringResource(R.string.share_list),
+                    onClick = onShareList
+                )
             }
         }
 
         if (state.staples.isNotEmpty()) {
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(SkySpacing.xs)) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            text = stringResource(R.string.staples_title),
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                        TextButton(onClick = onAddAllStaples) {
-                            Text(stringResource(R.string.staples_add_all))
-                        }
-                    }
+                    SectionHeader(
+                        title = stringResource(R.string.staples_title),
+                        action = stringResource(R.string.staples_add_all),
+                        onAction = onAddAllStaples
+                    )
                     FlowRow(
                         horizontalArrangement = Arrangement.spacedBy(SkySpacing.sm),
                         verticalArrangement = Arrangement.spacedBy(SkySpacing.xs)
                     ) {
                         state.staples.forEach { staple ->
-                            AssistChip(
-                                onClick = { onAddStaple(staple) },
-                                label = { Text(staple.name) }
-                            )
+                            PillChip(text = staple.name, onClick = { onAddStaple(staple) })
                         }
                     }
                 }
@@ -274,20 +259,13 @@ fun ListScreen(
         if (state.quickAddNames.isNotEmpty()) {
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(SkySpacing.xs)) {
-                    Text(
-                        text = stringResource(R.string.quick_add),
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
+                    SectionHeader(title = stringResource(R.string.quick_add))
                     FlowRow(
                         horizontalArrangement = Arrangement.spacedBy(SkySpacing.sm),
                         verticalArrangement = Arrangement.spacedBy(SkySpacing.xs)
                     ) {
                         state.quickAddNames.forEach { frequent ->
-                            AssistChip(
-                                onClick = { onQuickAdd(frequent) },
-                                label = { Text(frequent) }
-                            )
+                            PillChip(text = frequent, onClick = { onQuickAdd(frequent) })
                         }
                     }
                 }
@@ -301,7 +279,7 @@ fun ListScreen(
                     ItemFilter.TO_BUY -> stringResource(R.string.list_empty_to_buy)
                     ItemFilter.IN_CART -> stringResource(R.string.list_empty_in_cart)
                 }
-                EmptyHint(emptyText)
+                EmptyState(title = emptyText, icon = Icons.Filled.ShoppingCart)
             }
         } else {
             items(visible, key = { it.id }) { item ->
@@ -456,107 +434,47 @@ fun ListScreen(
     }
 }
 
-private fun nextSort(current: SortOrder): SortOrder = when (current) {
-    SortOrder.ADDED -> SortOrder.NAME
-    SortOrder.NAME -> SortOrder.CATEGORY
-    SortOrder.CATEGORY -> SortOrder.ADDED
-}
-
-private fun sortLabelRes(sort: SortOrder): Int = when (sort) {
-    SortOrder.ADDED -> R.string.sort_added
-    SortOrder.NAME -> R.string.sort_name
-    SortOrder.CATEGORY -> R.string.sort_category
-}
-
+/**
+ * The budget, as one hero card: the number, how far through it is, and three supporting figures.
+ *
+ * The bar's colour is the state, and the state is also written down. A person who cannot separate
+ * Champagne from red still reads "over budget" in words further down the card.
+ */
 @Composable
-private fun BudgetCard(state: ShoppingUiState, onEditBudget: () -> Unit) {
+private fun BudgetHero(state: ShoppingUiState, onEditBudget: () -> Unit) {
     val motion = motionDuration(Motion.NORMAL)
     val animatedProgress by animateFloatAsState(
         targetValue = state.progress,
         animationSpec = tween(motion),
         label = "budgetProgress"
     )
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.primary,
-            contentColor = MaterialTheme.colorScheme.onPrimary
-        )
-    ) {
-        Column(
-            modifier = Modifier.padding(SkySpacing.lg),
-            verticalArrangement = Arrangement.spacedBy(SkySpacing.sm)
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    text = stringResource(R.string.budget_title),
-                    style = MaterialTheme.typography.titleMedium,
-                    modifier = Modifier.weight(1f)
-                )
-                TextButton(
-                    onClick = onEditBudget,
-                    colors = ButtonDefaults.textButtonColors(
-                        contentColor = MaterialTheme.colorScheme.tertiary
-                    )
-                ) {
-                    Text(
-                        stringResource(
-                            if (state.budget <= 0.0) R.string.budget_set
-                            else R.string.budget_change
-                        )
-                    )
-                }
-            }
-
-            // The card is titled Budget, so its big number is the budget. It used to be the amount
-            // spent, unlabelled - which meant a card reading "Budget ... Rs 0.00" sat above a line
-            // reading "Remaining Rs 1,000.00". Both were right and together they read as a bug.
-            Text(text = state.budget.asRupees(), style = MaterialTheme.typography.headlineMedium)
-
-            LinearProgressIndicator(
-                progress = { animatedProgress },
-                color = MaterialTheme.colorScheme.tertiary,
-                trackColor = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.24f),
-                modifier = Modifier.fillMaxWidth()
-            )
-
-            Row(modifier = Modifier.fillMaxWidth()) {
-                StatColumn(
-                    label = stringResource(R.string.budget_spent),
-                    value = state.spent.asRupees(),
-                    modifier = Modifier.weight(1f)
-                )
-                StatColumn(
-                    label = stringResource(R.string.budget_remaining),
-                    value = state.remaining.asRupees(),
-                    modifier = Modifier.weight(1f)
-                )
-                StatColumn(
-                    label = stringResource(R.string.budget_planned),
-                    value = state.planned.asRupees(),
-                    modifier = Modifier.weight(1f)
-                )
-            }
-
-            if (state.isOverBudget) {
-                Text(
-                    text = stringResource(R.string.budget_over),
-                    style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.tertiary
-                )
-            }
-        }
-    }
+    HeroCard(
+        label = stringResource(R.string.budget_title),
+        value = state.budget.asRupees(),
+        caption = if (state.budget <= 0.0) stringResource(R.string.budget_not_set) else null,
+        progress = if (state.budget > 0.0) animatedProgress else null,
+        progressColor =
+            if (state.isOverBudget) MaterialTheme.colorScheme.error else BrandChampagne,
+        stats = listOf(
+            HeroStat(stringResource(R.string.budget_spent), state.spent.asRupees()),
+            HeroStat(stringResource(R.string.budget_remaining), state.remaining.asRupees()),
+            HeroStat(stringResource(R.string.budget_planned), state.planned.asRupees())
+        ),
+        actionLabel =
+            if (state.budget <= 0.0) stringResource(R.string.budget_set)
+            else stringResource(R.string.budget_change),
+        onAction = onEditBudget
+    )
 }
 
-@Composable
-private fun StatColumn(label: String, value: String, modifier: Modifier = Modifier) {
-    Column(modifier = modifier) {
-        Text(text = label, style = MaterialTheme.typography.labelSmall)
-        Text(text = value, style = MaterialTheme.typography.bodyMedium)
-    }
-}
-
+/**
+ * One line of the list.
+ *
+ * The card is flat on purpose: the tap target is the name block, the checkbox is a real checkbox,
+ * and the stepper lives under the row so a thumb reaching for "add one more" cannot hit "delete"
+ * by mistake. A completed row fades to 55% rather than disappearing, so an accidental tap is easy
+ * to undo.
+ */
 @Composable
 private fun ShoppingItemRow(
     item: ShoppingItem,
@@ -568,7 +486,7 @@ private fun ShoppingItemRow(
 ) {
     val motion = motionDuration(Motion.FAST)
     val contentAlpha by animateFloatAsState(
-        targetValue = if (item.isPurchased) 0.55f else 1f,
+        targetValue = if (item.isPurchased) SkyGlass.CompletedRowAlpha else 1f,
         animationSpec = tween(motion),
         label = "rowAlpha"
     )
@@ -583,203 +501,160 @@ private fun ShoppingItemRow(
         else -> ""
     }
 
-    Card(modifier = modifier.fillMaxWidth()) {
-        Column(modifier = Modifier.fillMaxWidth()) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(end = SkySpacing.xs),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                val haptics = LocalHapticFeedback.current
-                Checkbox(
-                    checked = item.isPurchased,
-                    onCheckedChange = {
-                        // LongPress is the standard weight for a toggle; the lighter types are
-                        // imperceptible on most phones and read as a broken button.
-                        haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                        onToggle()
-                    }
-                )
+    PremiumCard(
+        modifier = modifier,
+        contentPadding = PaddingValues(SkySpacing.md)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            val haptics = LocalHapticFeedback.current
+            Checkbox(
+                checked = item.isPurchased,
+                onCheckedChange = {
+                    // LongPress is the standard weight for a toggle; the lighter types are
+                    // imperceptible on most phones and read as a broken button.
+                    haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                    onToggle()
+                }
+            )
 
-                Column(
-                    modifier = Modifier
-                        .weight(1f)
-                        .alpha(contentAlpha)
-                        .clickable { onEdit() }
-                        .padding(vertical = SkySpacing.xs)
-                ) {
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .alpha(contentAlpha)
+                    .clickable { onEdit() }
+                    .padding(vertical = SkySpacing.xs)
+            ) {
+                Text(
+                    text = item.name,
+                    style = MaterialTheme.typography.bodyLarge,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    textDecoration = if (item.isPurchased) TextDecoration.LineThrough else null
+                )
+                Text(
+                    text = "$unitText · $categoryText",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                if (item.note.isNotBlank()) {
                     Text(
-                        text = item.name,
-                        style = MaterialTheme.typography.bodyLarge,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                        textDecoration = if (item.isPurchased) TextDecoration.LineThrough else null
-                    )
-                    Text(
-                        text = "$unitText · $categoryText",
+                        text = item.note,
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
-                    if (item.note.isNotBlank()) {
-                        Text(
-                            text = item.note,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
-                    if (activityText.isNotBlank()) {
-                        Text(
-                            text = activityText,
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.secondary,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
                 }
-
-                if (item.lineEstimate > 0.0) {
+                if (activityText.isNotBlank()) {
                     Text(
-                        text = item.lineEstimate.asRupees(),
-                        style = MaterialTheme.typography.labelLarge
-                    )
-                }
-
-                IconButton(onClick = onDelete) {
-                    Icon(
-                        Icons.Filled.Delete,
-                        contentDescription = stringResource(R.string.delete)
+                        text = activityText,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
             }
 
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(start = 48.dp, end = SkySpacing.sm, bottom = SkySpacing.xs),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(SkySpacing.xs)
-            ) {
-                StepperButton(
-                    icon = Icons.Filled.Remove,
-                    descriptionRes = R.string.qty_decrease,
-                    onClick = { onQuantityChange(false) }
-                )
+            if (item.lineEstimate > 0.0) {
                 Text(
-                    text = formatQuantity(item.quantity),
-                    style = MaterialTheme.typography.titleSmall,
-                    textAlign = TextAlign.Center,
-                    maxLines = 1,
-                    modifier = Modifier.widthIn(min = 28.dp)
+                    text = item.lineEstimate.asRupees(),
+                    style = MaterialTheme.typography.labelLarge,
+                    modifier = Modifier.padding(start = SkySpacing.xs)
                 )
-                StepperButton(
-                    icon = Icons.Filled.Add,
-                    descriptionRes = R.string.qty_increase,
-                    onClick = { onQuantityChange(true) }
+            }
+
+            IconButton(onClick = onDelete) {
+                Icon(
+                    Icons.Filled.Delete,
+                    contentDescription = stringResource(R.string.delete)
                 )
-                Spacer(Modifier.weight(1f))
-                if (item.priority == ShoppingPriority.TODAY.key) {
-                    CompactPill(
-                        text = stringResource(R.string.priority_today),
-                        container = MaterialTheme.colorScheme.tertiary,
-                        content = MaterialTheme.colorScheme.onTertiary
-                    )
-                }
+            }
+        }
+
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(start = 48.dp, end = SkySpacing.xs),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            QuantityStepper(
+                value = formatQuantity(item.quantity),
+                onDecrease = { onQuantityChange(false) },
+                onIncrease = { onQuantityChange(true) },
+                decreaseLabel = stringResource(R.string.qty_decrease),
+                increaseLabel = stringResource(R.string.qty_increase)
+            )
+            Spacer(Modifier.weight(1f))
+            if (item.priority == ShoppingPriority.TODAY.key) {
+                PillChip(
+                    text = stringResource(R.string.priority_today),
+                    accent = true,
+                    onClick = onEdit
+                )
             }
         }
     }
 }
 
-/** 48 dp touch target, as the Android accessibility guideline asks. */
-@Composable
-private fun StepperButton(
-    icon: ImageVector,
-    @androidx.annotation.StringRes descriptionRes: Int,
-    onClick: () -> Unit
-) {
-    IconButton(onClick = onClick, modifier = Modifier.size(48.dp)) {
-        Icon(
-            imageVector = icon,
-            contentDescription = stringResource(descriptionRes),
-            modifier = Modifier.size(20.dp)
-        )
-    }
-}
-
-@Composable
-private fun EmptyHint(text: String) {
-    Card(modifier = Modifier.fillMaxWidth()) {
-        Text(
-            text = text,
-            style = MaterialTheme.typography.bodyMedium,
-            modifier = Modifier.padding(SkySpacing.xl)
-        )
-    }
-}
-
+/**
+ * The one-line sync state: a dot and a word, with the detail one tap away.
+ *
+ * The estimate and the pending count are chips beside it rather than a row of their own, because
+ * three separate rows of small text was the main reason the top of this screen felt busy.
+ */
 @Composable
 private fun StatusRow(state: ShoppingUiState, onSyncNow: () -> Unit) {
+    val visual = when {
+        !state.cloudEnabled -> SyncVisualState.Offline
+        state.isSyncing -> SyncVisualState.Syncing
+        state.lastSyncError != null -> SyncVisualState.Problem
+        else -> SyncVisualState.Synced
+    }
+    val label = when {
+        !state.cloudEnabled -> stringResource(R.string.sync_local_only)
+        state.isSyncing -> stringResource(R.string.sync_running)
+        state.lastSyncError != null -> stringResource(R.string.sync_failed)
+        state.lastSyncedAt > 0L -> stringResource(R.string.sync_done)
+        else -> stringResource(R.string.sync_tap)
+    }
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(SkySpacing.sm),
         verticalAlignment = Alignment.CenterVertically
     ) {
         if (state.estimateMinutes > 0) {
-            CompactPill(
+            PillChip(
                 text = stringResource(R.string.estimate_value, state.estimateMinutes),
-                container = MaterialTheme.colorScheme.secondaryContainer,
-                content = MaterialTheme.colorScheme.onSecondaryContainer
+                onClick = onSyncNow
             )
         }
-
-        CompactPill(
-            text = when {
-                !state.cloudEnabled -> stringResource(R.string.sync_local_only)
-                state.isSyncing -> stringResource(R.string.sync_running)
-                state.lastSyncError != null -> stringResource(R.string.sync_failed)
-                state.lastSyncedAt > 0L -> stringResource(R.string.sync_done)
-                else -> stringResource(R.string.sync_tap)
-            },
-            container = MaterialTheme.colorScheme.surfaceVariant,
-            content = MaterialTheme.colorScheme.onSurfaceVariant,
-            onClick = onSyncNow
-        )
-
+        SyncBadge(state = visual, label = label, onClick = onSyncNow)
         if (state.pendingSyncCount > 0) {
-            CompactPill(
+            PillChip(
                 text = stringResource(R.string.sync_pending, state.pendingSyncCount),
-                container = MaterialTheme.colorScheme.tertiary,
-                content = MaterialTheme.colorScheme.onTertiary
+                accent = true,
+                onClick = onSyncNow
             )
         }
     }
 }
 
-@Composable
-private fun CompactPill(
-    text: String,
-    container: Color,
-    content: Color,
-    onClick: (() -> Unit)? = null
-) {
-    val baseModifier = Modifier.animateContentSize()
-    Surface(
-        color = container,
-        contentColor = content,
-        shape = RoundedCornerShape(50),
-        modifier = if (onClick == null) baseModifier else baseModifier.clickable { onClick() }
-    ) {
-        Text(
-            text = text,
-            style = MaterialTheme.typography.labelMedium,
-            modifier = Modifier.padding(horizontal = SkySpacing.md, vertical = SkySpacing.xs)
-        )
-    }
+private fun nextSort(current: SortOrder): SortOrder = when (current) {
+    SortOrder.ADDED -> SortOrder.NAME
+    SortOrder.NAME -> SortOrder.CATEGORY
+    SortOrder.CATEGORY -> SortOrder.ADDED
+}
+
+private fun sortLabelRes(sort: SortOrder): Int = when (sort) {
+    SortOrder.ADDED -> R.string.sort_added
+    SortOrder.NAME -> R.string.sort_name
+    SortOrder.CATEGORY -> R.string.sort_category
 }
 
 @Composable
@@ -831,7 +706,7 @@ private fun FinishTripDialog(
                                 state.remaining.asRupees()
                             },
                             color = if (state.isOverBudget) MaterialTheme.colorScheme.error
-                            else MaterialTheme.colorScheme.secondary
+                            else MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
                 }
@@ -899,26 +774,5 @@ private fun syncReasonRes(error: String): Int {
             R.string.sync_reason_server
         "conflict" in text -> R.string.sync_reason_conflict
         else -> R.string.sync_reason_unknown
-    }
-}
-
-/** Morning before noon, afternoon until six, evening after. */
-@Composable
-private fun greetingRes(): Int {
-    val hour = java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY)
-    return when {
-        hour < 12 -> R.string.greeting_morning
-        hour < 18 -> R.string.greeting_afternoon
-        else -> R.string.greeting_evening
-    }
-}
-
-@Composable
-private fun partOfDayRes(): Int {
-    val hour = java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY)
-    return when {
-        hour < 12 -> R.string.greeting_anonymous_morning
-        hour < 18 -> R.string.greeting_anonymous_afternoon
-        else -> R.string.greeting_anonymous_evening
     }
 }

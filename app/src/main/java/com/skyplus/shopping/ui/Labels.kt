@@ -79,3 +79,63 @@ fun categoryIconRes(key: String): Int = when (ShoppingCategory.entries.firstOrNu
     ShoppingCategory.HOUSEHOLD -> R.drawable.ic_cat_household
     else -> R.drawable.ic_cat_other
 }
+
+/**
+ * The greeting for the time of day.
+ *
+ * It lives here rather than in one screen because Home and the list both greet, and two screens
+ * disagreeing about whether it is afternoon is exactly the kind of drift this file exists to stop.
+ */
+@androidx.compose.runtime.Composable
+@androidx.annotation.StringRes
+fun greetingRes(): Int {
+    val hour = java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY)
+    return when {
+        hour < 12 -> R.string.greeting_morning
+        hour < 18 -> R.string.greeting_afternoon
+        else -> R.string.greeting_evening
+    }
+}
+
+/** The same greeting with no name to put in it, for someone who has not set one yet. */
+@androidx.compose.runtime.Composable
+@androidx.annotation.StringRes
+fun partOfDayRes(): Int {
+    val hour = java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY)
+    return when {
+        hour < 12 -> R.string.greeting_anonymous_morning
+        hour < 18 -> R.string.greeting_anonymous_afternoon
+        else -> R.string.greeting_anonymous_evening
+    }
+}
+
+/**
+ * "Today", "Yesterday", or a date. A divider that says 09/12/2026 every time helps nobody.
+ *
+ * Shared by the chat and the notifications feed: two screens that group by day must group the same
+ * way, or the same message sits under different headings depending on which screen you opened.
+ *
+ * The words are still hardcoded English, as they were in the chat. Turning them into resources is
+ * part of the Tamil pass, which needs values-ta as a whole and is its own decision.
+ */
+fun dayLabel(millis: Long): String {
+    val now = java.util.Calendar.getInstance()
+    val then = java.util.Calendar.getInstance().apply { timeInMillis = millis }
+    val sameYear = now.get(java.util.Calendar.YEAR) == then.get(java.util.Calendar.YEAR)
+    return when {
+        sameDay(millis, System.currentTimeMillis()) -> "Today"
+        sameDay(millis, System.currentTimeMillis() - 86_400_000L) -> "Yesterday"
+        sameYear -> java.text.SimpleDateFormat("d MMM", java.util.Locale.getDefault())
+            .format(java.util.Date(millis))
+        else -> java.text.SimpleDateFormat("d MMM yyyy", java.util.Locale.getDefault())
+            .format(java.util.Date(millis))
+    }
+}
+
+/** True when two timestamps fall on the same calendar day. Shared with the chat's day dividers. */
+fun sameDay(a: Long, b: Long): Boolean {
+    val first = java.util.Calendar.getInstance().apply { timeInMillis = a }
+    val second = java.util.Calendar.getInstance().apply { timeInMillis = b }
+    return first.get(java.util.Calendar.YEAR) == second.get(java.util.Calendar.YEAR) &&
+        first.get(java.util.Calendar.DAY_OF_YEAR) == second.get(java.util.Calendar.DAY_OF_YEAR)
+}

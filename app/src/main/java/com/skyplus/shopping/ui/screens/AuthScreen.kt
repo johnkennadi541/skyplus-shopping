@@ -36,6 +36,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.skyplus.shopping.R
+import com.skyplus.shopping.ui.components.PillChip
 import com.skyplus.shopping.auth.AuthTokenStore
 import com.skyplus.shopping.auth.CognitoNativeAuth
 import com.skyplus.shopping.ui.components.OtpInput
@@ -191,21 +192,21 @@ fun AuthScreen(
 
             if (step == Step.ENTRY) {
                 Row(horizontalArrangement = Arrangement.spacedBy(SkySpacing.sm)) {
-                    FilterChip(
+                    PillChip(
+                        text = stringResource(R.string.auth_email),
                         selected = !usePhone,
                         onClick = {
                             usePhone = false
                             error = null
                         },
-                        label = { Text(stringResource(R.string.auth_email)) },
                     )
-                    FilterChip(
+                    PillChip(
+                        text = stringResource(R.string.auth_phone),
                         selected = usePhone,
                         onClick = {
                             usePhone = true
                             error = null
                         },
-                        label = { Text(stringResource(R.string.auth_phone)) },
                     )
                 }
 

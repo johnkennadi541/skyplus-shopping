@@ -26,7 +26,19 @@ private fun skyStyle(weight: FontWeight, sizeSp: Int, lineHeightSp: Int) = TextS
     lineHeight = lineHeightSp.sp
 )
 
+/**
+ * The type scale.
+ *
+ * [displayMedium] is new in Phase 1: it exists for the single number a screen is about — the budget
+ * on the list screen, the spend on the summary, the balance in the ledger. Everything else is
+ * unchanged, so no existing style name moves.
+ *
+ * Nothing is smaller than 11 sp. At 200% font scale a fixed-width container is what clips text, not
+ * the type scale, so the containers (chat bubble width in particular) are the thing to check in a
+ * later phase.
+ */
 val SkyTypography = Typography(
+    displayMedium = skyStyle(FontWeight.SemiBold, 34, 42),
     headlineMedium = skyStyle(FontWeight.SemiBold, 28, 36),
     headlineSmall = skyStyle(FontWeight.SemiBold, 24, 32),
     titleLarge = skyStyle(FontWeight.SemiBold, 20, 28),

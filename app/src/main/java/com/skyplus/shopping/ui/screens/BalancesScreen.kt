@@ -8,9 +8,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Receipt
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -21,13 +21,21 @@ import com.skyplus.shopping.R
 import com.skyplus.shopping.data.Expense
 import com.skyplus.shopping.data.HouseholdMember
 import com.skyplus.shopping.data.SplitCalculator
+import com.skyplus.shopping.ui.components.EmptyState
+import com.skyplus.shopping.ui.components.PremiumCard
+import com.skyplus.shopping.ui.components.SectionHeader
+import com.skyplus.shopping.ui.components.bubble.MemberAvatar
+import com.skyplus.shopping.ui.theme.SkyBubble
 import com.skyplus.shopping.ui.theme.SkySpacing
 
 /**
  * Who owes whom.
  *
- * Deliberately a plain ledger, not a chart. The question this screen answers is asked in an
- * argument, and an argument is settled by a sentence: "Bala owes you ₹250."
+ * Still a plain ledger and not a chart: the question this screen answers is asked in an argument,
+ * and an argument is settled by a sentence — "Bala owes you ₹250."
+ *
+ * What changed is who is speaking. Each line now starts with the person's avatar, because a ledger
+ * of six names is read by finding a face, not by reading every row. The signature is unchanged.
  */
 @Composable
 fun BalancesScreen(
@@ -59,81 +67,87 @@ fun BalancesScreen(
         }
 
         if (expenses.isEmpty()) {
-            Text(
-                text = stringResource(R.string.balances_empty),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            EmptyState(
+                title = stringResource(R.string.balances_empty),
+                icon = Icons.Filled.Receipt
             )
             return@Column
         }
 
         if (settlements.isEmpty()) {
-            Card(modifier = Modifier.fillMaxWidth()) {
+            PremiumCard {
                 Text(
                     text = stringResource(R.string.balances_all_settled),
                     style = MaterialTheme.typography.bodyMedium,
-                    modifier = Modifier.padding(SkySpacing.lg),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
         } else {
-            Card(modifier = Modifier.fillMaxWidth()) {
-                Column(
-                    modifier = Modifier.padding(SkySpacing.lg),
-                    verticalArrangement = Arrangement.spacedBy(SkySpacing.sm),
-                ) {
-                    Text(
-                        text = stringResource(R.string.balances_who_owes_whom),
-                        style = MaterialTheme.typography.titleMedium,
-                    )
-                    settlements.forEach { settlement ->
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
+            SectionHeader(title = stringResource(R.string.balances_who_owes_whom))
+            settlements.forEach { settlement ->
+                PremiumCard(contentPadding = androidx.compose.foundation.layout.PaddingValues(
+                    horizontal = SkySpacing.md,
+                    vertical = SkySpacing.sm
+                )) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(SkySpacing.md)
+                    ) {
+                        // The payer's face leads the line: a name in a sentence is slower to find
+                        // than a face, and this screen is read by scanning for one person.
+                        MemberAvatar(
+                            name = nameOf(settlement.from),
+                            size = SkyBubble.AvatarSmall,
+                            seed = settlement.from.hashCode()
+                        )
+                        Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text =
-                                    stringResource(
-                                        R.string.balances_line,
-                                        nameOf(settlement.from),
-                                        nameOf(settlement.to),
-                                    ),
+                                text = stringResource(
+                                    R.string.balances_line,
+                                    nameOf(settlement.from),
+                                    nameOf(settlement.to),
+                                ),
                                 style = MaterialTheme.typography.bodyMedium,
-                            )
-                            Text(
-                                text = formatMinor(settlement.amountMinor),
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.primary,
                             )
                         }
+                        Text(
+                            text = formatMinor(settlement.amountMinor),
+                            style = MaterialTheme.typography.titleSmall,
+                            color = MaterialTheme.colorScheme.primary,
+                        )
                     }
                 }
             }
         }
 
-        HorizontalDivider()
-
-        Text(
-            text = stringResource(R.string.balances_expenses),
-            style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
+        SectionHeader(title = stringResource(R.string.balances_expenses))
         expenses.forEach { expense ->
-            Card(modifier = Modifier.fillMaxWidth()) {
+            PremiumCard(contentPadding = androidx.compose.foundation.layout.PaddingValues(
+                horizontal = SkySpacing.md,
+                vertical = SkySpacing.sm
+            )) {
                 Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(SkySpacing.md),
-                    horizontalArrangement = Arrangement.SpaceBetween,
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(SkySpacing.md)
                 ) {
-                    Column(modifier = Modifier.fillMaxWidth(0.7f)) {
-                        Text(expense.description, style = MaterialTheme.typography.bodyMedium)
+                    MemberAvatar(
+                        name = nameOf(expense.paidBy),
+                        size = SkyBubble.AvatarSmall,
+                        seed = expense.paidBy.hashCode()
+                    )
+                    Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text =
-                                stringResource(
-                                    R.string.balances_paid_by,
-                                    nameOf(expense.paidBy),
-                                ),
+                            text = expense.description,
+                            style = MaterialTheme.typography.bodyMedium,
+                            maxLines = 2
+                        )
+                        Text(
+                            text = stringResource(
+                                R.string.balances_paid_by,
+                                nameOf(expense.paidBy),
+                            ),
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )

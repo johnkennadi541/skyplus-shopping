@@ -40,8 +40,48 @@ val hasStableSigning: Boolean = stableKeystoreFile != null &&
     stableKeystoreFile.exists() &&
     stableKeystorePassword.isNotBlank()
 
+/**
+ * Room exports the schema it generates to app/schemas on every build.
+ *
+ * Without it a migration cannot be tested: there is nothing to compare a hand-written CREATE TABLE
+ * against, and no way to build an old database in a test. The compiler says so itself when
+ * exportSchema is true and this argument is missing.
+ */
+ksp {
+    arg("room.schemaLocation", "$projectDir/schemas")
+}
+
+
 android {
     namespace = "com.skyplus.shopping"
+
+    testOptions {
+        unitTests {
+            // Robolectric needs the app's resources, and the migration test reads the exported
+            // schemas as assets - that is how it builds a version 10 database to migrate.
+            isIncludeAndroidResources = true
+
+            all {
+                // One JVM per test class. Robolectric keeps a per-JVM file system and a native
+                // SQLite binding; two Robolectric classes sharing a JVM fight over both, and the
+                // migration test then fails with a FileSystemAlreadyExistsException or a missing
+                // native binding - a failure in the test harness, not in the app. Slower, and the
+                // only arrangement that is deterministic.
+                it.forkEvery = 1
+            }
+        }
+    }
+
+    sourceSets {
+        // The exported schemas are what let a test build an old database and prove a migration
+        // keeps every row in it. They go in the *debug* assets because that is the set Robolectric
+        // packages for a unit test; the test source set's own assets are not merged into it. Debug
+        // only, so a release APK never carries them.
+        getByName("debug") {
+            assets.srcDirs(files("$projectDir/schemas"))
+        }
+    }
+
     compileSdk = 35
 
     defaultConfig {
@@ -169,6 +209,10 @@ dependencies {
     // Money arithmetic gets tests. Everything else is proved by the build; the split is the one
     // place where being wrong is silent and expensive.
     testImplementation(libs.junit)
+    // Test-only: Room's migration helper, and the JVM Android runtime that lets it run here.
+    // Neither is packaged into the app.
+    testImplementation(libs.androidx.room.testing)
+    testImplementation(libs.robolectric)
 
     debugImplementation(libs.androidx.ui.tooling)
 }

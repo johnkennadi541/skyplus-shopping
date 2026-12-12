@@ -7,6 +7,7 @@ import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.doublePreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.emptyPreferences
+import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import kotlinx.coroutines.flow.Flow
@@ -41,6 +42,15 @@ class SettingsStore(context: Context) {
      */
     val ownerSubject: Flow<String> = safeData.map { prefs -> prefs[OWNER_SUBJECT_KEY] ?: "" }
     val ownerIdentifier: Flow<String> = safeData.map { prefs -> prefs[OWNER_ID_KEY] ?: "" }
+
+    /**
+     * When the notifications screen was last opened, as an epoch millisecond. 0 means never.
+     *
+     * This is the only state the whole notifications feature adds. Everything else on that screen
+     * is read from the four tables that already exist, so nothing is stored twice and no database
+     * version changes.
+     */
+    val notificationsSeenAt: Flow<Long> = safeData.map { prefs -> prefs[NOTIF_SEEN_KEY] ?: 0L }
 
     /** "system", "light" or "dark". Stored as a string so a new mode needs no migration. */
     val themeMode: Flow<String> = safeData.map { prefs -> prefs[THEME_KEY] ?: "system" }
@@ -136,6 +146,14 @@ class SettingsStore(context: Context) {
         store.edit { prefs -> prefs[SORT_KEY] = value }
     }
 
+    /** Marks the feed seen up to [at]. Never backwards: a clock that jumps must not unread things. */
+    suspend fun setNotificationsSeen(at: Long) {
+        store.edit { prefs ->
+            val current = prefs[NOTIF_SEEN_KEY] ?: 0L
+            if (at > current) prefs[NOTIF_SEEN_KEY] = at
+        }
+    }
+
     private companion object {
         val BUDGET_KEY = doublePreferencesKey("monthly_budget")
         val MEMBER_KEY = stringPreferencesKey("member_name")
@@ -151,5 +169,6 @@ class SettingsStore(context: Context) {
         val MOBILE_KEY = stringPreferencesKey("mobile_number")
         val FILTER_KEY = stringPreferencesKey("item_filter")
         val SORT_KEY = stringPreferencesKey("item_sort")
+        val NOTIF_SEEN_KEY = longPreferencesKey("notifications_seen_at")
     }
 }

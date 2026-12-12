@@ -6,6 +6,7 @@ import com.skyplus.shopping.auth.CognitoNativeAuth
 import com.skyplus.shopping.auth.CognitoSignIn
 import com.skyplus.shopping.auth.AuthTokenStore
 import androidx.activity.ComponentActivity
+import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.fragment.app.FragmentActivity
 import com.skyplus.shopping.ui.components.AppLockScreen
@@ -16,8 +17,12 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.Chat
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.BarChart
+import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Chat
 import androidx.compose.material.icons.filled.List
 import androidx.compose.material.icons.filled.Person
@@ -62,14 +67,23 @@ import com.skyplus.shopping.ui.screens.BalancesScreen
 import com.skyplus.shopping.ui.screens.ExpenseDialog
 import com.skyplus.shopping.ui.screens.BudgetDialog
 import com.skyplus.shopping.ui.screens.ChatScreen
+import com.skyplus.shopping.ui.screens.HomeScreen
+import com.skyplus.shopping.ui.screens.DealsScreen
+import com.skyplus.shopping.ui.screens.HouseholdScreen
+import com.skyplus.shopping.ui.screens.NotificationsScreen
+import com.skyplus.shopping.ui.DealHighlights
+import com.skyplus.shopping.ui.buildNotificationFeed
 import com.skyplus.shopping.ui.screens.ItemEditorDialog
 import com.skyplus.shopping.ui.screens.ListScreen
 import com.skyplus.shopping.ui.screens.PlanDialog
 import com.skyplus.shopping.ui.screens.PlansScreen
 import com.skyplus.shopping.ui.screens.ProfileScreen
+import com.skyplus.shopping.ui.screens.SettingsScreen
 import com.skyplus.shopping.ui.screens.SetupScreen
 import com.skyplus.shopping.ui.screens.WelcomeScreen
 import com.skyplus.shopping.ui.screens.SummaryScreen
+import com.skyplus.shopping.ui.components.PillNavItem
+import com.skyplus.shopping.ui.components.PillNavigation
 import com.skyplus.shopping.ui.theme.SkyPlusShoppingTheme
 
 private data class DuplicateDraft(
@@ -104,6 +118,10 @@ class MainActivity : FragmentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // From targetSdk 35, Android 15 draws every app edge to edge whether it asks or not. Asking
+        // makes the behaviour the same on older versions instead of only on the newest phone, and
+        // it lets the system choose the right status bar icon colour for the theme.
+        enableEdgeToEdge()
         // The channel is created once, at high importance, because Android will not let an app
         // raise it later - a channel created quietly can only be fixed by reinstalling.
         com.skyplus.shopping.data.ChatNotifications.ensureChannel(this)
@@ -155,7 +173,10 @@ private fun ShoppingRoot(
     var signedIn by remember { mutableStateOf(CognitoSignIn.isSignedIn(tokenStore)) }
     val claims = remember(signedIn) { tokenStore.claims() }
 
-    var selectedTab by rememberSaveable { mutableIntStateOf(0) }
+    // A saved tab index from before Home existed means a different screen now: 0 was the list and
+    // is now Home. The saver tags the value with a version so an old install is shifted once and a
+    // new one is not shifted at all.
+    var selectedTab by rememberSaveable(stateSaver = TabIndexSaver) { mutableIntStateOf(0) }
     // Set by the welcome screen, so "scan QR" lands on the join flow rather than the create one.
     var startJoinMode by rememberSaveable { mutableStateOf(false) }
     var showEditor by rememberSaveable { mutableStateOf(false) }
@@ -163,10 +184,37 @@ private fun ShoppingRoot(
     var showBalances by rememberSaveable { mutableStateOf(false) }
     var showExpenseDialog by rememberSaveable { mutableStateOf(false) }
     var showPlans by rememberSaveable { mutableStateOf(false) }
+    var showHousehold by rememberSaveable { mutableStateOf(false) }
+    var showNotifications by rememberSaveable { mutableStateOf(false) }
+    var showSettings by rememberSaveable { mutableStateOf(false) }
+    var showDeals by rememberSaveable { mutableStateOf(false) }
     var showPlanDialog by rememberSaveable { mutableStateOf(false) }
     var editingItem by remember { mutableStateOf<ShoppingItem?>(null) }
     var duplicateDraft by remember { mutableStateOf<DuplicateDraft?>(null) }
     val tabMotion = motionDuration(Motion.FAST)
+
+    // The audit found no BackHandler anywhere in the app: from a sub-screen, the system back
+    // gesture closed the app instead of going back. This one covers every sub-screen that lives
+    // inside a tab - Plans inside Chat, Balances inside Summary, Household inside Profile - and it
+    // answers for the tab that is actually on screen. A sheet or a dialog is not listed here:
+    // Material closes those itself, and intercepting them would break that.
+    val openSubScreen = when (selectedTab) {
+        0 -> showNotifications
+        1 -> showDeals
+        2 -> showPlans
+        3 -> showBalances
+        4 -> showHousehold || showSettings
+        else -> false
+    }
+    androidx.activity.compose.BackHandler(enabled = openSubScreen) {
+        when (selectedTab) {
+            0 -> showNotifications = false
+            1 -> showDeals = false
+            2 -> showPlans = false
+            3 -> showBalances = false
+            4 -> if (showHousehold) showHousehold = false else showSettings = false
+        }
+    }
 
     // Link the household that is already on this phone to the account that just signed in. A stamp,
     // not a copy: an existing list is not touched, it simply gains an owner.
@@ -181,6 +229,36 @@ private fun ShoppingRoot(
     val notice by viewModel.notice.collectAsStateWithLifecycle()
     val photoUpload by viewModel.photoUpload.collectAsStateWithLifecycle()
     val lists by viewModel.lists.collectAsStateWithLifecycle()
+    val notificationsSeenAt by viewModel.notificationsSeenAt.collectAsStateWithLifecycle()
+    val deals by viewModel.deals.collectAsStateWithLifecycle()
+
+    // Recomputing when the deals change is enough: a highlight is about a deal's own expiry, not
+    // about the clock passing, and the window is two days wide.
+    val soonDeals = remember(deals) {
+        DealHighlights.soonExpiring(deals, System.currentTimeMillis())
+    }
+
+    // The feed is derived, not stored: one pass over the four lists the state already carries.
+    val notificationsFeed = remember(
+        state.chatMessages,
+        state.items,
+        state.expenses,
+        state.plans,
+        state.members,
+        notificationsSeenAt
+    ) {
+        buildNotificationFeed(
+            messages = state.chatMessages,
+            items = state.items,
+            expenses = state.expenses,
+            plans = state.plans,
+            members = state.members,
+            myMemberKey = state.members
+                .firstOrNull { it.displayName == state.memberName }?.memberKey.orEmpty(),
+            myDisplayName = state.memberName,
+            lastSeenAt = notificationsSeenAt
+        )
+    }
     val activeListId by viewModel.activeListId.collectAsStateWithLifecycle()
     val recording by viewModel.recording.collectAsStateWithLifecycle()
     val voicePlayback by viewModel.voicePlayer.playback.collectAsStateWithLifecycle()
@@ -218,11 +296,12 @@ private fun ShoppingRoot(
     // lambda would forbid them.
     val lock = rememberAppLock(enabled = state.biometricLock, activity = activity)
     if (lock.locked) {
-        AppLockScreen(lock)
+        Box(Modifier.fillMaxSize().safeDrawingPadding()) { AppLockScreen(lock) }
         return
     }
 
     if (!signedIn) {
+        Box(Modifier.fillMaxSize().safeDrawingPadding()) {
         AuthScreen(
             store = tokenStore,
             canDismiss = false,
@@ -236,6 +315,7 @@ private fun ShoppingRoot(
                 }
             },
         )
+        }
         return
     }
 
@@ -267,47 +347,34 @@ private fun ShoppingRoot(
     }
 
     if (!state.isSetupDone) {
-        SetupScreen(
-            state = state,
-            startInJoinMode = startJoinMode,
-            onCreate = viewModel::createHousehold,
-            onJoin = viewModel::joinHousehold
-        )
+        Box(Modifier.fillMaxSize().safeDrawingPadding()) {
+            SetupScreen(
+                state = state,
+                startInJoinMode = startJoinMode,
+                onCreate = viewModel::createHousehold,
+                onJoin = viewModel::joinHousehold
+            )
+        }
         return
     }
 
     Scaffold(
         snackbarHost = { SnackbarHost(snackbarHostState) },
         bottomBar = {
-            NavigationBar {
-                NavigationBarItem(
-                    selected = selectedTab == 0,
-                    onClick = { selectedTab = 0 },
-                    icon = { Icon(Icons.Filled.ShoppingCart, contentDescription = null) },
-                    label = { Text(stringResource(R.string.tab_list)) }
-                )
-                NavigationBarItem(
-                    selected = selectedTab == 1,
-                    onClick = { selectedTab = 1 },
-                    icon = { Icon(Icons.Filled.Chat, contentDescription = null) },
-                    label = { Text(stringResource(R.string.tab_chat)) }
-                )
-                NavigationBarItem(
-                    selected = selectedTab == 2,
-                    onClick = { selectedTab = 2 },
-                    icon = { Icon(Icons.Filled.List, contentDescription = null) },
-                    label = { Text(stringResource(R.string.tab_summary)) }
-                )
-                NavigationBarItem(
-                    selected = selectedTab == 3,
-                    onClick = { selectedTab = 3 },
-                    icon = { Icon(Icons.Filled.Person, contentDescription = null) },
-                    label = { Text(stringResource(R.string.tab_profile)) }
-                )
-            }
+            PillNavigation(
+                items = listOf(
+                    PillNavItem(stringResource(R.string.tab_home), Icons.Filled.Home),
+                    PillNavItem(stringResource(R.string.tab_list), Icons.Filled.ShoppingCart),
+                    PillNavItem(stringResource(R.string.tab_chat), Icons.AutoMirrored.Filled.Chat),
+                    PillNavItem(stringResource(R.string.tab_summary), Icons.Filled.BarChart),
+                    PillNavItem(stringResource(R.string.tab_profile), Icons.Filled.Person)
+                ),
+                selectedIndex = selectedTab,
+                onSelect = { selectedTab = it }
+            )
         },
         floatingActionButton = {
-            if (selectedTab == 0) {
+            if (selectedTab == 1) {
                 ExtendedFloatingActionButton(
                     onClick = {
                         editingItem = null
@@ -330,7 +397,43 @@ private fun ShoppingRoot(
                 label = "tab"
             ) { tab ->
             when (tab) {
-                0 -> ListScreen(
+                0 -> if (showNotifications) {
+                    NotificationsScreen(
+                        entries = notificationsFeed,
+                        onBack = { showNotifications = false },
+                        onSeen = viewModel::markNotificationsSeen
+                    )
+                } else HomeScreen(
+                    state = state,
+                    lists = lists,
+                    activeListId = activeListId,
+                    onAddItem = {
+                        editingItem = null
+                        showEditor = true
+                    },
+                    onOpenChat = { selectedTab = 2 },
+                    onOpenSummary = { selectedTab = 3 },
+                    onOpenHousehold = { selectedTab = 4; showHousehold = true },
+                    onOpenPlans = { selectedTab = 2; showPlans = true },
+                    onOpenList = { selectedTab = 1 },
+                    onOpenNotifications = { showNotifications = true },
+                    unreadCount = notificationsFeed.count { it.isUnread },
+                    soonDeals = soonDeals,
+                    onOpenDeals = {
+                        selectedTab = 1
+                        showDeals = true
+                    }
+                )
+
+                1 -> if (showDeals) {
+                    DealsScreen(
+                        deals = deals,
+                        myMemberName = state.memberName,
+                        onAddDeal = viewModel::addDeal,
+                        onDeleteDeal = viewModel::deleteDeal,
+                        onBack = { showDeals = false }
+                    )
+                } else ListScreen(
                     state = state,
                     onToggle = viewModel::togglePurchased,
                     onEdit = { item ->
@@ -349,6 +452,7 @@ private fun ShoppingRoot(
                     onSyncNow = viewModel::syncNow,
                     onQuantityChange = viewModel::changeQuantity,
                     onImport = viewModel::importItems,
+                    onOpenDeals = { showDeals = true },
                     lists = lists,
                     activeListId = activeListId,
                     onSwitchList = viewModel::switchList,
@@ -367,7 +471,7 @@ private fun ShoppingRoot(
                     }
                 )
 
-                1 -> if (showPlans) {
+                2 -> if (showPlans) {
                     PlansScreen(
                         plans = state.plans,
                         optionsByPlan = state.planOptions,
@@ -407,7 +511,7 @@ private fun ShoppingRoot(
                     onReleasePlayer = viewModel.voicePlayer::release
                 )
 
-                2 ->
+                3 ->
                     if (showBalances) {
                         BalancesScreen(
                             expenses = state.expenses,
@@ -423,7 +527,25 @@ private fun ShoppingRoot(
                         )
                     }
 
-                else -> ProfileScreen(
+                else -> if (showHousehold) {
+                    HouseholdScreen(
+                        state = state,
+                        members = state.members,
+                        buildShareText = viewModel::buildShareText,
+                        onJoinWithCode = { code -> viewModel.joinHousehold(state.memberName, code) },
+                        onBack = { showHousehold = false }
+                    )
+                } else if (showSettings) {
+                    SettingsScreen(
+                        themeMode = state.themeMode,
+                        onThemeChange = viewModel::setThemeMode,
+                        notificationSound = state.notificationSound,
+                        onNotificationSoundChange = viewModel::setNotificationSound,
+                        biometricLock = state.biometricLock,
+                        onBiometricLockChange = viewModel::setBiometricLock,
+                        onBack = { showSettings = false }
+                    )
+                } else ProfileScreen(
                     state = state,
                     onSaveName = viewModel::saveMemberName,
                     onSaveMobile = viewModel::setMobileNumber,
@@ -431,12 +553,6 @@ private fun ShoppingRoot(
                     isSignInAvailable = CognitoNativeAuth.isConfigured,
                     isSignedIn = signedIn,
                     members = state.members,
-                    themeMode = state.themeMode,
-                    onThemeChange = viewModel::setThemeMode,
-                    notificationSound = state.notificationSound,
-                    biometricLock = state.biometricLock,
-                    onBiometricLockChange = viewModel::setBiometricLock,
-                    onNotificationSoundChange = viewModel::setNotificationSound,
                     accountIdentifier = claims?.identifier.orEmpty(),
                     accountIsVerified = !claims?.identifier.isNullOrBlank(),
                     onJoinWithCode = { code ->
@@ -444,6 +560,8 @@ private fun ShoppingRoot(
                         // already known here, so only the code has to arrive.
                         viewModel.joinHousehold(state.memberName, code)
                     },
+                    onOpenHousehold = { showHousehold = true },
+                    onOpenSettings = { showSettings = true },
                     onSignIn = { signedIn = false },
                     onSignOut = {
                         CognitoSignIn.signOut(tokenStore)
@@ -581,3 +699,25 @@ private fun ShoppingRoot(
         )
     }
 }
+
+/**
+ * Saves the selected tab together with the scheme it belongs to.
+ *
+ * Before Home existed the value was a bare Int where 0 meant the list. After Home, 0 means Home, so
+ * a saved value restored unchanged would open the wrong screen once for every existing install. The
+ * tag makes that a one-time shift instead of a permanent misread.
+ */
+private val TabIndexSaver: androidx.compose.runtime.saveable.Saver<Int, Any> =
+    androidx.compose.runtime.saveable.Saver(
+        save = { listOf(TAB_SCHEME_HOME, it) },
+        restore = { saved ->
+            when {
+                saved is Int -> (saved + 1).coerceIn(0, 4)
+                saved is List<*> -> (saved.getOrNull(1) as? Int)?.coerceIn(0, 4) ?: 0
+                else -> 0
+            }
+        }
+    )
+
+/** 1 = the scheme with Home at index 0. */
+private const val TAB_SCHEME_HOME = 1

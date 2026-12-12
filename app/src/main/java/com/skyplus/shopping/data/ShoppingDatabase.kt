@@ -17,10 +17,13 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         ExpenseShare::class,
         Plan::class,
         PlanOption::class,
-        PlanVote::class
+        PlanVote::class,
+        Deal::class
     ],
-    version = 10,
-    exportSchema = false
+    version = 11,
+    // Exporting is what makes a migration testable at all: without a schema on disk there is
+    // nothing to compare a hand-written migration against, and no way to build an old database.
+    exportSchema = true
 )
 abstract class ShoppingDatabase : RoomDatabase() {
 
@@ -35,6 +38,8 @@ abstract class ShoppingDatabase : RoomDatabase() {
     abstract fun expenseDao(): ExpenseDao
 
     abstract fun planDao(): PlanDao
+
+    abstract fun dealDao(): DealDao
 
     companion object {
         private const val DB_NAME = "skyplus-shopping.db"
@@ -80,6 +85,20 @@ abstract class ShoppingDatabase : RoomDatabase() {
          * Gives every item a list. Existing rows land in the default list, which is exactly what
          * they were already in - nobody has to choose anything or lose anything.
          */
+        /**
+         * Adds the deals table.
+         *
+         * Additive: one new table and its three indexes, nothing altered, so every existing row in
+         * every other table is untouched. A household that never records a deal simply has an empty
+         * table.
+         */
+        internal val MIGRATION_10_11: Migration = object : Migration(10, 11) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(DealSchema.CREATE_TABLE)
+                DealSchema.CREATE_INDEXES.forEach { db.execSQL(it) }
+            }
+        }
+
         private val MIGRATION_9_10: Migration =
             object : Migration(9, 10) {
                 override fun migrate(db: SupportSQLiteDatabase) {
@@ -258,9 +277,15 @@ abstract class ShoppingDatabase : RoomDatabase() {
                     // change wipes and rebuilds. The first Play Store release must
                     // replace this with written migrations.
                     .addMigrations(
-                        MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10
+                        MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8,
+                        MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11
                     )
-                    .fallbackToDestructiveMigration()
+                    // No destructive fallback: it is what deletes a database when a migration
+                    // fails, and it existed only because an early version had no path. Every
+                    // version from 3 up now has one, and the 10 to 11 migration is covered by
+                    // DealMigrationTest, which migrates a real version 10 database and asserts
+                    // every row survived. An unhandled old version should crash loudly, not erase
+                    // a shopping list.
                     .build()
                     .also { instance = it }
             }

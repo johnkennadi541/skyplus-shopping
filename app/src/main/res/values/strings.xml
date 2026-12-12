@@ -3,6 +3,27 @@
     <string name="app_name">SkyPlus Shopping</string>
 
     <!-- Tabs -->
+    <string name="deals_ending_soon">Ending soon</string>
+    <string name="deals_title">Deals</string>
+    <string name="deals_empty">No prices yet. Add what something cost at a shop and the whole household sees it.</string>
+    <string name="deals_add">Add a price</string>
+    <string name="deals_item">Item</string>
+    <string name="deals_store">Shop</string>
+    <string name="deals_note">Note (optional)</string>
+    <string name="deals_expiry">Good until</string>
+    <string name="deals_expiry_today">Today</string>
+    <string name="deals_expiry_week">This week</string>
+    <string name="deals_expiry_none">No expiry</string>
+    <string name="deals_added_by">Added by %1$s</string>
+    <string name="notifications_title">Notifications</string>
+    <string name="notifications_empty">Nothing new yet. Messages, added items, expenses and polls show up here.</string>
+    <string name="notifications_chat">%1$s: %2$s</string>
+    <string name="notifications_media">%1$s sent an attachment</string>
+    <string name="notifications_item_added">%1$s added %2$s</string>
+    <string name="notifications_expense">%1$s recorded %2$s</string>
+    <string name="notifications_plan">New poll: %1$s</string>
+    <string name="notifications_unread">New</string>
+    <string name="tab_home">Home</string>
     <string name="tab_list">List</string>
     <string name="tab_summary">Spend</string>
     <string name="tab_profile">Profile</string>

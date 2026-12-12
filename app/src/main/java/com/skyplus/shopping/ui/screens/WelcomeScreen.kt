@@ -10,6 +10,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -27,7 +29,10 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.skyplus.shopping.R
+import com.skyplus.shopping.ui.theme.BrandChampagne
+import com.skyplus.shopping.ui.theme.BrandDeepNavy
 import com.skyplus.shopping.ui.theme.ChatColors
+import com.skyplus.shopping.ui.theme.SkyGradient
 import com.skyplus.shopping.ui.theme.SkySpacing
 
 /**
@@ -50,20 +55,18 @@ fun WelcomeScreen(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(
-                Brush.verticalGradient(
-                    listOf(
-                        Color(0xFF0B141A),
-                        Color(0xFF10242C),
-                        Color(0xFF0B141A)
-                    )
-                )
-            ),
+            // The invitation gradient, from the approved token set. It used to be three hex
+            // values written here, which is exactly the second source of truth Color.kt forbids.
+            .background(Brush.verticalGradient(SkyGradient.Welcome)),
         contentAlignment = Alignment.Center
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                // The gradient is deliberately full-bleed under the status bar; the content inside
+                // it is not, or the panel would sit under the clock.
+                .statusBarsPadding()
+                .navigationBarsPadding()
                 .padding(SkySpacing.xl),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(SkySpacing.md)
@@ -84,13 +87,14 @@ fun WelcomeScreen(
                         modifier = Modifier
                             .size(64.dp)
                             .clip(RoundedCornerShape(20.dp))
-                            .background(ChatColors.Accent.copy(alpha = 0.16f)),
+                            // Champagne, the approved highlight, replacing the WhatsApp green.
+                            .background(BrandChampagne.copy(alpha = 0.16f)),
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
                             text = "S",
                             style = MaterialTheme.typography.headlineMedium,
-                            color = ChatColors.Accent
+                            color = BrandChampagne
                         )
                     }
 
@@ -113,9 +117,11 @@ fun WelcomeScreen(
             Button(
                 onClick = onCreate,
                 modifier = Modifier.fillMaxWidth(),
+                // Champagne on Deep Navy is 8.02:1. The previous pair was WhatsApp's green
+                // (#25D366) with near-black text, which is not a SkyPlus colour.
                 colors = ButtonDefaults.buttonColors(
-                    containerColor = ChatColors.Accent,
-                    contentColor = ChatColors.OnAccent
+                    containerColor = BrandChampagne,
+                    contentColor = BrandDeepNavy
                 )
             ) { Text(stringResource(R.string.welcome_start)) }
 

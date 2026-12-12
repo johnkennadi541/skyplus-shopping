@@ -1,7 +1,17 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <style name="Theme.SkyPlusShopping" parent="android:Theme.Material.Light.NoActionBar">
-        <item name="android:statusBarColor">#1E3A8A</item>
-        <item name="android:windowBackground">#F8FAFC</item>
-    </style>
+    <!--
+        The window theme is deliberately empty.
+
+        It used to set android:statusBarColor to the old indigo (#1E3A8A) and android:windowBackground
+        to the old light background (#F8FAFC). Both were hardcoded palette values in a file Compose
+        cannot see, so the status bar stayed indigo in dark mode and fought the theme the app actually
+        draws. From targetSdk 35 the status bar colour is ignored entirely on Android 15 and later.
+
+        Compose owns the theme now: SkyPlusShoppingTheme supplies every colour, and MainActivity's
+        edge-to-edge and inset work (Phase 7) is what keeps content clear of the system bars.
+        Nothing was added here to replace the two removed items, because a replacement would be a
+        second source of truth for the same colour.
+    -->
+    <style name="Theme.SkyPlusShopping" parent="android:Theme.Material.Light.NoActionBar" />
 </resources>
