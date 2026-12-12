@@ -562,6 +562,28 @@ class ShoppingViewModel(application: Application) : AndroidViewModel(application
                 performSync()
             }
         }
+
+        // Nothing pulled changes in on its own.
+        //
+        // The trigger above fires when this phone changes something, so a message or a price sent
+        // from another phone only appeared when someone tapped the sync pill. That reads as a chat
+        // that is dead, and it is the reason a household of two could sit on the same list and see
+        // different things.
+        //
+        // One small GraphQL query every twenty seconds while the app is open: cheap enough to leave
+        // running, frequent enough that a reply feels like a reply. performSync already refuses to
+        // run twice at once, so this can never stack up behind a slow request.
+        viewModelScope.launch {
+            while (true) {
+                kotlinx.coroutines.delay(SYNC_POLL_MS)
+                if (syncEngine.isConfigured) performSync()
+            }
+        }
+    }
+
+    private companion object {
+        /** How often an open app asks the server for other people's changes. */
+        const val SYNC_POLL_MS = 20_000L
     }
 
     // flatMapLatest is still experimental in this coroutines version. Opting in here, at the one
