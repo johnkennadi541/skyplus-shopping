@@ -416,13 +416,11 @@ fun ChatScreen(
                     }
                 }
             }
-            // Quick replies sit here, next to the thumb, instead of at the top of the screen: the
-            // top of a chat is the hardest place on a phone to reach one-handed, and every row up
-            // there is a row of conversation the user cannot see.
-            QuickReplyDock(
-                attached = attached,
-                onSend = onSend
-            )
+            // The quick-reply chips are gone.
+            //
+            // They were six canned sentences above the typing bar, and the verdict on them was
+            // simple: they took a row of the conversation and gave nothing back. Removing them
+            // hands that space to the messages, which is what a chat is for.
 
             captureError?.let { message ->
                 Row(
