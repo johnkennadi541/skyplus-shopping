@@ -24,9 +24,9 @@
     <string name="notifications_plan">New poll: %1$s</string>
     <string name="notifications_unread">New</string>
     <string name="tab_home">Home</string>
-    <string name="tab_list">List</string>
-    <string name="tab_summary">Spend</string>
-    <string name="tab_profile">Profile</string>
+    <string name="tab_list">Lists</string>
+    <string name="tab_summary">Summary</string>
+    <string name="tab_profile">You</string>
 
     <!-- Setup -->
     <string name="welcome_title">Shop together</string>

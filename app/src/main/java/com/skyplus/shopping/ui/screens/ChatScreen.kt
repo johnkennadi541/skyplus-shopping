@@ -489,6 +489,42 @@ fun ChatScreen(
                 else -> Unit
             }
 
+            // A note being recorded needs somewhere to be stopped.
+            //
+            // This was the microphone bug: tapping the mic started a recording and then disabled
+            // the button, with nothing on screen showing it was running and nothing to end it. The
+            // note only stopped at the three-minute limit, so the mic looked dead.
+            if (recording is com.skyplus.shopping.data.media.RecordingState.Recording) {
+                val elapsed =
+                    (recording as com.skyplus.shopping.data.media.RecordingState.Recording).elapsedMs
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(com.skyplus.shopping.ui.theme.ChatColors.ComposerBar)
+                        .padding(horizontal = SkySpacing.md, vertical = SkySpacing.xs),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(SkySpacing.sm)
+                ) {
+                    Text(
+                        text = "●",
+                        style = MaterialTheme.typography.titleMedium,
+                        color = ChatColors.Danger
+                    )
+                    Text(
+                        text = com.skyplus.shopping.data.media.VoiceRules.duration(elapsed),
+                        style = MaterialTheme.typography.titleSmall,
+                        color = ChatColors.OnCanvas,
+                        modifier = Modifier.weight(1f)
+                    )
+                    TextButton(onClick = onCancelRecording) {
+                        Text(stringResource(android.R.string.cancel), color = ChatColors.Muted)
+                    }
+                    TextButton(onClick = onStopRecording) {
+                        Text(stringResource(R.string.chat_send), color = ChatColors.Accent)
+                    }
+                }
+            }
+
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -724,6 +760,12 @@ fun ChatScreen(
     }
 
     playerUrl?.let { url ->
+        // A video that will not play has to say why.
+        //
+        // The system's own "Can't play this video" dialog says nothing useful: not which file, not
+        // which error, not the address it tried. This shows the error code and the URL on screen,
+        // selectable, so the reason can be read off the phone instead of guessed at from a distance.
+        var playerError by remember { mutableStateOf<String?>(null) }
         androidx.compose.ui.window.Dialog(
             onDismissRequest = { playerUrl = null },
             properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)
@@ -741,10 +783,27 @@ fun ChatScreen(
                             setMediaController(android.widget.MediaController(ctx).also { it.setAnchorView(this) })
                             setVideoURI(android.net.Uri.parse(url))
                             setOnPreparedListener { it.isLooping = false; start() }
+                            setOnErrorListener { _, what, extra ->
+                                playerError = "Cannot play this video.\nerror " + what +
+                                    " / " + extra + "\n" + url
+                                true
+                            }
                         }
                     },
                     modifier = Modifier.fillMaxSize()
                 )
+                playerError?.let { message ->
+                    androidx.compose.foundation.text.selection.SelectionContainer {
+                        Text(
+                            text = message,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = androidx.compose.ui.graphics.Color.White,
+                            modifier = Modifier
+                                .align(Alignment.BottomCenter)
+                                .padding(SkySpacing.lg)
+                        )
+                    }
+                }
             }
         }
     }
@@ -1202,7 +1261,8 @@ private fun VideoThumb(
             .padding(top = SkySpacing.xs)
             .size(width = 220.dp, height = 160.dp)
             .clip(MaterialTheme.shapes.medium)
-            .background(androidx.compose.ui.graphics.Color.Black)
+            // No black plate behind the preview: it read as a frame around the clip, and a frame
+            // inside a bubble is a box inside a bubble.
             .clickable(onClick = onTap)
     ) {
         if (thumbnailUrl.isNotBlank()) {

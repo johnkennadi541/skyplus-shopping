@@ -325,22 +325,13 @@ private fun ProfileHeader(
         // Initials rather than a photo: there is no upload, and a circle with two letters is honest
         // about that. The colour is the same one this member has everywhere else.
         MemberAvatar(name = name, seed = seed, size = SkyBubble.AvatarLarge)
+        // The name, and nothing else.
+        //
+        // The address and the verified line used to sit here as well, and then appeared again in the
+        // Account card further down. One fact, said once: the header is who you are, the card below
+        // is the account that proves it.
         Column(modifier = Modifier.weight(1f)) {
             Text(text = name, style = MaterialTheme.typography.titleMedium)
-            if (account.isNotBlank()) {
-                Text(
-                    text = account,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-            if (verified) {
-                Text(
-                    text = stringResource(R.string.profile_verified),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.primary
-                )
-            }
         }
         PillChip(text = stringResource(R.string.edit), onClick = onEdit)
     }
