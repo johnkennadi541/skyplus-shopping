@@ -1146,7 +1146,11 @@ private fun syncLabel(state: ShoppingUiState): String = when {
     state.isSyncing -> stringResource(R.string.sync_running)
     state.lastSyncError != null -> stringResource(R.string.sync_failed)
     state.pendingSyncCount > 0 -> stringResource(R.string.sync_pending, state.pendingSyncCount)
-    state.lastSyncedAt > 0L -> stringResource(R.string.sync_done)
+    // The counts are the difference between "Synced" as a claim and "Synced" as a fact: a sync that
+    // moved nothing and a sync that moved five messages both used to read the same.
+    state.lastSyncedAt > 0L ->
+        stringResource(R.string.sync_done) + " · " +
+            "\u2193" + state.lastSyncPulled + " \u2191" + state.lastSyncPushed
     else -> stringResource(R.string.sync_tap)
 }
 

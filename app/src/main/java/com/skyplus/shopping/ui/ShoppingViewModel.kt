@@ -123,6 +123,9 @@ data class ShoppingUiState(
     val isSyncing: Boolean = false,
     val lastSyncedAt: Long = 0L,
     val lastSyncError: String? = null,
+    /** What the last successful sync actually moved. Shown so a silent no-op cannot hide. */
+    val lastSyncPushed: Int = 0,
+    val lastSyncPulled: Int = 0,
     val cloudEnabled: Boolean = SyncConfig.isCloudEnabled,
     val isLoading: Boolean = true,
     /** The account this household belongs to, empty until it has been linked. */
@@ -300,7 +303,9 @@ class ShoppingViewModel(application: Application) : AndroidViewModel(application
     private data class SyncUiState(
         val isSyncing: Boolean = false,
         val lastSyncedAt: Long = 0L,
-        val lastError: String? = null
+        val lastError: String? = null,
+        val pushed: Int = 0,
+        val pulled: Int = 0
     )
 
     private val syncState = MutableStateFlow(SyncUiState())
@@ -639,6 +644,8 @@ class ShoppingViewModel(application: Application) : AndroidViewModel(application
             isSyncing = sync.isSyncing,
             lastSyncedAt = sync.lastSyncedAt,
             lastSyncError = sync.lastError,
+            lastSyncPushed = sync.pushed,
+            lastSyncPulled = sync.pulled,
             welcomeSeen = profile.welcomeSeen,
             isLoading = false
         )
@@ -823,7 +830,9 @@ class ShoppingViewModel(application: Application) : AndroidViewModel(application
                 syncState.value = syncState.value.copy(
                     isSyncing = false,
                     lastSyncedAt = result.at,
-                    lastError = null
+                    lastError = null,
+                    pushed = result.pushed,
+                    pulled = result.pulled
                 )
                 notifyNewMessagesIfAway()
             }
