@@ -372,7 +372,8 @@ fun ChatScreen(
         Column(
             modifier = Modifier
                 .background(com.skyplus.shopping.ui.theme.ChatColors.Canvas)
-                .padding(horizontal = SkySpacing.sm, vertical = SkySpacing.xs)
+                // 2 dp instead of 8: the last of the gap between the typing bar and the keyboard.
+                .padding(horizontal = SkySpacing.sm, vertical = 2.dp)
         ) {
             AnimatedVisibility(
                 visible = convertedNotice != null,
